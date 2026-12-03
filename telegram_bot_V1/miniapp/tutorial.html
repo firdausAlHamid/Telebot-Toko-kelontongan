@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panduan Alur Sistem — POS Bot &amp; Mini App Toko</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0f172a;
+      color: #1e293b;
+      min-height: 100vh;
+      padding: 16px 12px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Toolbar Atas (Tidak Ikut Tercetak / Terunduh) ── */
+    .top-toolbar {
+      max-width: 980px;
+      margin: 0 auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: rgba(28, 39, 56, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 10px 14px;
+      backdrop-filter: blur(10px);
+    }
+
+    .tb-left, .tb-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tb-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.07);
+      color: #f1f5f9;
+      transition: all 0.15s ease;
+    }
+
+    .tb-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .tb-btn.primary {
+      background: #16a34a;
+      border-color: #16a34a;
+      color: #ffffff;
+    }
+
+    .tb-btn.primary:hover {
+      background: #15803d;
+    }
+
+    .tb-btn.blue {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
+
+    .tb-btn.blue:hover {
+      background: #0369a1;
+    }
+
+    /* ── Kanvas Poster Infografis ── */
+    .poster-wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      background: linear-gradient(180deg, #fff5f5 0%, #ffffff 18%, #f8fafc 100%);
+      border-radius: 22px;
+      padding: 28px 26px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .poster-wrap::before {
+      content: '';
+      position: absolute;
+      top: -90px;
+      right: -90px;
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(22, 163, 74, 0.12), transparent 70%);
+      pointer-events: none;
+    }
+
+    .poster-wrap::after {
+      content: '';
+      position: absolute;
+      top: -80px;
+      left: -80px;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(220, 38, 38, 0.09), transparent 70%);
+      pointer-events: none;
+    }
+
+    /* Header Poster */
+    .poster-brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .brand-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .brand-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #16a34a, #0ea5e9);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .poster-header {
+      text-align: center;
+      margin-bottom: 22px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .poster-pill {
+      display: inline-block;
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 5px 18px;
+      border-radius: 9999px;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+
+    .poster-title {
+      font-size: clamp(22px, 3.6vw, 34px);
+      font-weight: 800;
+      color: #991b1b;
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+    }
+
+    .poster-title span {
+      display: block;
+      color: #16a34a;
+      font-size: clamp(18px, 2.8vw, 26px);
+      margin-top: 3px;
+    }
+
+    .poster-sub {
+      max-width: 620px;
+      margin: 10px auto 0;
+      font-size: 13px;
+      color: #475569;
+      line-height: 1.5;
+      font-weight: 500;
+    }
+
+    .section-ribbon {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: #b91c1c;
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      padding: 6px 16px;
+      border-radius: 9999px;
+      margin-bottom: 14px;
+      text-transform: uppercase;
+    }
+
+    /* ── Grid Langkah 1..7 ── */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .step-card {
+      background: #ffffff;
+      border: 1.5px solid #fecaca;
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+
+    .step-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #b91c1c;
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .step-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.25;
+      margin-bottom: 4px;
+    }
+
+    .step-desc {
+      font-size: 11.5px;
+      color: #475569;
+      line-height: 1.45;
+    }
+
+    /* Mini UI Mockup Inside Each Card */
+    .mini-ui {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 11px;
+      padding: 10px;
+      margin: 8px 0 10px;
+      font-size: 10.5px;
+      color: #334155;
+    }
+
+    .mini-ui.dark {
+      background: #111b27;
+      border-color: #243247;
+      color: #e2e8f0;
+    }
+
+    .ui-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+
+    .ui-input-fake {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 10px;
+      color: #475569;
+      margin-bottom: 5px;
+    }
+
+    .ui-btn-fake {
+      display: block;
+      text-align: center;
+      background: #16a34a;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 10px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      margin-top: 4px;
+    }
+
+    .ui-btn-fake.purple {
+      background: #6c63ff;
+    }
+
+    .ui-btn-fake.blue {
+      background: #0284c7;
+    }
+
+    .step-note {
+      background: #fff8f8;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #7f1d1d;
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    /* Callout Box: MOHON DIPERHATIKAN (Span 2 Cols on Desktop) */
+    .attention-card {
+      grid-column: span 2;
+      background: #ffffff;
+      border: 1.5px solid #bbf7d0;
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+
+    .attention-banner {
+      background: #15803d;
+      color: #ffffff;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 7px 14px;
+      border-radius: 9999px;
+      margin-bottom: 14px;
+      text-transform: uppercase;
+    }
+
+    .attention-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .attention-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 12px;
+      color: #334155;
+      line-height: 1.45;
+    }
+
+    .attention-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .attention-footer {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed #cbd5e1;
+      font-size: 11px;
+      color: #475569;
+    }
+
+    .poster-exporting {
+      width: 980px !important;
+      max-width: 980px !important;
+      border-radius: 0 !important;
+    }
+
+    @media (max-width: 860px) {
+      .steps-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .attention-card {
+        grid-column: span 2;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .poster-wrap {
+        padding: 18px 14px;
+        border-radius: 16px;
+      }
+      .steps-grid {
+        grid-template-columns: 1fr;
+      }
+      .attention-card {
+        grid-column: span 1;
+      }
+      .attention-footer {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+      .top-toolbar {
+        display: none !important;
+      }
+      .poster-wrap {
+        box-shadow: none;
+        max-width: 100%;
+        border-radius: 0;
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Toolbar Aksi -->
+  <div class="top-toolbar">
+    <div class="tb-left">
+      <a href="dashboard.html" class="tb-btn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        <span>Kembali ke Kasir</span>
+      </a>
+      <a href="index.html?view=customer" class="tb-btn">
+        <span>Mode Pembeli</span>
+      </a>
+    </div>
+    <div class="tb-right">
+      <button type="button" class="tb-btn primary" id="btn-dl-png" onclick="downloadPosterPng()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        <span>Unduh Gambar (PNG)</span>
+      </button>
+      <button type="button" class="tb-btn blue" onclick="window.print()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+        <span>Cetak / PDF</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Kanvas Poster Infografis -->
+  <div class="poster-wrap" id="tutorial-poster">
+    <div class="poster-brand-row">
+      <div class="brand-chip">
+        <span class="brand-dot">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        </span>
+        <span>POS Toko Kelontong • Telegram Bot &amp; Mini App</span>
+      </div>
+      <span style="font-size:11px; font-weight:700; color:#64748b;">Versi Multi-Toko (Owner • Kasir • Pembeli)</span>
+    </div>
+
+    <header class="poster-header">
+      <div class="poster-pill">Panduan Penggunaan</div>
+      <h1 class="poster-title">
+        Alur Lengkap Sistem Kasir
+        <span>dari Pendaftaran hingga Transaksi</span>
+      </h1>
+      <p class="poster-sub">
+        Ikuti 7 langkah berikut untuk mendaftarkan toko baru, mengaktifkan akun Owner &amp; Kasir, serta melayani transaksi langsung maupun pesan mandiri pembeli.
+      </p>
+    </header>
+
+    <div class="section-ribbon">
+      <span>Alur Mulai Awal</span>
+    </div>
+
+    <div class="steps-grid">
+      <!-- Langkah 1 -->
+      <article class="step-card">
+        <div>
+          <div class="step-head">
+            <span class="step-num">1</span>
+            <div>
+              <div class="step-title">Daftar Toko di Website</div>
+              <div class="step-desc">Buka halaman registrasi <b>/website/</b>, isi nama toko dan username Telegram Anda.</div>
+            </div>
+          </div>
+          <div class="mini-ui">
+            <div style="font-weight:800; margin-bottom:6px; color:#0f172a;">Registrasi Owner</div>
+            <div class="ui-input-fake">Nama Toko: Toko Ciamis</div>
+            <div class="ui-input-fake">@username_telegram</div>
+            <div class="ui-btn-fake purple">Daftar &amp; Dapat Token</div>
+          </div>
+        </div>
+        <div class="step-note">Salin kode token <b>POS-OWNER-XXXX</b> yang muncul</div>
+      </article>
+
+      <!-- Langkah 2 -->
+      <article class="step-card">
+        <div>
+          <div class="step-head">
+            <span class="step-num">2</span>
+            <div>
+              <div class="step-title">Aktivasi Owner di Bot</div>
+              <div class="step-desc">Buka bot Telegram, kirim <b>/start</b>, lalu tempel token Owner Anda.</div>
+            </div>
+          </div>
+          <div class="mini-ui dark">
+            <div style="display:flex; justify-content:space-between; opacity:0.75; margin-bottom:6px;">
+              <span>Bot POS</span><span>/start</span>
+            </div>
+            <div style="background:#1e293b; border-radius:7px; padding:6px 8px; margin-bottom:5px;">
+              Silakan kirim token aktivasi:
+            </div>
+            <div style="background:#15803d; color:#fff; border-radius:7px; padding:5px 8px; text-align:right; font-family:monospace; font-weight:700;">
+              POS-OWNER-A1B2C3D4
+            </div>
+          </div>
+        </div>
+        <div class="step-note">Akun otomatis aktif sebagai <b>Owner</b> toko</div>
+      </article>
+
+      <!-- Langkah 3 -->
+      <article class="step-card">
+        <div>
+          <div class="step-head">
+            <span class="step-num">3</span>
+            <div>
+              <div class="step-title">Isi Stok &amp; Foto QRIS</div>
+              <div class="step-desc">Buka Mini App → tab <b>Kelola Stok</b> &amp; tab <b>QRIS</b> untuk unggah QRIS statis toko.</div>
+            </div>
+          </div>
+          <div class="mini-ui">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:5px;">
+              <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:5px; text-align:center; font-weight:700; color:#1d4ed8;">Scan AI Foto</div>
+              <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:6px; padding:5px; text-align:center; font-weight:700; color:#047857;">Import Excel</div>
+            </div>
+            <div class="ui-btn-fake">+ Tambah Produk Manual</div>
+            <div style="margin-top:5px; text-align:center; font-size:9.5px; color:#64748b;">Tab <b>QRIS</b> → Unggah gambar QRIS</div>
+          </div>
+        </div>
+        <div class="step-note">Produk otomatis mendapat <b>Kode SKU Unik</b></div>
+      </article>
+
+      <!-- Langkah 4 -->
+      <article class="step-card">
+        <div>
+          <div class="step-head">
+            <span class="step-num">4</span>
+            <div>
+              <div class="step-title">Undang Kasir via Token</div>
+              <div class="step-desc">Owner buka tab <b>Kelola Kasir</b>, buat token undangan, lalu kirim ke kasir.</div>
+            </div>
+          </div>
+          <div class="mini-ui">
+            <div style="background:#eff6ff; border:1px solid #bae6fd; border-radius:7px; padding:7px; text-align:center;">
+              <div style="font-size:9.5px; color:#0369a1; font-weight:700;">TOKEN UNDANGAN KASIR</div>
+              <div style="font-family:monospace; font-size:12px; font-weight:800; color:#0f172a; margin:3px 0;">POS-KASIR-99887766</div>
+              <span class="ui-pill" style="background:#dbeafe; color:#1d4ed8;">Berlaku 48 Jam</span>
+            </div>
+          </div>
+        </div>
+        <div class="step-note">Kasir cukup tempel token di chat bot Telegram</div>
+      </article>
+
+      <!-- Langkah 5 -->
+      <article class="step-card">
+        <div>
+          <div class="step-head">
+            <span class="step-num">5</span>
+            <div>
+              <div class="step-title">Transaksi Kasir POS</div>
+              <div class="step-desc">Di tab <b>Kasir POS</b>, ketuk barang ke keranjang, pilih <b>Tunai / QRIS</b>, lalu bayar.</div>
+            </div>
+          </div>
+          <div class="mini-ui dark">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+              <span style="font-weight:700;">Beras Ramos 5kg</span>
+              <span class="ui-pill" style="background:#16a34a; color:#fff;">2×</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:10px; color:#94a3b8; border-top:1px solid #243247; padding-top:5px;">
+              <span>Total</span>
+              <span style="color:#4ade80; font-weight:800;">Rp 144.000</span>
+            </div>
+            <div class="ui-btn-fake">Proses &amp; Cetak Struk</div>
+          </div>
+        </div>
+        <div class="step-note">Stok berkurang otomatis &amp; struk siap disimpan</div>
+      </article>
+
+      <!-- Langkah 6 -->
+      <article class="step-card">
+        <div>
+          <div class="step-head">
+            <span class="step-num">6</span>
+            <div>
+              <div class="step-title">Pesan Mandiri Pembeli</div>
+              <div class="step-desc">Pembeli buka link toko / <b>Mode Pembeli</b>, pilih barang, lalu checkout QRIS / COD.</div>
+            </div>
+          </div>
+          <div class="mini-ui">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+              <span style="font-weight:700;">Katalog Pembeli</span>
+              <span class="ui-pill" style="background:#dcfce7; color:#15803d;">Buka</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px;">
+              <div style="border:1px solid #e2e8f0; background:#fff; border-radius:6px; padding:5px;">
+                <div style="font-weight:700;">Minyak 2L</div>
+                <div style="color:#16a34a; font-weight:800;">Rp 36.000</div>
+              </div>
+              <div style="border:1px solid #e2e8f0; background:#fff; border-radius:6px; padding:5px;">
+                <div style="font-weight:700;">Gula 1kg</div>
+                <div style="color:#16a34a; font-weight:800;">Rp 17.500</div>
+              </div>
+            </div>
+            <div class="ui-btn-fake blue">Checkout &amp; Lihat Struk</div>
+          </div>
+        </div>
+        <div class="step-note">Pembeli bisa pantau riwayat pesanan langsung</div>
+      </article>
+
+      <!-- Langkah 7 -->
+      <article class="step-card">
+        <div>
+          <div class="step-head">
+            <span class="step-num">7</span>
+            <div>
+              <div class="step-title">Pantau Pesanan &amp; Laporan</div>
+              <div class="step-desc">Proses pesanan online di tab <b>Pesanan</b> dan cek omzet di tab <b>Laporan</b>.</div>
+            </div>
+          </div>
+          <div class="mini-ui dark">
+            <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+              <span style="color:#94a3b8;">Omzet Hari Ini</span>
+              <span style="color:#4ade80; font-weight:800;">Rp 1.250.000</span>
+            </div>
+            <div style="display:flex; gap:5px;">
+              <span class="ui-pill" style="background:#16a34a; color:#fff;">Siap Diambil</span>
+              <span class="ui-pill" style="background:#0284c7; color:#fff;">Selesai</span>
+            </div>
+          </div>
+        </div>
+        <div class="step-note">Laporan bisa diekspor ke <b>Excel (.xlsx)</b></div>
+      </article>
+
+      <!-- Mohon Diperhatikan -->
+      <aside class="attention-card">
+        <div>
+          <div class="attention-banner">Mohon Diperhatikan!</div>
+          <div class="attention-list">
+            <div class="attention-item">
+              <span class="attention-icon" style="background:#fef3c7; color:#d97706;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+              </span>
+              <div>
+                <b>Simulasi vs Toko Asli:</b> Gunakan mode <b>Simulasi</b> untuk latihan/pengujian data contoh, dan pindah ke <b>Toko Asli</b> untuk pencatatan operasional nyata.
+              </div>
+            </div>
+            <div class="attention-item">
+              <span class="attention-icon" style="background:#fee2e2; color:#dc2626;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+              </span>
+              <div>
+                <b>Jaga Kerahasiaan Token Owner:</b> Token <code>POS-OWNER-...</code> hanya untuk pemilik toko. Untuk karyawan baru, selalu buat token khusus dari tab <b>Kelola Kasir</b>.
+              </div>
+            </div>
+            <div class="attention-item">
+              <span class="attention-icon" style="background:#dcfce7; color:#15803d;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              </span>
+              <div>
+                <b>Status Buka / Tutup Toko:</b> Pastikan status toko di header dalam keadaan <b>Buka</b> agar pelanggan dapat melakukan checkout pesanan mandiri.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="attention-footer">
+          <div>
+            <div style="font-weight:800; color:#0f172a; margin-bottom:2px;">Akses Cepat Halaman</div>
+            <div>Registrasi Owner: <code>/website/</code></div>
+            <div>Mini App Kasir: <code>/miniapp/dashboard.html</code></div>
+          </div>
+          <div>
+            <div style="font-weight:800; color:#0f172a; margin-bottom:2px;">Mode Testing Developer</div>
+            <div>Kirim perintah <code>/devrole</code> di bot Telegram untuk berpindah peran (Owner / Kasir / Customer).</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    async function downloadPosterPng() {
+      const btn = document.getElementById('btn-dl-png');
+      const poster = document.getElementById('tutorial-poster');
+      if (!poster) return;
+      if (typeof html2canvas !== 'function') {
+        alert('Library export PNG belum termuat. Silakan gunakan tombol Cetak / PDF.');
+        return;
+      }
+
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Membuat Gambar...';
+      }
+
+      try {
+        poster.classList.add('poster-exporting');
+        const canvas = await html2canvas(poster, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          windowWidth: 1020
+        });
+        const link = document.createElement('a');
+        link.download = 'panduan-alur-pos-telegram.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      } catch (e) {
+        alert('Gagal mengunduh gambar PNG. Silakan gunakan tombol Cetak / PDF.');
+      } finally {
+        poster.classList.remove('poster-exporting');
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
+      }
+    }
+  </script>
+</body>
+
+</html>

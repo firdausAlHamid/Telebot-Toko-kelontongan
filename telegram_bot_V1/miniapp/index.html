@@ -60,6 +60,9 @@
       overflow-x: hidden;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
     }
 
     /* ─── APP WRAPPER (Sama seperti halaman kasir: max-width agar tidak melebar saat direntangkan) ─── */
@@ -821,6 +824,652 @@
     }
 
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── 2D Switch Toggle Mode Terang & Gelap ── */
+    .theme-switch-2d-container {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      padding: 3px 8px;
+      border-radius: var(--radius-full);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      transition: all 0.2s ease;
+    }
+
+    .theme-switch-2d-container:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .theme-switch-2d-container:active {
+      transform: scale(0.95);
+    }
+
+    .theme-switch-icon {
+      font-size: 13px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .switch-2d-track {
+      width: 38px;
+      height: 20px;
+      background: #334155;
+      border-radius: 9999px;
+      position: relative;
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .switch-2d-thumb {
+      width: 14px;
+      height: 14px;
+      background: #ffffff;
+      border-radius: 50%;
+      position: absolute;
+      top: 1.5px;
+      left: 2px;
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    html.light-mode .switch-2d-track,
+    body.light-mode .switch-2d-track {
+      background: #16a34a;
+      border-color: #16a34a;
+    }
+
+    html.light-mode .switch-2d-thumb,
+    body.light-mode .switch-2d-thumb {
+      transform: translateX(18px);
+    }
+
+    html.light-mode .theme-switch-2d-container,
+    body.light-mode .theme-switch-2d-container {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    html.light-mode .theme-switch-2d-container:hover,
+    body.light-mode .theme-switch-2d-container:hover {
+      background: #e2e8f0;
+    }
+
+    /* ══════════════════════════════════════════════════════════════════════
+       MODE CERAH (LIGHT MODE) — HALAMAN PEMBELI
+       ══════════════════════════════════════════════════════════════════════ */
+    html.light-mode,
+    body.light-mode {
+      --bg-dark: #f1f5f9;
+      --bg-app: #f8fafc;
+      --surface-card: #ffffff;
+      --surface-elevated: #f1f5f9;
+      --border-card: #e2e8f0;
+
+      --text-white: #1e293b;
+      --text-sub: #475569;
+      --text-dim: #64748b;
+
+      --brand-green: #16a34a;
+      --brand-green-hover: #15803d;
+      --brand-green-glow: rgba(22, 163, 74, 0.2);
+
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+      --shadow-green: 0 6px 20px rgba(22, 163, 74, 0.25);
+
+      background-color: #f8fafc;
+      color: #1e293b;
+      color-scheme: light;
+    }
+
+    body.light-mode .app-header {
+      background: #ffffff;
+      border-bottom-color: #e2e8f0;
+    }
+
+    body.light-mode .mode-seg-control {
+      background: #f1f5f9;
+      border-color: #e2e8f0;
+    }
+
+    body.light-mode .mode-seg-btn {
+      color: #64748b;
+    }
+
+    body.light-mode .mode-seg-btn.active {
+      background: #ffffff;
+      color: #1e293b;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+    }
+
+    body.light-mode .btn-header-pill,
+    body.light-mode .btn-store-status-pill {
+      background: #ffffff;
+      border-color: #cbd5e1;
+      color: #1e293b;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+    }
+
+    body.light-mode .btn-header-pill:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+
+    body.light-mode #btn-return-pos {
+      border-left-color: #cbd5e1 !important;
+    }
+
+    body.light-mode .search-input {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: #1e293b;
+    }
+
+    body.light-mode .search-input:focus {
+      background: #ffffff;
+      border-color: var(--brand-green);
+    }
+
+    body.light-mode .search-input::placeholder {
+      color: #94a3b8;
+    }
+
+    body.light-mode .cat-chip {
+      background: #f1f5f9;
+      border-color: #e2e8f0;
+      color: #475569;
+    }
+
+    body.light-mode .cat-chip.active {
+      background: #16a34a;
+      border-color: #16a34a;
+      color: #ffffff;
+    }
+
+    body.light-mode .prod-card {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
+    body.light-mode .prod-card-thumb-wrap {
+      background: #f1f5f9;
+    }
+
+    body.light-mode .prod-initial-avatar {
+      background: #e2e8f0;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+
+    body.light-mode .btn-card-add {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #15803d;
+    }
+
+    body.light-mode .btn-card-add:hover {
+      background: #16a34a;
+      color: #ffffff;
+    }
+
+    body.light-mode .card-stepper-wrap {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+
+    body.light-mode .btn-step-act {
+      background: #ffffff;
+      color: #1e293b;
+      border: 1px solid #e2e8f0;
+    }
+
+    body.light-mode .sticky-cart-bar {
+      background: #16a34a;
+      color: #ffffff;
+      box-shadow: 0 10px 25px rgba(22, 163, 74, 0.3);
+    }
+
+    body.light-mode .cart-btn-trigger {
+      background: #ffffff;
+      color: #15803d;
+    }
+
+    body.light-mode .bottom-sheet {
+      background: #ffffff;
+      border-top-color: #e2e8f0;
+    }
+
+    body.light-mode .sheet-handle-bar {
+      background: #cbd5e1;
+    }
+
+    body.light-mode .sheet-header-box {
+      border-bottom-color: #e2e8f0;
+    }
+
+    body.light-mode .btn-close-sheet {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    body.light-mode .sheet-cart-row {
+      border-bottom-color: #f1f5f9;
+    }
+
+    body.light-mode .pickup-info-box {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1e40af;
+    }
+
+    body.light-mode .form-field-input {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: #1e293b;
+    }
+
+    body.light-mode .form-field-input:focus {
+      background: #ffffff;
+      border-color: var(--brand-green);
+    }
+
+    body.light-mode .pay-method-card {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+      color: #1e293b;
+    }
+
+    body.light-mode .pay-method-card.active {
+      background: #ecfdf5;
+      border-color: #16a34a;
+      color: #15803d;
+    }
+
+    body.light-mode .price-summary-box {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+    }
+
+    body.light-mode .btn-submit-order {
+      background: #16a34a;
+      color: #ffffff;
+    }
+
+    body.light-mode .qris-card-box,
+    body.light-mode .receipt-preview-card {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      color: #1e293b;
+    }
+
+    body.light-mode .qris-switch-btn {
+      background: #f1f5f9;
+      border-color: #e2e8f0;
+      color: #475569;
+    }
+
+    body.light-mode .qris-switch-btn.active {
+      background: #16a34a;
+      border-color: #16a34a;
+      color: #ffffff;
+    }
+
+    body.light-mode .btn-receipt-dl {
+      background: #16a34a;
+      color: #ffffff;
+    }
+
+    body.light-mode .btn-receipt-close {
+      background: #f1f5f9;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+    }
+
+    body.light-mode .custom-spinner {
+      border-color: rgba(15, 23, 42, 0.12);
+      border-top-color: var(--brand-green);
+    }
+
+    body.light-mode #store-closed-banner {
+      background: #fef2f2 !important;
+      border-color: #fecaca !important;
+      color: #b91c1c !important;
+    }
+
+    body.light-mode #store-closed-reason-text {
+      color: #dc2626 !important;
+    }
+
+    /* ─── MODERN LIVE CHAT SHEET ─── */
+    .chat-sheet-modern {
+      display: flex !important;
+      flex-direction: column;
+      height: 82vh;
+      max-height: 82vh !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+    }
+
+    .chat-sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px 12px;
+      border-bottom: 1px solid var(--border-card);
+      flex-shrink: 0;
+    }
+
+    .chat-store-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .chat-store-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: var(--brand-green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .chat-status-line {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--brand-green);
+      font-weight: 600;
+      margin-top: 1px;
+    }
+
+    .chat-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--brand-green);
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+    }
+
+    .chat-tg-pill-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-card);
+      background: var(--surface-elevated);
+      color: var(--text-white);
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .chat-feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.25);
+    }
+
+    .chat-empty-box {
+      margin: auto;
+      text-align: center;
+      padding: 20px 14px;
+      max-width: 280px;
+      color: var(--text-sub);
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .chat-bubble-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 82%;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .chat-bubble-row.me {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .chat-bubble-row.staff {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .chat-bubble-sender {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--brand-green);
+      margin: 0 0 3px 4px;
+    }
+
+    .chat-bubble {
+      padding: 9px 13px;
+      font-size: 13px;
+      line-height: 1.45;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .chat-bubble-row.me .chat-bubble {
+      background: #16a34a;
+      color: #ffffff;
+      border-radius: 16px 16px 4px 16px;
+      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.24);
+    }
+
+    .chat-bubble-row.staff .chat-bubble {
+      background: var(--surface-elevated);
+      color: var(--text-white);
+      border: 1px solid var(--border-card);
+      border-radius: 16px 16px 16px 4px;
+    }
+
+    .chat-bubble-time {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-top: 3px;
+      padding: 0 4px;
+    }
+
+    .chat-tick-unread {
+      color: #94a3b8;
+      font-weight: 700;
+      letter-spacing: -1.5px;
+    }
+
+    .chat-tick-read {
+      color: #38bdf8;
+      font-weight: 800;
+      letter-spacing: -1.5px;
+    }
+
+    .cust-chat-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 5px;
+      border-radius: 9999px;
+      background: #16a34a;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .app-toast-stack {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: calc(100% - 28px);
+      max-width: 420px;
+      pointer-events: none;
+    }
+
+    .app-toast {
+      pointer-events: auto;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.45;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      white-space: pre-line;
+      cursor: pointer;
+    }
+
+    body.light-mode .app-toast {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: rgba(15, 23, 42, 0.15);
+    }
+
+    .chat-quick-bar {
+      display: flex;
+      gap: 6px;
+      padding: 8px 12px 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      border-top: 1px solid var(--border-card);
+      flex-shrink: 0;
+    }
+
+    .chat-quick-bar::-webkit-scrollbar { display: none; }
+
+    .chat-quick-chip {
+      flex-shrink: 0;
+      border: 1px solid var(--border-card);
+      background: var(--surface-elevated);
+      color: var(--text-sub);
+      font-family: var(--font-main);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 9999px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .chat-quick-chip:hover {
+      border-color: var(--brand-green);
+      color: var(--text-white);
+    }
+
+    .chat-composer-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+      background: var(--surface-card);
+      flex-shrink: 0;
+    }
+
+    .chat-composer-input {
+      flex: 1;
+      height: 40px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-card);
+      background: var(--surface-elevated);
+      color: var(--text-white);
+      font-family: var(--font-main);
+      font-size: 13px;
+      padding: 0 15px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .chat-composer-input:focus {
+      border-color: var(--brand-green);
+    }
+
+    .chat-composer-send {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: none;
+      background: var(--brand-green);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.12s, background 0.15s;
+    }
+
+    .chat-composer-send:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .chat-composer-send:active:not(:disabled) {
+      transform: scale(0.94);
+    }
+
+    body.light-mode .chat-feed {
+      background: #f8fafc;
+    }
+
+    body.light-mode .chat-bubble-row.staff .chat-bubble {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: rgba(15, 23, 42, 0.09);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    body.light-mode .chat-quick-chip,
+    body.light-mode .chat-tg-pill-btn {
+      background: #f1f5f9;
+      color: #334155;
+      border-color: rgba(15, 23, 42, 0.1);
+    }
+
+    body.light-mode .chat-composer-bar {
+      background: #ffffff;
+    }
+
+    body.light-mode .chat-composer-input {
+      background: #f1f5f9;
+      color: #0f172a;
+      border-color: rgba(15, 23, 42, 0.12);
+    }
   </style>
 </head>
 <body>
@@ -828,10 +1477,31 @@
 
   <!-- ─── STORE HEADER (CUSTOMER FACING - SESUAI DESAIN KASIR) ─── -->
   <header class="app-header">
-    <div class="header-meta">
-      <span id="store-title-display">Toko Ciamis</span>
-      <span>•</span>
-      <span id="clock-display">00:00:00 WIB</span>
+    <div class="header-meta" style="display:flex; justify-content:space-between; align-items:center;">
+      <div style="display:flex; align-items:center; gap:6px;">
+        <span id="store-title-display">Toko Ciamis</span>
+        <span>•</span>
+        <span id="clock-display">00:00:00 WIB</span>
+      </div>
+      <!-- Panduan & 2D Switch Off/On Toggle Mode Terang & Gelap -->
+      <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+        <a href="tutorial.html" title="Lihat Panduan Alur Sistem"
+          style="width:28px; height:28px; border-radius:9999px; display:inline-flex; align-items:center; justify-content:center; background:var(--surface-elevated); border:1px solid var(--border-card); color:var(--text-sub); text-decoration:none; font-size:12px; font-weight:800;">
+          ?
+        </a>
+        <div id="theme-switch-btn" class="theme-switch-2d-container" onclick="toggleTheme()"
+          title="Klik untuk ubah Mode Terang / Gelap" role="button" tabindex="0">
+          <span id="theme-switch-icon" class="theme-switch-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </span>
+          <div class="switch-2d-track">
+            <div class="switch-2d-thumb"></div>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="header-name" id="user-greeting-cust">Selamat Datang!</div>
 
@@ -844,13 +1514,22 @@
     </div>
     
     <div class="header-actions-row">
+      <!-- Tombol Chat Kasir via Telegram Bot -->
+      <button type="button" class="btn-header-pill" onclick="openChatKasirModal()" style="flex:0 0 auto; padding:0 12px;" title="Chat dengan Kasir di Telegram">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span>Chat</span>
+        <span class="cust-chat-badge" id="btn-chat-kasir-badge" style="display:none;">0</span>
+      </button>
+
       <!-- Tombol Riwayat / Histori Pesanan Pelanggan -->
       <button type="button" class="btn-header-pill" onclick="openOrderHistoryModal()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 8v4l3 3"></path>
           <circle cx="12" cy="12" r="9"></circle>
         </svg>
-        <span>Riwayat Pesanan</span>
+        <span>Riwayat</span>
       </button>
 
       <!-- Status Buka / Tutup Toko -->
@@ -991,7 +1670,7 @@
             <rect x="14" y="14" width="7" height="7"></rect>
             <rect x="3" y="14" width="7" height="7"></rect>
           </svg>
-          <div style="font-size: 14px; font-weight: 800; color: #fff;">QRIS Toko</div>
+          <div style="font-size: 14px; font-weight: 800; color: var(--text-white);">QRIS Toko</div>
         </div>
 
         <!-- Tampilan Foto QRIS Toko Langsung Besar & Utuh -->
@@ -1106,7 +1785,7 @@
             <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
             <rect x="6" y="14" width="12" height="8"></rect>
           </svg>
-          <span style="font-size:15px; font-weight:800; color:#fff;">Struk Digital</span>
+          <span style="font-size:15px; font-weight:800; color:var(--text-white);">Struk Digital</span>
         </div>
         <button class="btn-close-sheet" onclick="closeReceiptModal()">✕</button>
       </div>
@@ -1121,6 +1800,57 @@
         </a>
         <button class="btn-receipt-close" onclick="closeReceiptModal()">Tutup</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ─── MODAL LIVE CHAT DENGAN KASIR ─── -->
+  <div class="modal-overlay" id="chat-kasir-overlay" onclick="closeChatKasirModal()"></div>
+  <div class="bottom-sheet chat-sheet-modern" id="chat-kasir-sheet">
+    <div class="sheet-handle-bar" style="margin:8px auto 2px; flex-shrink:0;"></div>
+    <div class="chat-sheet-header">
+      <div class="chat-store-badge">
+        <div class="chat-store-avatar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </div>
+        <div style="min-width:0;">
+          <div id="chat-sheet-store-name" style="font-size:14px; font-weight:800; color:var(--text-white); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Chat Kasir Toko</div>
+          <div class="chat-status-line">
+            <span class="chat-status-dot"></span>
+            <span>Online • Sinkron ke Telegram</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+        <a id="btn-open-tg-bot-chat" href="#" target="_blank" class="chat-tg-pill-btn" style="display:none;" title="Lanjutkan di chat bot Telegram">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+          <span>Bot TG</span>
+        </a>
+        <button class="btn-close-sheet" onclick="closeChatKasirModal()">✕</button>
+      </div>
+    </div>
+
+    <div class="chat-feed" id="chat-kasir-messages">
+      <div class="chat-empty-box">Memuat percakapan...</div>
+    </div>
+
+    <div class="chat-quick-bar" id="chat-quick-chips">
+      <button type="button" class="chat-quick-chip" onclick="sendQuickChat('Kak, apakah barang masih tersedia?')">Cek stok barang</button>
+      <button type="button" class="chat-quick-chip" onclick="sendQuickChat('Apakah pesanan bisa langsung diantar sekarang?')">Bisa antar sekarang?</button>
+      <button type="button" class="chat-quick-chip" onclick="sendQuickChat('Jam berapa toko tutup hari ini?')">Jam buka toko?</button>
+    </div>
+
+    <div class="chat-composer-bar">
+      <input type="text" id="chat-kasir-input" class="chat-composer-input" placeholder="Tulis pesan untuk kasir..." autocomplete="off"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();sendChatToKasir();}" />
+      <button type="button" class="chat-composer-send" id="btn-send-chat-kasir" onclick="sendChatToKasir()" title="Kirim pesan">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+      </button>
     </div>
   </div>
 
@@ -1151,8 +1881,28 @@
 
   </div> <!-- End .app-viewport-wrapper -->
 
+  <!-- ─── IN-APP TOAST (TANPA DIALOG BROWSER) ─── -->
+  <div class="app-toast-stack" id="app-toast-stack"></div>
+
   <!-- ─── JAVASCRIPT APP LOGIC ─── -->
   <script>
+    function showToast(msg) {
+      const stack = document.getElementById('app-toast-stack');
+      if (!stack) return;
+      const el = document.createElement('div');
+      el.className = 'app-toast';
+      el.textContent = String(msg ?? '').replace(/^[\s✅❌⚠️]+/, '');
+      el.onclick = () => el.remove();
+      stack.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s';
+        setTimeout(() => el.remove(), 220);
+      }, 2800);
+    }
+
+    window.alert = (msg) => showToast(msg);
+
     const tg = window.Telegram?.WebApp;
     if (tg) {
       tg.ready();
@@ -1172,6 +1922,7 @@
     let currentDataMode = localStorage.getItem('pos_data_mode') || 'simulasi';
     let activeTenantId = (currentDataMode === 'asli') ? 3 : 2;
     let storeQrisImageUrl = null;
+    let storeBotUsername = null;
     let currentQrisViewMode = 'store';
     let currentQrisOrderId = null;
     let currentQrisSignature = null;
@@ -1191,6 +1942,7 @@
       updateDataModeUI();
       fetchStoreDetails();
       fetchCatalog();
+      refreshCustomerChatBadge();
     }
 
     function updateDataModeUI() {
@@ -1336,7 +2088,44 @@
       return _origFetch.call(this, input, init);
     };
 
+    let currentTheme = localStorage.getItem('theme_mode') || 'dark';
+
+    function applyTheme(theme) {
+      currentTheme = theme;
+      localStorage.setItem('theme_mode', theme);
+      const icon = document.getElementById('theme-switch-icon');
+      const switchBtn = document.getElementById('theme-switch-btn');
+      if (theme === 'light') {
+        document.documentElement.classList.add('light-mode');
+        document.body.classList.add('light-mode');
+        if (icon) icon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
+        if (switchBtn) switchBtn.setAttribute('title', 'Mode Cerah Aktif (ON). Klik untuk matikan (Mode Gelap)');
+        try {
+          if (tg) {
+            tg.setHeaderColor('#ffffff');
+            tg.setBackgroundColor('#f8fafc');
+          }
+        } catch (e) { }
+      } else {
+        document.documentElement.classList.remove('light-mode');
+        document.body.classList.remove('light-mode');
+        if (icon) icon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+        if (switchBtn) switchBtn.setAttribute('title', 'Mode Gelap Aktif (OFF). Klik untuk nyalakan (Mode Cerah)');
+        try {
+          if (tg) {
+            tg.setHeaderColor('#111b27');
+            tg.setBackgroundColor('#111b27');
+          }
+        } catch (e) { }
+      }
+    }
+
+    function toggleTheme() {
+      applyTheme(currentTheme === 'light' ? 'dark' : 'light');
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
+      applyTheme(currentTheme);
       const urlParams = new URLSearchParams(window.location.search);
       const paramTenantId = urlParams.get('tenant_id') || urlParams.get('toko');
       if (paramTenantId) {
@@ -1428,6 +2217,13 @@
 
       await fetchStoreDetails();
       await fetchCatalog();
+      refreshCustomerChatBadge();
+      setInterval(() => {
+        const sheet = document.getElementById('chat-kasir-sheet');
+        if (!sheet || !sheet.classList.contains('active')) {
+          refreshCustomerChatBadge();
+        }
+      }, 8000);
     });
 
     async function fetchStoreDetails() {
@@ -1440,6 +2236,7 @@
           const data = await res.json();
           if (data.store_name) document.getElementById('store-title-display').textContent = data.store_name;
           storeQrisImageUrl = data.qris_image_url || null;
+          storeBotUsername = data.bot_username || storeBotUsername;
           renderCheckoutQrisPreview();
           
           const statusText = document.getElementById('store-status-text');
@@ -1800,8 +2597,8 @@
       currentQrisSignature = qrisData.signature;
       currentInvoiceNo = invoiceNo;
 
-      if (storeQrisUrl) {
-        storeQrisImageUrl = storeQrisUrl;
+      if (storeQrisUrl !== undefined) {
+        storeQrisImageUrl = storeQrisUrl || null;
       }
 
       document.getElementById('qris-total-amount-display').textContent = formatRupiah(qrisData.total_amount);
@@ -1888,9 +2685,9 @@
     function copySignatureKey() {
       if (!currentQrisSignature) return alert('Signature belum tersedia.');
       navigator.clipboard.writeText(currentQrisSignature).then(() => {
-        alert('Signature disalin ke clipboard:\n' + currentQrisSignature + '\n\nGunakan di dashboard KlikQRIS Sandbox > Simulasi Pembayaran.');
+        showToast('Signature disalin ke clipboard: ' + currentQrisSignature);
       }).catch(() => {
-        prompt('Salin Signature Key berikut:', currentQrisSignature);
+        showToast('Signature Key: ' + currentQrisSignature);
       });
     }
 
@@ -1971,7 +2768,7 @@
           <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-card); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
             <div style="flex-grow:1; min-width:0;">
               <div style="display:flex; align-items:center; gap:6px;">
-                <span style="font-weight:800; font-size:13px; color:#fff;">${t.invoice_no}</span>
+                <span style="font-weight:800; font-size:13px; color:var(--text-white);">${t.invoice_no}</span>
                 <span style="font-size:10px; padding:2px 7px; border-radius:10px; background:rgba(34,197,94,0.15); color:var(--brand-green); font-weight:700;">SUKSES</span>
               </div>
               <div style="font-size:11.5px; color:var(--text-sub); margin-top:3px; max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
@@ -1982,7 +2779,7 @@
               </div>
             </div>
             <div style="flex-shrink:0;">
-              <button style="background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.3); color:#fff; border-radius:8px; padding:7px 12px; font-size:11.5px; font-weight:800; cursor:pointer; display:flex; align-items:center; gap:4px;" onclick="showReceiptModal('${t.invoice_no}')">
+              <button style="background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.3); color:var(--brand-green); border-radius:8px; padding:7px 12px; font-size:11.5px; font-weight:800; cursor:pointer; display:flex; align-items:center; gap:4px;" onclick="showReceiptModal('${t.invoice_no}')">
                 <span>🧾</span>
                 <span>Lihat Struk</span>
               </button>
@@ -2017,6 +2814,181 @@
 
     function closeReceiptModal() {
       document.getElementById('receipt-modal-screen').classList.remove('active');
+    }
+
+    let chatPollTimer = null;
+    let chatLocalCache = [];
+
+    function escChatHtml(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getChatGuestId() {
+      if (tg?.initData) return null;
+      let gid = Number(localStorage.getItem('mini_chat_guest_id') || '0');
+      if (!gid || gid >= 0) {
+        gid = -Math.floor(100000 + Math.random() * 899999);
+        localStorage.setItem('mini_chat_guest_id', String(gid));
+      }
+      return gid;
+    }
+
+    function updateCustChatBadge(unreadCount) {
+      const badge = document.getElementById('btn-chat-kasir-badge');
+      if (!badge) return;
+      const n = Number(unreadCount || 0);
+      if (n > 0) {
+        badge.textContent = n > 99 ? '99+' : String(n);
+        badge.style.display = 'inline-flex';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+
+    async function refreshCustomerChatBadge() {
+      try {
+        const guestId = getChatGuestId();
+        const q = guestId ? `&guest_id=${guestId}` : '';
+        const res = await fetch(`${API_BASE}/api/mini/chat-history?tenant_id=${activeTenantId}${q}&mark_read=0`, {
+          headers: { 'X-Telegram-Init-Data': tg?.initData || '' }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        updateCustChatBadge(data.unread_staff_count || 0);
+      } catch (e) { /* silent */ }
+    }
+
+    function renderChatBubbles(messages, forceScroll = false) {
+      const box = document.getElementById('chat-kasir-messages');
+      if (!box) return;
+      const nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 60;
+
+      if (!messages || !messages.length) {
+        box.innerHTML = `<div class="chat-empty-box">
+          Belum ada pesan di toko ini.<br>
+          Ketuk pertanyaan cepat di bawah atau ketik pesan Anda — notifikasi langsung masuk ke Telegram kasir.
+        </div>`;
+        return;
+      }
+
+      box.innerHTML = messages.map(m => {
+        const isMe = m.sender_role !== 'staff';
+        const rowCls = isMe ? 'me' : 'staff';
+        const senderHtml = !isMe ? `<div class="chat-bubble-sender">Kasir Toko</div>` : '';
+        const tickHtml = isMe
+          ? (m.is_read
+              ? `<span class="chat-tick-read" title="Sudah dibaca">✓✓</span>`
+              : `<span class="chat-tick-unread" title="Belum dibaca">✓✓</span>`)
+          : '';
+        return `<div class="chat-bubble-row ${rowCls}">
+          ${senderHtml}
+          <div class="chat-bubble">${escChatHtml(m.message_text)}</div>
+          <div class="chat-bubble-time"><span>${escChatHtml(m.time_label || '')}</span>${tickHtml}</div>
+        </div>`;
+      }).join('');
+
+      if (forceScroll || nearBottom) {
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+
+    async function fetchChatHistory(forceScroll = false) {
+      try {
+        const guestId = getChatGuestId();
+        const q = guestId ? `&guest_id=${guestId}` : '';
+        const res = await fetch(`${API_BASE}/api/mini/chat-history?tenant_id=${activeTenantId}${q}&mark_read=1`, {
+          headers: { 'X-Telegram-Init-Data': tg?.initData || '' }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const titleEl = document.getElementById('chat-sheet-store-name');
+        if (titleEl && data.store_name) titleEl.textContent = `Kasir ${data.store_name}`;
+        updateCustChatBadge(data.unread_staff_count || 0);
+        chatLocalCache = data.messages || [];
+        renderChatBubbles(chatLocalCache, forceScroll);
+      } catch (e) { /* silent poll error */ }
+    }
+
+    function openChatKasirModal() {
+      const overlay = document.getElementById('chat-kasir-overlay');
+      const sheet = document.getElementById('chat-kasir-sheet');
+      const tgLink = document.getElementById('btn-open-tg-bot-chat');
+      if (tgLink) {
+        if (storeBotUsername) {
+          tgLink.href = `https://t.me/${storeBotUsername}?start=chat_${activeTenantId}`;
+          tgLink.style.display = 'inline-flex';
+        } else {
+          tgLink.style.display = 'none';
+        }
+      }
+      if (overlay) overlay.classList.add('active');
+      if (sheet) sheet.classList.add('active');
+      fetchChatHistory(true);
+      if (chatPollTimer) clearInterval(chatPollTimer);
+      chatPollTimer = setInterval(() => fetchChatHistory(false), 3500);
+      setTimeout(() => document.getElementById('chat-kasir-input')?.focus(), 200);
+    }
+
+    function closeChatKasirModal() {
+      document.getElementById('chat-kasir-overlay')?.classList.remove('active');
+      document.getElementById('chat-kasir-sheet')?.classList.remove('active');
+      if (chatPollTimer) {
+        clearInterval(chatPollTimer);
+        chatPollTimer = null;
+      }
+    }
+
+    function sendQuickChat(presetText) {
+      const inputEl = document.getElementById('chat-kasir-input');
+      if (inputEl) inputEl.value = presetText;
+      sendChatToKasir();
+    }
+
+    async function sendChatToKasir() {
+      const inputEl = document.getElementById('chat-kasir-input');
+      const btn = document.getElementById('btn-send-chat-kasir');
+      const message = (inputEl?.value || '').trim();
+      if (!message) {
+        inputEl?.focus();
+        return;
+      }
+
+      const custName = (document.getElementById('cust-name-input')?.value || '').trim();
+      const guestId = getChatGuestId();
+      if (btn) btn.disabled = true;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/chat-kasir`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Telegram-Init-Data': tg?.initData || ''
+          },
+          body: JSON.stringify({
+            tenant_id: activeTenantId,
+            message: message,
+            customer_name: custName || null,
+            guest_id: guestId
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          if (inputEl) inputEl.value = '';
+          if (data.item) {
+            chatLocalCache = [...chatLocalCache, data.item];
+            renderChatBubbles(chatLocalCache, true);
+          } else {
+            await fetchChatHistory(true);
+          }
+          inputEl?.focus();
+        } else {
+          alert(data.detail || data.message || 'Gagal mengirim pesan ke kasir.');
+        }
+      } catch (e) {
+        alert('Gagal terhubung ke server.');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
   </script>
 </body>

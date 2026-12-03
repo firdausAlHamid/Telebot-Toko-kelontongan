@@ -253,6 +253,35 @@ class QrisTransaction(Base):
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
 
+class CustomerChatSession(Base):
+    """Active Telegram chat-relay session between a customer and a store's cashiers."""
+    __tablename__ = "customer_chat_sessions"
+
+    id                   = Column(Integer, primary_key=True, autoincrement=True)
+    customer_telegram_id = Column(BigInteger, unique=True, nullable=False, index=True)
+    tenant_id            = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    is_active            = Column(Boolean, default=True)
+    updated_at           = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+class ChatRelayMessage(Base):
+    """Maps forwarded Telegram message IDs between customers and store staff for Reply routing."""
+    __tablename__ = "chat_relay_messages"
+
+    id                   = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id            = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    customer_telegram_id = Column(BigInteger, nullable=False, index=True)
+    customer_name        = Column(String(255), nullable=True)
+    customer_username    = Column(String(100), nullable=True)
+    sender_role          = Column(String(20), nullable=False)  # "customer" or "staff"
+    staff_telegram_id    = Column(BigInteger, nullable=True)
+    target_chat_id       = Column(BigInteger, nullable=False, index=True)
+    telegram_message_id  = Column(BigInteger, nullable=False, index=True)
+    message_text         = Column(Text, nullable=True)
+    is_read              = Column(Boolean, default=False)
+    created_at           = Column(DateTime, default=datetime.now)
+
+
 # --- Engine & Session ---
 
 engine = create_engine(
@@ -283,6 +312,11 @@ def _run_migrations(eng):
             res_sku = conn.execute(text("SHOW COLUMNS FROM products LIKE 'sku'")).fetchone()
             if not res_sku:
                 conn.execute(text("ALTER TABLE products ADD COLUMN sku VARCHAR(64) NULL, ADD UNIQUE INDEX idx_products_sku (sku)"))
+                conn.commit()
+
+            res_chat_read = conn.execute(text("SHOW COLUMNS FROM chat_relay_messages LIKE 'is_read'")).fetchone()
+            if not res_chat_read:
+                conn.execute(text("ALTER TABLE chat_relay_messages ADD COLUMN is_read TINYINT(1) NOT NULL DEFAULT 0"))
                 conn.commit()
     except Exception:
         pass

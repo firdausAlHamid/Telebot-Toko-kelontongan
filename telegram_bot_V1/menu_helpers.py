@@ -52,6 +52,7 @@ def build_customer_menu_keyboard():
     urls = get_miniapp_urls()
     kb = [
         [InlineKeyboardButton("🛍️ Buka Toko (Katalog Belanja)", web_app=WebAppInfo(url=urls["store"]))],
+        [InlineKeyboardButton("💬 Chat dengan Kasir", callback_data="chat_start")],
         [
             InlineKeyboardButton("📦 Cek Stok Barang", web_app=WebAppInfo(url=urls["stok"])),
             InlineKeyboardButton("🧾 Riwayat Transaksi", web_app=WebAppInfo(url=urls["transaksi"]))

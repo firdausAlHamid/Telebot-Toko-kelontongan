@@ -16,6 +16,7 @@ Run with:
 import csv
 import hashlib
 import hmac
+import html
 import io
 import json
 import logging
@@ -38,7 +39,8 @@ import httpx
 from database import (
     SessionLocal, BotUser, Tenant, RegistrationToken, Transaction,
     Product, TransactionItem, StockMovement, Promotion, StoreSchedule,
-    QrisTransaction, SeasonalPeriod, Category
+    QrisTransaction, SeasonalPeriod, Category,
+    CustomerChatSession, ChatRelayMessage,
 )
 from sqlalchemy import func, desc
 from receipt_generator import generate_receipt_image
@@ -47,6 +49,8 @@ from sku_service import (
     generate_unique_sku,
     find_similar_products,
     format_similarity_warning,
+    ensure_product_skus,
+    is_legacy_sku_prefix,
 )
 from transaction_service import (
     apply_sale_stock,
@@ -562,18 +566,32 @@ async def mini_dashboard(request: Request):
         store_name = tenant.store_name if tenant else None
 
     # Stock overview (total products, low stock count) - tenant-scoped
-    # Dihitung sinkron dengan Analisis Stok: stok fisik <= min_stock, stok 0, atau runway penjualan kritis (< 3 hari)
+    # Kritis / Habis: stok <= max(min_stock, 5), stok == 0, atau runway penjualan kritis (< 3 hari)
     products_list = db.query(Product).filter(Product.tenant_id == tenant_id).all()
     total_products = len(products_list)
-    
+
     now = datetime.now()
     agg = _aggregate(_sales_rows(db, tenant_id, now - timedelta(days=30)))
-    low_stock = 0
+    low_stock_items = []
     for p in products_list:
         a = agg.get(p.id, {"qty": 0, "revenue": 0, "trx": set()})
         sh = _stock_health(p.stock, a["qty"])
-        if (p.stock or 0) <= (p.min_stock or 0) or p.stock == 0 or sh.get("label") in ["Kritis", "Habis"]:
-            low_stock += 1
+        cur_stock = int(p.stock or 0)
+        threshold = max(int(p.min_stock or 0), 5)
+        if cur_stock <= threshold or sh.get("label") in ["Kritis", "Habis"]:
+            low_stock_items.append({
+                "id": p.id,
+                "item_name": p.item_name or "-",
+                "sku": p.sku or "",
+                "category": p.category or "Lainnya",
+                "price": int(p.price or 0),
+                "stock": cur_stock,
+                "min_stock": int(p.min_stock or 0),
+                "status_label": "Habis" if cur_stock <= 0 else "Kritis",
+            })
+
+    low_stock_items.sort(key=lambda x: (x["stock"], x["item_name"].lower()))
+    low_stock = len(low_stock_items)
 
     db.close()
 
@@ -591,7 +609,8 @@ async def mini_dashboard(request: Request):
         "month_revenue": month_revenue,
         "stock": {
             "total_products": total_products,
-            "low_stock": low_stock
+            "low_stock": low_stock,
+            "low_stock_items": low_stock_items,
         }
     }
 
@@ -2053,39 +2072,110 @@ async def mini_consignment(request: Request):
     } for p in items]
 
 
+def _resolve_tenant_id(request: Request, fallback_tid: int | None) -> int | None:
+    """Resolve active tenant_id from query param or X-Tenant-Id header, falling back to user's tenant."""
+    override_tid = request.query_params.get("tenant_id") or request.headers.get("X-Tenant-Id")
+    if override_tid:
+        try:
+            return int(override_tid)
+        except ValueError:
+            pass
+    return fallback_tid
+
+
 @app.get("/api/mini/kasir-list")
-async def mini_kasir_list(request: Request):
-    """Return list of active kasir for the owner's tenant."""
-    init_data = request.headers.get("X-Telegram-Init-Data", "")
-    tg_user, bot_user = get_user_from_init_data(init_data, request)
-
-    if not bot_user or bot_user.role != "owner":
-        raise HTTPException(status_code=403, detail="Hanya owner yang bisa melihat daftar kasir.")
-
+async def mini_kasir_list(request: Request, current_user: AuthUser = Depends(require_roles(["owner"]))):
+    """Return cashiers (active/inactive), sales stats, and active invitation tokens for the owner's tenant."""
+    tid = _resolve_tenant_id(request, current_user.tenant_id)
     db = SessionLocal()
-    kasirs = db.query(BotUser).filter(
-        BotUser.tenant_id == bot_user.tenant_id,
-        BotUser.role == "kasir",
-        BotUser.is_active == True,
-    ).all()
-    db.close()
+    try:
+        kasirs = (
+            db.query(BotUser)
+            .filter(BotUser.tenant_id == tid, BotUser.role == "kasir")
+            .order_by(BotUser.is_active.desc(), BotUser.id.asc())
+            .all()
+        )
 
-    return {
-        "kasir_list": [
-            {
+        # Aggregate completed transaction count & revenue per kasir in one query
+        trx_rows = (
+            db.query(
+                Transaction.user_id,
+                func.count(Transaction.id),
+                func.coalesce(func.sum(func.coalesce(Transaction.grand_total, Transaction.total_amount, 0)), 0),
+            )
+            .filter(
+                Transaction.tenant_id == tid,
+                Transaction.status == "completed",
+            )
+            .group_by(Transaction.user_id)
+            .all()
+        )
+        trx_stats = {
+            row[0]: {"trx_count": int(row[1] or 0), "total_revenue": int(row[2] or 0)}
+            for row in trx_rows
+        }
+
+        now = datetime.now()
+        pending_tokens = (
+            db.query(RegistrationToken)
+            .filter(
+                RegistrationToken.tenant_id == tid,
+                RegistrationToken.role == "kasir",
+                RegistrationToken.is_used == False,
+                RegistrationToken.expires_at > now,
+            )
+            .order_by(RegistrationToken.id.desc())
+            .all()
+        )
+
+        kasir_items = []
+        active_count = 0
+        inactive_count = 0
+        for k in kasirs:
+            is_act = bool(k.is_active)
+            if is_act:
+                active_count += 1
+            else:
+                inactive_count += 1
+            st = trx_stats.get(k.telegram_id, {"trx_count": 0, "total_revenue": 0})
+            kasir_items.append({
                 "telegram_id": k.telegram_id,
                 "username": k.telegram_username,
                 "full_name": k.full_name,
-                "joined_at": k.token_validated_at.isoformat() if k.token_validated_at else None,
+                "is_active": is_act,
+                "joined_at": k.token_validated_at.isoformat() if k.token_validated_at else (k.created_at.isoformat() if k.created_at else None),
+                "trx_count": st["trx_count"],
+                "total_revenue": st["total_revenue"],
+            })
+
+        token_items = [
+            {
+                "id": tok.id,
+                "token": tok.token,
+                "expires_at": tok.expires_at.isoformat() if tok.expires_at else None,
+                "created_at": tok.created_at.isoformat() if tok.created_at else None,
             }
-            for k in kasirs
+            for tok in pending_tokens
         ]
-    }
+
+        return {
+            "tenant_id": tid,
+            "kasir_list": kasir_items,
+            "pending_tokens": token_items,
+            "summary": {
+                "active_count": active_count,
+                "inactive_count": inactive_count,
+                "pending_tokens_count": len(token_items),
+            },
+        }
+    finally:
+        db.close()
 
 
 @app.post("/api/mini/generate-kasir-token")
 async def mini_generate_kasir_token(request: Request, current_user: AuthUser = Depends(require_roles(["owner"]))):
     """Owner generates a new kasir invitation token."""
+    tid = _resolve_tenant_id(request, current_user.tenant_id)
     db = SessionLocal()
     token_str = "POS-KASIR-" + secrets.token_hex(4).upper()
     expires = datetime.now() + timedelta(hours=48)
@@ -2093,7 +2183,7 @@ async def mini_generate_kasir_token(request: Request, current_user: AuthUser = D
     new_token = RegistrationToken(
         token=token_str,
         role="kasir",
-        tenant_id=current_user.tenant_id,
+        tenant_id=tid,
         created_by=current_user.telegram_id,
         expires_at=expires,
     )
@@ -2101,7 +2191,7 @@ async def mini_generate_kasir_token(request: Request, current_user: AuthUser = D
     db.commit()
     db.close()
 
-    logger.info(f"Kasir token generated via MiniApp by owner={current_user.telegram_id}: {token_str}")
+    logger.info(f"Kasir token generated via MiniApp by owner={current_user.telegram_id} tenant={tid}: {token_str}")
 
     return {
         "success": True,
@@ -2150,10 +2240,11 @@ async def mini_transactions(request: Request, limit: int = 20, offset: int = 0):
 @app.delete("/api/mini/kasir/{telegram_id}")
 async def mini_deactivate_kasir(telegram_id: int, request: Request, current_user: AuthUser = Depends(require_roles(["owner"]))):
     """Owner deactivates a kasir from their tenant."""
+    tid = _resolve_tenant_id(request, current_user.tenant_id)
     db = SessionLocal()
     kasir = db.query(BotUser).filter(
         BotUser.telegram_id == telegram_id,
-        BotUser.tenant_id == current_user.tenant_id,
+        BotUser.tenant_id == tid,
         BotUser.role == "kasir",
     ).first()
 
@@ -2167,6 +2258,51 @@ async def mini_deactivate_kasir(telegram_id: int, request: Request, current_user
 
     logger.info(f"Kasir {telegram_id} deactivated by owner={current_user.telegram_id}")
     return {"success": True, "message": "Kasir berhasil dinonaktifkan."}
+
+
+@app.post("/api/mini/kasir/{telegram_id}/reactivate")
+async def mini_reactivate_kasir(telegram_id: int, request: Request, current_user: AuthUser = Depends(require_roles(["owner"]))):
+    """Owner reactivates a previously deactivated kasir in their tenant."""
+    tid = _resolve_tenant_id(request, current_user.tenant_id)
+    db = SessionLocal()
+    kasir = db.query(BotUser).filter(
+        BotUser.telegram_id == telegram_id,
+        BotUser.tenant_id == tid,
+        BotUser.role == "kasir",
+    ).first()
+
+    if not kasir:
+        db.close()
+        raise HTTPException(status_code=404, detail="Kasir tidak ditemukan di toko kamu.")
+
+    kasir.is_active = True
+    db.commit()
+    db.close()
+
+    logger.info(f"Kasir {telegram_id} reactivated by owner={current_user.telegram_id}")
+    return {"success": True, "message": "Kasir berhasil diaktifkan kembali."}
+
+
+@app.delete("/api/mini/kasir/token/{token_id}")
+async def mini_delete_kasir_token(token_id: int, request: Request, current_user: AuthUser = Depends(require_roles(["owner"]))):
+    """Owner revokes an unused kasir invitation token."""
+    tid = _resolve_tenant_id(request, current_user.tenant_id)
+    db = SessionLocal()
+    tok = db.query(RegistrationToken).filter(
+        RegistrationToken.id == token_id,
+        RegistrationToken.tenant_id == tid,
+        RegistrationToken.role == "kasir",
+        RegistrationToken.is_used == False,
+    ).first()
+
+    if not tok:
+        db.close()
+        raise HTTPException(status_code=404, detail="Token undangan tidak ditemukan atau sudah dipakai.")
+
+    db.delete(tok)
+    db.commit()
+    db.close()
+    return {"success": True, "message": "Token undangan dibatalkan."}
 
 
 @app.get("/health")
@@ -2309,6 +2445,8 @@ async def mini_store_info(tenant_id: int | None = None):
 
     db.close()
 
+    bot_uname = await _get_bot_username()
+
     return {
         "tenant_id": tid,
         "store_name": store_name,
@@ -2317,8 +2455,529 @@ async def mini_store_info(tenant_id: int | None = None):
         "reason": reason,
         "total_products": total_products,
         "whatsapp": "628123456789",
-        "qris_image_url": qris_img
+        "qris_image_url": qris_img,
+        "bot_username": bot_uname,
     }
+
+
+_CACHED_BOT_USERNAME: str | None = None
+
+
+async def _get_bot_username() -> str | None:
+    """Lazy-fetch and cache the Telegram bot username via getMe."""
+    global _CACHED_BOT_USERNAME
+    if _CACHED_BOT_USERNAME:
+        return _CACHED_BOT_USERNAME
+    if not BOT_TOKEN:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            r = await client.get(f"https://api.telegram.org/bot{BOT_TOKEN}/getMe")
+            data = r.json()
+            if data.get("ok") and data.get("result", {}).get("username"):
+                _CACHED_BOT_USERNAME = data["result"]["username"]
+                return _CACHED_BOT_USERNAME
+    except Exception:
+        pass
+    return None
+
+
+class CustomerChatRequest(BaseModel):
+    tenant_id: int | None = 2
+    message: str
+    customer_name: str | None = None
+    guest_id: int | None = None
+
+
+class KasirChatReplyRequest(BaseModel):
+    tenant_id: int | None = None
+    customer_id: int
+    message: str
+
+
+def _resolve_mini_chat_customer(request: Request, guest_id: int | None = None) -> tuple[int, str | None, str]:
+    """Extract validated Telegram customer identity or fallback negative guest_id for browser testing."""
+    init_data = request.headers.get("X-Telegram-Init-Data", "")
+    tg_user = None
+    if init_data and "hash=" in init_data:
+        try:
+            tg_user = validate_telegram_init_data(init_data)
+        except Exception:
+            tg_user = None
+
+    if tg_user and tg_user.get("id"):
+        cust_id = int(tg_user["id"])
+        cust_uname = tg_user.get("username")
+        cust_name = f"{tg_user.get('first_name', '')} {tg_user.get('last_name', '')}".strip() or "Pelanggan Mini App"
+        return cust_id, cust_uname, cust_name
+
+    # Browser preview outside Telegram: allow stable negative guest_id
+    eff_id = int(guest_id) if (guest_id is not None and int(guest_id) < 0) else 0
+    return eff_id, None, "Pelanggan Mini App"
+
+
+async def _send_tg_message_safe(
+    client: httpx.AsyncClient,
+    chat_id: int,
+    text_html: str,
+    text_plain: str,
+    reply_markup: dict | None = None,
+) -> tuple[bool, int | None, str]:
+    """Send Telegram message with HTML parse_mode and automatic plain-text fallback."""
+    payload: dict[str, Any] = {"chat_id": chat_id, "text": text_html, "parse_mode": "HTML"}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    r = await client.post(f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage", json=payload)
+    res_data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+    if res_data.get("ok"):
+        return True, res_data["result"]["message_id"], ""
+
+    err = res_data.get("description") or r.text or f"HTTP {r.status_code}"
+    logger.warning("Telegram HTML send failed for chat_id=%s: %s", chat_id, err)
+    plain_payload: dict[str, Any] = {"chat_id": chat_id, "text": text_plain}
+    if reply_markup:
+        plain_payload["reply_markup"] = reply_markup
+    r2 = await client.post(f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage", json=plain_payload)
+    res2 = r2.json() if r2.headers.get("content-type", "").startswith("application/json") else {}
+    if res2.get("ok"):
+        return True, res2["result"]["message_id"], ""
+    err2 = res2.get("description") or r2.text or f"HTTP {r2.status_code}"
+    logger.warning("Telegram plain send failed for chat_id=%s: %s", chat_id, err2)
+    return False, None, err2
+
+
+def _dedupe_chat_messages(rows: list[ChatRelayMessage]) -> list[dict[str, Any]]:
+    """Collapse fan-out duplicate relay rows while preserving read status."""
+    out: list[dict[str, Any]] = []
+    last_key: tuple[str, int, str] | None = None
+    last_ts: datetime | None = None
+    for row in rows:
+        txt = (row.message_text or "").strip()
+        key = (row.sender_role or "customer", int(row.customer_telegram_id or 0), txt)
+        ts = row.created_at or datetime.now()
+        row_read = bool(getattr(row, "is_read", False))
+        if (
+            last_key == key
+            and last_ts is not None
+            and abs((ts - last_ts).total_seconds()) <= 5
+        ):
+            if row_read and out:
+                out[-1]["is_read"] = True
+            continue
+        last_key = key
+        last_ts = ts
+        out.append({
+            "id": row.id,
+            "sender_role": row.sender_role,
+            "message_text": txt,
+            "customer_id": row.customer_telegram_id,
+            "customer_name": row.customer_name or "Pelanggan",
+            "customer_username": row.customer_username,
+            "is_read": row_read,
+            "created_at": ts.isoformat(),
+            "time_label": ts.strftime("%H:%M"),
+        })
+    return out
+
+
+@app.get("/api/mini/chat-history")
+async def mini_get_chat_history(
+    request: Request,
+    tenant_id: int = 2,
+    guest_id: int | None = None,
+    mark_read: bool = True,
+):
+    """Return customer <-> cashier chat history; optionally mark incoming staff replies as read."""
+    cust_id, _, _ = _resolve_mini_chat_customer(request, guest_id=guest_id)
+    db = SessionLocal()
+    try:
+        tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        store_name = tenant.store_name if tenant else "Toko Kelontong"
+        if cust_id == 0:
+            return {"success": True, "store_name": store_name, "customer_id": 0, "unread_staff_count": 0, "messages": []}
+
+        if mark_read:
+            updated = (
+                db.query(ChatRelayMessage)
+                .filter(
+                    ChatRelayMessage.tenant_id == tenant_id,
+                    ChatRelayMessage.customer_telegram_id == cust_id,
+                    ChatRelayMessage.sender_role == "staff",
+                    ChatRelayMessage.is_read == False,  # noqa: E712
+                )
+                .update({"is_read": True}, synchronize_session=False)
+            )
+            if updated:
+                db.commit()
+
+        rows = (
+            db.query(ChatRelayMessage)
+            .filter(
+                ChatRelayMessage.tenant_id == tenant_id,
+                ChatRelayMessage.customer_telegram_id == cust_id,
+            )
+            .order_by(ChatRelayMessage.created_at.asc(), ChatRelayMessage.id.asc())
+            .limit(120)
+            .all()
+        )
+        msgs = _dedupe_chat_messages(rows)
+        unread_staff = sum(1 for m in msgs if m["sender_role"] == "staff" and not m["is_read"])
+        return {
+            "success": True,
+            "store_name": store_name,
+            "customer_id": cust_id,
+            "unread_staff_count": unread_staff,
+            "messages": msgs,
+        }
+    finally:
+        db.close()
+
+
+@app.post("/api/mini/chat-kasir")
+async def mini_send_chat_to_kasir(req: CustomerChatRequest, request: Request):
+    """Forward a customer question from the Mini App to active cashiers/owner on Telegram."""
+    msg_text = (req.message or "").strip()
+    if not msg_text:
+        raise HTTPException(status_code=400, detail="Pesan tidak boleh kosong.")
+    if not BOT_TOKEN:
+        raise HTTPException(status_code=500, detail="BOT_TOKEN belum dikonfigurasi.")
+
+    cust_id, cust_uname, parsed_name = _resolve_mini_chat_customer(request, guest_id=req.guest_id)
+    cust_name = (req.customer_name or "").strip() or parsed_name
+
+    db = SessionLocal()
+    try:
+        from chat_relay_handlers import get_store_staff_ids
+        tid = req.tenant_id or 2
+        tenant = db.query(Tenant).filter(Tenant.id == tid).first()
+        store_name = tenant.store_name if tenant else "Toko Kelontong"
+
+        real_tg_cust_id = cust_id if cust_id > 0 else 0
+        staff_ids = get_store_staff_ids(db, tid, fallback_user_id=real_tg_cust_id)
+        if not staff_ids:
+            raise HTTPException(status_code=404, detail="Belum ada kasir atau owner aktif di toko ini.")
+
+        uname_label = f"@{cust_uname}" if cust_uname else (f"ID {cust_id}" if cust_id > 0 else "Via Mini App")
+        esc_store = html.escape(str(store_name))
+        esc_cust = html.escape(str(cust_name))
+        esc_uname = html.escape(str(uname_label))
+        esc_msg = html.escape(str(msg_text))
+        hint_html = (
+            "<i>Ketuk Balas Pelanggan atau langsung Reply pesan ini untuk membalas.</i>"
+            if real_tg_cust_id
+            else "<i>Pelanggan chat dari Mini App. Balas langsung dari tab Chat di Dashboard Kasir.</i>"
+        )
+        staff_msg_html = (
+            f"💬 <b>Pesan Pelanggan — {esc_store}</b>\n"
+            f"👤 <b>{esc_cust}</b> ({esc_uname})\n"
+            f"━━━━━━━━━━━━━━━━━━━━\n"
+            f"{esc_msg}\n\n"
+            f"{hint_html}"
+        )
+        staff_msg_plain = (
+            f"💬 Pesan Pelanggan — {store_name}\n"
+            f"👤 {cust_name} ({uname_label})\n"
+            f"━━━━━━━━━━━━━━━━━━━━\n"
+            f"{msg_text}"
+        )
+        reply_markup = (
+            {"inline_keyboard": [[{"text": "💬 Balas Pelanggan", "callback_data": f"chat_reply_{real_tg_cust_id}_{tid}"}]]}
+            if real_tg_cust_id
+            else None
+        )
+
+        sent_count = 0
+        last_tg_err = ""
+        now_dt = datetime.now()
+        first_msg_id: int | None = None
+        if cust_id != 0:
+            db.query(ChatRelayMessage).filter(
+                ChatRelayMessage.tenant_id == tid,
+                ChatRelayMessage.customer_telegram_id == cust_id,
+                ChatRelayMessage.sender_role == "staff",
+                ChatRelayMessage.is_read == False,  # noqa: E712
+            ).update({"is_read": True}, synchronize_session=False)
+
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            for sid in staff_ids:
+                ok_send, sent_msg_id, err = await _send_tg_message_safe(
+                    client, sid, staff_msg_html, staff_msg_plain, reply_markup=reply_markup
+                )
+                if not ok_send:
+                    last_tg_err = err
+                    continue
+
+                if cust_id != 0 and sent_msg_id is not None:
+                    row = ChatRelayMessage(
+                        tenant_id=tid,
+                        customer_telegram_id=cust_id,
+                        customer_name=cust_name,
+                        customer_username=cust_uname,
+                        sender_role="customer",
+                        staff_telegram_id=sid,
+                        target_chat_id=sid,
+                        telegram_message_id=sent_msg_id,
+                        message_text=msg_text,
+                        is_read=False,
+                        created_at=now_dt,
+                    )
+                    db.add(row)
+                    if first_msg_id is None:
+                        db.flush()
+                        first_msg_id = row.id
+                sent_count += 1
+
+            # Keep active Telegram session & notify customer only when customer is a different account (avoid 1-device double bubble)
+            if real_tg_cust_id and sent_count > 0:
+                sess = db.query(CustomerChatSession).filter(
+                    CustomerChatSession.customer_telegram_id == real_tg_cust_id
+                ).first()
+                if not sess:
+                    db.add(CustomerChatSession(customer_telegram_id=real_tg_cust_id, tenant_id=tid, is_active=True))
+                else:
+                    sess.tenant_id = tid
+                    sess.is_active = True
+                    sess.updated_at = now_dt
+
+                if real_tg_cust_id not in staff_ids:
+                    await _send_tg_message_safe(
+                        client,
+                        real_tg_cust_id,
+                        (
+                            f"💬 <b>Pesan Anda diteruskan ke Kasir — {esc_store}</b>\n"
+                            f"&quot;{esc_msg}&quot;\n\n"
+                            f"Balasan kasir akan masuk ke chat ini &amp; Mini App."
+                        ),
+                        f"Pesan Anda diteruskan ke Kasir — {store_name}\n\"{msg_text}\"\nBalasan kasir akan masuk ke chat ini.",
+                    )
+
+        db.commit()
+        return {
+            "success": sent_count > 0,
+            "sent_count": sent_count,
+            "has_telegram_id": real_tg_cust_id > 0,
+            "item": {
+                "id": first_msg_id or 0,
+                "sender_role": "customer",
+                "message_text": msg_text,
+                "is_read": False,
+                "time_label": now_dt.strftime("%H:%M"),
+            },
+            "message": (
+                "Pesan berhasil diteruskan ke kasir!"
+                if sent_count
+                else f"Gagal mengirim pesan ke Telegram kasir ({last_tg_err or 'coba buka /start di bot'})."
+            ),
+        }
+    finally:
+        db.close()
+
+
+@app.get("/api/mini/kasir-chats")
+async def mini_kasir_chats(
+    request: Request,
+    tenant_id: int | None = None,
+    customer_id: int | None = None,
+    mark_read: bool = True,
+    current_user: AuthUser = Depends(require_roles(["kasir", "owner"])),
+):
+    """List customer chat threads with unread counts, or return messages for a customer (marking them read)."""
+    tid = tenant_id or current_user.tenant_id or 2
+    db = SessionLocal()
+    try:
+        if customer_id is not None:
+            if mark_read:
+                updated = (
+                    db.query(ChatRelayMessage)
+                    .filter(
+                        ChatRelayMessage.tenant_id == tid,
+                        ChatRelayMessage.customer_telegram_id == customer_id,
+                        ChatRelayMessage.sender_role == "customer",
+                        ChatRelayMessage.is_read == False,  # noqa: E712
+                    )
+                    .update({"is_read": True}, synchronize_session=False)
+                )
+                if updated:
+                    db.commit()
+
+            rows = (
+                db.query(ChatRelayMessage)
+                .filter(
+                    ChatRelayMessage.tenant_id == tid,
+                    ChatRelayMessage.customer_telegram_id == customer_id,
+                )
+                .order_by(ChatRelayMessage.created_at.asc(), ChatRelayMessage.id.asc())
+                .limit(150)
+                .all()
+            )
+            cust_meta = next((r for r in rows if r.customer_name or r.customer_username), None)
+            return {
+                "success": True,
+                "tenant_id": tid,
+                "customer_id": customer_id,
+                "customer_name": (cust_meta.customer_name if cust_meta else None) or f"Pelanggan #{abs(customer_id)}",
+                "customer_username": cust_meta.customer_username if cust_meta else None,
+                "messages": _dedupe_chat_messages(rows),
+            }
+
+        all_rows = (
+            db.query(ChatRelayMessage)
+            .filter(ChatRelayMessage.tenant_id == tid)
+            .order_by(ChatRelayMessage.created_at.asc(), ChatRelayMessage.id.asc())
+            .limit(600)
+            .all()
+        )
+        deduped = _dedupe_chat_messages(all_rows)
+        threads_map: dict[int, dict[str, Any]] = {}
+        for m in deduped:
+            cid = int(m.get("customer_id") or 0)
+            if cid == 0:
+                continue
+            if cid not in threads_map:
+                threads_map[cid] = {
+                    "customer_id": cid,
+                    "customer_name": m.get("customer_name") or f"Pelanggan #{abs(cid)}",
+                    "customer_username": m.get("customer_username"),
+                    "last_message": m.get("message_text") or "",
+                    "last_sender": m.get("sender_role") or "customer",
+                    "last_is_read": bool(m.get("is_read")),
+                    "last_at": m.get("created_at") or "",
+                    "last_time_label": m.get("time_label") or "",
+                    "message_count": 0,
+                    "unread_count": 0,
+                }
+            t = threads_map[cid]
+            if m.get("customer_name") and (not t["customer_name"] or t["customer_name"].startswith("Pelanggan #")):
+                t["customer_name"] = m["customer_name"]
+            if m.get("customer_username") and not t["customer_username"]:
+                t["customer_username"] = m["customer_username"]
+            t["last_message"] = m.get("message_text") or ""
+            t["last_sender"] = m.get("sender_role") or "customer"
+            t["last_is_read"] = bool(m.get("is_read"))
+            t["last_at"] = m.get("created_at") or ""
+            t["last_time_label"] = m.get("time_label") or ""
+            t["message_count"] += 1
+            if m.get("sender_role") == "customer" and not m.get("is_read"):
+                t["unread_count"] += 1
+
+        threads = sorted(threads_map.values(), key=lambda x: x["last_at"], reverse=True)
+        unread_threads = sum(1 for t in threads if t["unread_count"] > 0)
+        unread_total = sum(t["unread_count"] for t in threads)
+        return {
+            "success": True,
+            "tenant_id": tid,
+            "threads": threads,
+            "total_threads": len(threads),
+            "unread_threads": unread_threads,
+            "unread_total": unread_total,
+        }
+    finally:
+        db.close()
+
+
+@app.post("/api/mini/kasir-chat-reply")
+async def mini_kasir_chat_reply(
+    req: KasirChatReplyRequest,
+    current_user: AuthUser = Depends(require_roles(["kasir", "owner"])),
+):
+    """Send a cashier reply from Dashboard Chat tab -> saves to DB and pushes to customer Telegram."""
+    msg_text = (req.message or "").strip()
+    if not msg_text:
+        raise HTTPException(status_code=400, detail="Balasan tidak boleh kosong.")
+    tid = req.tenant_id or current_user.tenant_id or 2
+    cust_id = int(req.customer_id)
+
+    db = SessionLocal()
+    try:
+        tenant = db.query(Tenant).filter(Tenant.id == tid).first()
+        store_name = tenant.store_name if tenant else "Toko Kelontong"
+        staff_name = current_user.full_name or "Kasir"
+        now_dt = datetime.now()
+
+        # Mark customer messages as read since staff is actively replying
+        db.query(ChatRelayMessage).filter(
+            ChatRelayMessage.tenant_id == tid,
+            ChatRelayMessage.customer_telegram_id == cust_id,
+            ChatRelayMessage.sender_role == "customer",
+            ChatRelayMessage.is_read == False,  # noqa: E712
+        ).update({"is_read": True}, synchronize_session=False)
+
+        # Look up existing customer name/username for thread metadata
+        prev = (
+            db.query(ChatRelayMessage)
+            .filter(
+                ChatRelayMessage.tenant_id == tid,
+                ChatRelayMessage.customer_telegram_id == cust_id,
+                ChatRelayMessage.customer_name.isnot(None),
+            )
+            .order_by(ChatRelayMessage.id.desc())
+            .first()
+        )
+
+        tg_sent = False
+        tg_msg_id = 0
+        if cust_id > 0 and BOT_TOKEN:
+            esc_store = html.escape(str(store_name))
+            esc_staff = html.escape(str(staff_name))
+            esc_msg = html.escape(str(msg_text))
+            html_body = (
+                f"🏪 <b>Balasan Kasir — {esc_store}</b>\n"
+                f"👤 <b>{esc_staff}</b>:\n"
+                f"{esc_msg}"
+            )
+            plain_body = f"🏪 Balasan Kasir — {store_name}\n👤 {staff_name}:\n{msg_text}"
+            kb_dict = {
+                "inline_keyboard": [
+                    [{"text": "💬 Balas Kasir", "callback_data": f"chat_start_{tid}"}],
+                    [{"text": "❌ Akhiri Chat", "callback_data": "chat_end"}],
+                ]
+            }
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                ok_send, mid, _ = await _send_tg_message_safe(
+                    client, cust_id, html_body, plain_body, reply_markup=kb_dict
+                )
+                if ok_send and mid:
+                    tg_sent = True
+                    tg_msg_id = mid
+
+            sess = db.query(CustomerChatSession).filter(
+                CustomerChatSession.customer_telegram_id == cust_id
+            ).first()
+            if sess:
+                sess.tenant_id = tid
+                sess.is_active = True
+                sess.updated_at = now_dt
+
+        row = ChatRelayMessage(
+            tenant_id=tid,
+            customer_telegram_id=cust_id,
+            customer_name=prev.customer_name if prev else None,
+            customer_username=prev.customer_username if prev else None,
+            sender_role="staff",
+            staff_telegram_id=current_user.telegram_id,
+            target_chat_id=cust_id,
+            telegram_message_id=tg_msg_id,
+            message_text=msg_text,
+            is_read=False,
+            created_at=now_dt,
+        )
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+
+        return {
+            "success": True,
+            "telegram_sent": tg_sent,
+            "item": {
+                "id": row.id,
+                "sender_role": "staff",
+                "message_text": msg_text,
+                "is_read": False,
+                "time_label": now_dt.strftime("%H:%M"),
+            },
+        }
+    finally:
+        db.close()
 
 
 class StoreQrisRequest(BaseModel):
@@ -2327,8 +2986,8 @@ class StoreQrisRequest(BaseModel):
 
 
 @app.post("/api/mini/store-qris")
-async def mini_set_store_qris(req: StoreQrisRequest, current_user: AuthUser = Depends(require_roles(["owner"]))):
-    """Menyimpan atau mengubah foto QRIS toko milik tenant (Khusus Owner)."""
+async def mini_set_store_qris(req: StoreQrisRequest, current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))):
+    """Menyimpan, mengubah, atau menghapus foto QRIS toko milik tenant (Owner & Kasir)."""
     db = SessionLocal()
     tid = req.tenant_id or current_user.tenant_id or 1
     tenant = db.query(Tenant).filter(Tenant.id == tid).first()
@@ -2347,7 +3006,7 @@ async def mini_set_store_qris(req: StoreQrisRequest, current_user: AuthUser = De
 
     return {
         "success": True,
-        "message": "Foto QRIS toko berhasil disimpan!",
+        "message": "Foto QRIS toko berhasil disimpan!" if saved_url else "Foto QRIS toko berhasil dihapus.",
         "qris_image_url": saved_url
     }
 
@@ -2440,6 +3099,9 @@ async def mini_catalog(tenant_id: int | None = None, category: str | None = None
         )
 
     products = prod_query.order_by(Product.category, Product.item_name).all()
+    if any(not (p.sku or "").strip() or is_legacy_sku_prefix(p.sku) for p in products):
+        ensure_product_skus(db)
+        products = prod_query.order_by(Product.category, Product.item_name).all()
 
     # Count sales per product for popularity sorting
     today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -4354,6 +5016,57 @@ async def mini_stock_opname(
         "diff": diff,
         "message": f"Stok {product_name} berhasil disesuaikan ({old_stock} -> {new_stock}, selisih {diff:+d})."
     }
+
+
+class QuickRestockRequest(BaseModel):
+    tenant_id: int | None = 2
+    product_id: int
+    add_qty: int = 5
+
+
+@app.post("/api/mini/stock/quick-add")
+async def mini_quick_add_stock(
+    req: QuickRestockRequest,
+    current_user: AuthUser = Depends(require_roles(["owner", "kasir"])),
+):
+    """Add stock directly from the critical/low-stock panel."""
+    add_qty = int(req.add_qty or 0)
+    if add_qty <= 0 or add_qty > 9999:
+        raise HTTPException(status_code=400, detail="Jumlah tambah stok harus antara 1 dan 9999.")
+
+    tid = req.tenant_id or current_user.tenant_id or 2
+    db = SessionLocal()
+    try:
+        product = db.query(Product).filter(
+            Product.id == req.product_id,
+            Product.tenant_id == tid,
+        ).first()
+        if not product:
+            raise HTTPException(status_code=404, detail="Produk tidak ditemukan di toko ini.")
+
+        old_stock = int(product.stock or 0)
+        new_stock = min(old_stock + add_qty, 99999)
+        product.stock = new_stock
+        db.add(StockMovement(
+            tenant_id=tid,
+            product_id=product.id,
+            movement_type="in",
+            quantity=add_qty,
+            reference="QUICK_RESTOCK",
+            notes=f"Restok cepat +{add_qty} ({old_stock} -> {new_stock})",
+            created_by=current_user.telegram_id,
+        ))
+        db.commit()
+        return {
+            "success": True,
+            "product_id": product.id,
+            "item_name": product.item_name,
+            "old_stock": old_stock,
+            "new_stock": new_stock,
+            "message": f"Stok {product.item_name} bertambah +{add_qty} (sekarang {new_stock}).",
+        }
+    finally:
+        db.close()
 
 
 # ==============================================================================

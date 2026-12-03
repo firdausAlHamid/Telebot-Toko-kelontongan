@@ -77,6 +77,12 @@ from menu_helpers import (
     build_persistent_reply_keyboard, build_customer_menu_keyboard, get_miniapp_urls
 )
 from dev_handlers import get_dev_handlers
+from chat_relay_handlers import (
+    cmd_chat_kasir,
+    handle_chat_callback,
+    handle_chat_relay_message,
+    start_customer_chat_mode,
+)
 import math
 import datetime
 import os
@@ -614,9 +620,18 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Keep username/full_name up-to-date for registered users
     sync_user_info(user_id, tg_user.username, tg_user.full_name)
 
-    # Handle deep link (e.g. /start toko_1)
+    # Handle deep link (e.g. /start toko_1 or /start chat_2)
     if context.args and len(context.args) > 0:
         token = context.args[0]
+        if token.startswith("chat"):
+            chat_tid = None
+            if "_" in token:
+                try:
+                    chat_tid = int(token.split("_", 1)[1])
+                except ValueError:
+                    chat_tid = None
+            await start_customer_chat_mode(update, context, tenant_id=chat_tid, edit_message=False)
+            return
         if token.startswith("toko_"):
             success, msg = validate_and_activate_token(
                 user_id, token, tg_user.username, tg_user.full_name
@@ -1299,6 +1314,10 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if handled:
             return
 
+    # ── Customer <-> Cashier Chat Relay ───────────────────────────────────
+    if await handle_chat_relay_message(update, context):
+        return
+
     # ── Fallback ──────────────────────────────────────────────────────────
     if not is_registered(tg_user.id):
         await update.message.reply_text(
@@ -1342,6 +1361,7 @@ async def post_init(application):
     """Register bot commands on startup."""
     commands = [
         BotCommand("start",   "🚀 Mulai / cek status akun"),
+        BotCommand("chat",    "💬 Chat dengan kasir toko"),
         BotCommand("help",    "📖 Panduan penggunaan"),
         BotCommand("panel",   "🏤 Panel owner (pemilik toko)"),
         BotCommand("riwayat", "📜 Riwayat transaksi"),
@@ -1547,6 +1567,8 @@ if __name__ == "__main__":
     app.add_handler(get_report_conv_handler())    # /laporan
     app.add_handler(get_void_conv_handler())      # /void
 
+    app.add_handler(CommandHandler(["chat", "tanyakasir"], cmd_chat_kasir))
+    app.add_handler(CommandHandler(["batalchat", "selesaichat"], handle_chat_relay_message))
     app.add_handler(CommandHandler("start",    start))
     app.add_handler(CommandHandler("help",     handler_help))
 
@@ -1556,6 +1578,8 @@ if __name__ == "__main__":
     # Global main menu callback
     app.add_handler(CallbackQueryHandler(show_main_menu, pattern="^main_menu$"))
 
+    # Customer <-> Cashier chat relay callbacks
+    app.add_handler(CallbackQueryHandler(handle_chat_callback, pattern="^chat_"))
     # Voice confirmation callback handler (must be before generic button_click)
     app.add_handler(CallbackQueryHandler(handle_voice_callback, pattern="^vc_"))
     # Transaction detail callback handler
@@ -1564,6 +1588,8 @@ if __name__ == "__main__":
 
     # Voice note handler — AI-powered CRUD via voice commands (owner only)
     app.add_handler(MessageHandler(filters.VOICE, handle_voice))
+    # Photo handler for customer <-> cashier chat relay
+    app.add_handler(MessageHandler(filters.PHOTO, handle_chat_relay_message))
 
     # Telegram Mini App web_app_data handler (sendData)
     app.add_handler(MessageHandler(filters.StatusUpdate.WEB_APP_DATA, handle_web_app_data))

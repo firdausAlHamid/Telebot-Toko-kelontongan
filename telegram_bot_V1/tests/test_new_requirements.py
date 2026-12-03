@@ -104,7 +104,7 @@ def test_unique_sku_and_duplicate_warning():
         # Next-SKU auto-increment preview endpoint
         nxt = client.get("/api/mini/product/next-sku", params={"name": "Produk Uji Unik Zx9182", "category": "Minuman", "tenant_id": 1})
         assert nxt.status_code == 200
-        assert nxt.json()["sku"].startswith("SKU-MIN-PRO-")
+        assert nxt.json()["sku"].startswith("MIN-PRO-")
 
         # Read: search by SKU in catalog
         cat_res = client.get("/api/mini/catalog", params={"tenant_id": 1, "q": d1["product"]["sku"]})

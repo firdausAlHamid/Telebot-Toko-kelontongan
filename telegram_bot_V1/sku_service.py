@@ -31,7 +31,7 @@ def generate_unique_sku(
     """Generate a guaranteed-unique sequential SKU code for a product."""
     cat_part = _clean_code_part(category, "PRD", 3)
     name_part = _clean_code_part(item_name, "ITM", 3)
-    prefix = f"SKU-{cat_part}-{name_part}"
+    prefix = f"{cat_part}-{name_part}"
 
     # Find highest existing numeric suffix for this prefix (auto-increment per prefix)
     existing_skus = (
@@ -115,6 +115,8 @@ def find_similar_products(
                 "item_name": p.item_name,
                 "category": p.category,
                 "price": p.price,
+                "stock": p.stock if p.stock is not None else 0,
+                "image_url": p.image_url,
                 "match_type": match_type,
                 "similarity": round(sim, 2),
             })
@@ -143,13 +145,32 @@ def format_similarity_warning(similar_products: list[dict[str, Any]]) -> str | N
     )
 
 
+_AUTO_SKU_LEGACY_RE = re.compile(r"^SKU-([A-Z0-9]{3}-[A-Z0-9]{3}-\d+)$")
+
+
+def is_legacy_sku_prefix(sku: str | None) -> bool:
+    """Return True if an auto-generated SKU still carries the legacy 'SKU-' prefix."""
+    return bool(sku and _AUTO_SKU_LEGACY_RE.match(sku.strip().upper()))
+
+
 def ensure_product_skus(db) -> int:
-    """Backfill unique SKUs for any existing products missing one."""
+    """Backfill unique SKUs for products missing one and strip legacy 'SKU-' prefix."""
     missing = db.query(Product).filter((Product.sku == None) | (Product.sku == "")).all()  # noqa: E711
     count = 0
     for p in missing:
         p.sku = generate_unique_sku(db, p.item_name or "Produk", p.category, p.tenant_id)
         count += 1
+
+    legacy_rows = db.query(Product).filter(Product.sku.like("SKU-%")).all()
+    for p in legacy_rows:
+        m = _AUTO_SKU_LEGACY_RE.match((p.sku or "").strip().upper())
+        if not m:
+            continue
+        candidate = m.group(1)
+        exists = db.query(Product.id).filter(Product.sku == candidate, Product.id != p.id).first()
+        p.sku = candidate if not exists else generate_unique_sku(db, p.item_name or "Produk", p.category, p.tenant_id)
+        count += 1
+
     if count:
         db.commit()
     return count

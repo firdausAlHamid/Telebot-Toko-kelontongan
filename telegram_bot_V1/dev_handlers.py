@@ -81,8 +81,9 @@ async def devrole_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         rows = []
         for t in tenants:
             n = db.query(Product).filter(Product.tenant_id == t.id).count()
+            tag = " [Simulasi]" if t.id == 2 else (" [Toko Asli]" if t.id == 3 else "")
             rows.append([InlineKeyboardButton(
-                f"🏪 {t.store_name} · {n} produk", callback_data=f"dev_set_{role}_{t.id}"
+                f"🏪 #{t.id} {t.store_name}{tag} · {n} produk", callback_data=f"dev_set_{role}_{t.id}"
             )])
         db.close()
         rows.append([InlineKeyboardButton("⬅️ Kembali", callback_data="dev_back")])
