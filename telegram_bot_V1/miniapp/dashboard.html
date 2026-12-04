@@ -105,18 +105,14 @@
       gap: 10px;
     }
 
-    .header-identity {
+    .header-meta {
       min-width: 0;
       flex: 1;
-    }
-
-    .header-meta {
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--text-sub);
       display: flex;
       align-items: center;
       gap: 5px;
-      margin-top: 3px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -129,11 +125,13 @@
     }
 
     .header-name {
-      font-size: 16.5px;
+      font-size: 17.5px;
       font-weight: 800;
       letter-spacing: -0.015em;
       color: var(--text-white);
-      line-height: 1.22;
+      line-height: 1.25;
+      margin-top: 4px;
+      margin-bottom: 10px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -142,8 +140,9 @@
     .header-actions-row {
       display: flex;
       align-items: center;
-      gap: 6px;
-      margin-top: 10px;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 9px;
     }
 
     .role-picker-wrap {
@@ -334,13 +333,12 @@
       box-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
     }
 
-    /* ── Mode Data Switcher Ringkas ── */
+    /* ── Mode Data Switcher (Seragam Penuh dengan Pembeli) ── */
     .mode-seg-control {
-      flex: 1;
-      min-width: 126px;
       display: flex;
+      width: 100%;
       height: 32px;
-      background: rgba(255, 255, 255, 0.04);
+      background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border-card);
       border-radius: var(--radius-full);
       padding: 2px;
@@ -6136,18 +6134,15 @@
 
 <body>
 
-  <!-- ── Top Header Minimalis & Ringkas (2 Baris) ── -->
+  <!-- ── Top Header Seragam (Meta di Atas Nama + Simulasi Penuh) ── -->
   <header class="header">
     <div class="header-top-row">
-      <div class="header-identity">
-        <div class="header-name" id="user-greeting">Halo, Kasir!</div>
-        <div class="header-meta">
-          <span id="store-badge">Toko Ciamis</span>
-          <span class="header-meta-dot">·</span>
-          <span id="current-role-pill">Kasir</span>
-          <span class="header-meta-dot">·</span>
-          <span id="clock-display">00:00 WIB</span>
-        </div>
+      <div class="header-meta">
+        <span id="store-badge">Toko Ciamis</span>
+        <span class="header-meta-dot">·</span>
+        <span id="current-role-pill">Kasir</span>
+        <span class="header-meta-dot">·</span>
+        <span id="clock-display">00:00 WIB</span>
       </div>
       <!-- Switch Panduan & Mode Terang / Gelap -->
       <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
@@ -6170,8 +6165,17 @@
       </div>
     </div>
 
+    <div class="header-name" id="user-greeting">Halo, Kasir!</div>
+
+    <!-- ── Mode Data Switcher (Seragam di semua role) ── -->
+    <div class="mode-seg-control" id="data-mode-bar">
+      <button type="button" class="mode-seg-btn active" id="btn-mode-simulasi"
+        onclick="switchDataMode('simulasi')">Simulasi</button>
+      <button type="button" class="mode-seg-btn" id="btn-mode-asli" onclick="switchDataMode('asli')">Toko Asli</button>
+    </div>
+
     <div class="header-actions-row">
-      <!-- Pemilih Tampilan Role & Mode Pembeli (ringkas dalam 1 dropdown pill) -->
+      <!-- Pemilih Tampilan Role & Mode Pembeli -->
       <div class="role-picker-wrap" id="role-picker-wrap">
         <button type="button" class="btn-role-picker" id="btn-role-picker" onclick="toggleRolePopover(event)"
           title="Pilih tampilan Kasir, Owner, atau Pembeli">
@@ -6211,8 +6215,8 @@
 
           <a href="index.html?view=customer" class="role-pop-item">
             <div>
-              <div class="role-pop-title">Mode Pembeli</div>
-              <div class="role-pop-sub">Lihat etalase toko pelanggan</div>
+              <div class="role-pop-title">Pembeli</div>
+              <div class="role-pop-sub">Etalase toko pelanggan</div>
             </div>
             <span style="font-size:12px; color:var(--text-sub); font-weight:700;">↗</span>
           </a>
@@ -6228,13 +6232,6 @@
           <polyline points="6 9 12 15 18 9"></polyline>
         </svg>
       </button>
-
-      <!-- ── Mode Data Switcher Ringkas ── -->
-      <div class="mode-seg-control" id="data-mode-bar">
-        <button type="button" class="mode-seg-btn active" id="btn-mode-simulasi"
-          onclick="switchDataMode('simulasi')">Simulasi</button>
-        <button type="button" class="mode-seg-btn" id="btn-mode-asli" onclick="switchDataMode('asli')">Toko Asli</button>
-      </div>
     </div>
   </header>
 
@@ -7807,13 +7804,14 @@
     const API_BASE = window.location.origin;
 
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('role')) {
+    if (urlParams.get('role') === 'owner' || urlParams.get('role') === 'kasir') {
       localStorage.setItem('active_role', urlParams.get('role'));
+      localStorage.setItem('staff_preview_role', urlParams.get('role'));
     }
     let currentRole = localStorage.getItem('active_role') || 'kasir';
 
     let realRole = 'kasir';
-    let staffPreviewRole = localStorage.getItem('staff_preview_role') || localStorage.getItem('owner_preview_role') || '';
+    let staffPreviewRole = localStorage.getItem('staff_preview_role') || '';
 
     function toggleRolePopover(e) {
       if (e) e.stopPropagation();
@@ -7853,11 +7851,6 @@
       headers['X-Preview-Role'] = targetRole;
       updateRoleSegmentedUI(targetRole);
       loadDashboardData();
-      if (realRole === 'kasir' && targetRole === 'owner') {
-        showToast('Mode Uji Coba Owner aktif (Akun asli: Kasir)');
-      } else {
-        showToast(targetRole === 'owner' ? 'Tampilan Owner aktif' : 'Tampilan Kasir aktif');
-      }
     }
 
     // Global fetch interceptor: when inside Telegram Mini App, only send real initData (never spoof X-Dev-Role)
@@ -10401,9 +10394,9 @@
         const curRolePill = document.getElementById('current-role-pill');
         if (curRolePill) {
           if (realRole === 'owner') {
-            curRolePill.textContent = (effectiveRole !== realRole) ? 'Owner (Mode Kasir)' : 'Owner';
+            curRolePill.textContent = (effectiveRole !== realRole) ? 'Owner (Kasir)' : 'Owner';
           } else {
-            curRolePill.textContent = (effectiveRole !== realRole) ? 'Kasir (Coba Owner)' : 'Kasir';
+            curRolePill.textContent = (effectiveRole !== realRole) ? 'Kasir (Owner)' : 'Kasir';
           }
         }
         const popNote = document.getElementById('role-popover-account-note');

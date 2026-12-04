@@ -13,6 +13,7 @@ Run with:
     uvicorn api_server:app --reload --host 0.0.0.0 --port 8000
 """
 
+import asyncio
 import csv
 import hashlib
 import hmac
@@ -2943,8 +2944,6 @@ async def mini_send_chat_to_kasir(req: CustomerChatRequest, request: Request):
             else None
         )
 
-        sent_count = 0
-        last_tg_err = ""
         now_dt = datetime.now()
         first_msg_id: int | None = None
         if cust_id != 0:
@@ -2955,63 +2954,93 @@ async def mini_send_chat_to_kasir(req: CustomerChatRequest, request: Request):
                 ChatRelayMessage.is_read == False,  # noqa: E712
             ).update({"is_read": True}, synchronize_session=False)
 
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            for sid in staff_ids:
-                ok_send, sent_msg_id, err = await _send_tg_message_safe(
-                    client, sid, staff_msg_html, staff_msg_plain, reply_markup=reply_markup
-                )
-                if not ok_send:
-                    last_tg_err = err
-                    continue
+            primary_row = ChatRelayMessage(
+                tenant_id=tid,
+                customer_telegram_id=cust_id,
+                customer_name=cust_name,
+                customer_username=cust_uname,
+                sender_role="customer",
+                staff_telegram_id=staff_ids[0],
+                target_chat_id=staff_ids[0],
+                telegram_message_id=0,
+                message_text=msg_text,
+                is_read=False,
+                created_at=now_dt,
+            )
+            db.add(primary_row)
+            db.flush()
+            first_msg_id = primary_row.id
 
-                if cust_id != 0 and sent_msg_id is not None:
-                    row = ChatRelayMessage(
-                        tenant_id=tid,
-                        customer_telegram_id=cust_id,
-                        customer_name=cust_name,
-                        customer_username=cust_uname,
-                        sender_role="customer",
-                        staff_telegram_id=sid,
-                        target_chat_id=sid,
-                        telegram_message_id=sent_msg_id,
-                        message_text=msg_text,
-                        is_read=False,
-                        created_at=now_dt,
-                    )
-                    db.add(row)
-                    if first_msg_id is None:
-                        db.flush()
-                        first_msg_id = row.id
-                sent_count += 1
-
-            # Keep active Telegram session & notify customer only when customer is a different account (avoid 1-device double bubble)
-            if real_tg_cust_id and sent_count > 0:
-                sess = db.query(CustomerChatSession).filter(
-                    CustomerChatSession.customer_telegram_id == real_tg_cust_id
-                ).first()
-                if not sess:
-                    db.add(CustomerChatSession(customer_telegram_id=real_tg_cust_id, tenant_id=tid, is_active=True))
-                else:
-                    sess.tenant_id = tid
-                    sess.is_active = True
-                    sess.updated_at = now_dt
-
-                if real_tg_cust_id not in staff_ids:
-                    await _send_tg_message_safe(
-                        client,
-                        real_tg_cust_id,
-                        (
-                            f"💬 <b>Pesan Anda diteruskan ke Kasir — {esc_store}</b>\n"
-                            f"&quot;{esc_msg}&quot;\n\n"
-                            f"Balasan kasir akan masuk ke chat ini &amp; Mini App."
-                        ),
-                        f"Pesan Anda diteruskan ke Kasir — {store_name}\n\"{msg_text}\"\nBalasan kasir akan masuk ke chat ini.",
-                    )
+        if real_tg_cust_id:
+            sess = db.query(CustomerChatSession).filter(
+                CustomerChatSession.customer_telegram_id == real_tg_cust_id
+            ).first()
+            if not sess:
+                db.add(CustomerChatSession(customer_telegram_id=real_tg_cust_id, tenant_id=tid, is_active=True))
+            else:
+                sess.tenant_id = tid
+                sess.is_active = True
+                sess.updated_at = now_dt
 
         db.commit()
+
+        async def _relay_customer_chat_bg():
+            try:
+                async with httpx.AsyncClient(timeout=8.0) as client:
+                    tasks = [
+                        _send_tg_message_safe(client, sid, staff_msg_html, staff_msg_plain, reply_markup=reply_markup)
+                        for sid in staff_ids
+                    ]
+                    if real_tg_cust_id and real_tg_cust_id not in staff_ids:
+                        tasks.append(
+                            _send_tg_message_safe(
+                                client,
+                                real_tg_cust_id,
+                                (
+                                    f"💬 <b>Pesan Anda diteruskan ke Kasir — {esc_store}</b>\n"
+                                    f"&quot;{esc_msg}&quot;\n\n"
+                                    f"Balasan kasir akan masuk ke chat ini &amp; Mini App."
+                                ),
+                                f"Pesan Anda diteruskan ke Kasir — {store_name}\n\"{msg_text}\"\nBalasan kasir akan masuk ke chat ini.",
+                            )
+                        )
+                    results = await asyncio.gather(*tasks, return_exceptions=True)
+
+                if cust_id != 0 and first_msg_id:
+                    bg_db = SessionLocal()
+                    try:
+                        p_row = bg_db.query(ChatRelayMessage).filter(ChatRelayMessage.id == first_msg_id).first()
+                        for idx, sid in enumerate(staff_ids):
+                            res = results[idx] if idx < len(results) else None
+                            if isinstance(res, tuple) and res[0] and res[1] is not None:
+                                sent_mid = res[1]
+                                if idx == 0 and p_row:
+                                    p_row.telegram_message_id = sent_mid
+                                elif idx > 0:
+                                    bg_db.add(ChatRelayMessage(
+                                        tenant_id=tid,
+                                        customer_telegram_id=cust_id,
+                                        customer_name=cust_name,
+                                        customer_username=cust_uname,
+                                        sender_role="customer",
+                                        staff_telegram_id=sid,
+                                        target_chat_id=sid,
+                                        telegram_message_id=sent_mid,
+                                        message_text=msg_text,
+                                        is_read=False,
+                                        created_at=now_dt,
+                                    ))
+                        bg_db.commit()
+                    finally:
+                        bg_db.close()
+            except Exception as bg_exc:
+                logger.warning(f"Background customer chat relay warning: {bg_exc}")
+
+        asyncio.create_task(_relay_customer_chat_bg())
+
         return {
-            "success": sent_count > 0,
-            "sent_count": sent_count,
+            "success": True,
+            "sent_count": len(staff_ids),
             "has_telegram_id": real_tg_cust_id > 0,
             "item": {
                 "id": first_msg_id or 0,
@@ -3020,11 +3049,7 @@ async def mini_send_chat_to_kasir(req: CustomerChatRequest, request: Request):
                 "is_read": False,
                 "time_label": now_dt.strftime("%H:%M"),
             },
-            "message": (
-                "Pesan berhasil diteruskan ke kasir!"
-                if sent_count
-                else f"Gagal mengirim pesan ke Telegram kasir ({last_tg_err or 'coba buka /start di bot'})."
-            ),
+            "message": "Pesan berhasil diteruskan ke kasir!",
         }
     finally:
         db.close()
@@ -3171,32 +3196,7 @@ async def mini_kasir_chat_reply(
             .first()
         )
 
-        tg_sent = False
-        tg_msg_id = 0
-        if cust_id > 0 and BOT_TOKEN:
-            esc_store = html.escape(str(store_name))
-            esc_staff = html.escape(str(staff_name))
-            esc_msg = html.escape(str(msg_text))
-            html_body = (
-                f"🏪 <b>Balasan Kasir — {esc_store}</b>\n"
-                f"👤 <b>{esc_staff}</b>:\n"
-                f"{esc_msg}"
-            )
-            plain_body = f"🏪 Balasan Kasir — {store_name}\n👤 {staff_name}:\n{msg_text}"
-            kb_dict = {
-                "inline_keyboard": [
-                    [{"text": "💬 Balas Kasir", "callback_data": f"chat_start_{tid}"}],
-                    [{"text": "❌ Akhiri Chat", "callback_data": "chat_end"}],
-                ]
-            }
-            async with httpx.AsyncClient(timeout=8.0) as client:
-                ok_send, mid, _ = await _send_tg_message_safe(
-                    client, cust_id, html_body, plain_body, reply_markup=kb_dict
-                )
-                if ok_send and mid:
-                    tg_sent = True
-                    tg_msg_id = mid
-
+        if cust_id > 0:
             sess = db.query(CustomerChatSession).filter(
                 CustomerChatSession.customer_telegram_id == cust_id
             ).first()
@@ -3213,7 +3213,7 @@ async def mini_kasir_chat_reply(
             sender_role="staff",
             staff_telegram_id=current_user.telegram_id,
             target_chat_id=cust_id,
-            telegram_message_id=tg_msg_id,
+            telegram_message_id=0,
             message_text=msg_text,
             is_read=False,
             created_at=now_dt,
@@ -3221,10 +3221,48 @@ async def mini_kasir_chat_reply(
         db.add(row)
         db.commit()
         db.refresh(row)
+        saved_row_id = row.id
+
+        if cust_id > 0 and BOT_TOKEN:
+            esc_store = html.escape(str(store_name))
+            esc_staff = html.escape(str(staff_name))
+            esc_msg = html.escape(str(msg_text))
+            html_body = (
+                f"🏪 <b>Balasan Kasir — {esc_store}</b>\n"
+                f"👤 <b>{esc_staff}</b>:\n"
+                f"{esc_msg}"
+            )
+            plain_body = f"🏪 Balasan Kasir — {store_name}\n👤 {staff_name}:\n{msg_text}"
+            kb_dict = {
+                "inline_keyboard": [
+                    [{"text": "💬 Balas Kasir", "callback_data": f"chat_start_{tid}"}],
+                    [{"text": "❌ Akhiri Chat", "callback_data": "chat_end"}],
+                ]
+            }
+
+            async def _relay_kasir_reply_bg():
+                try:
+                    async with httpx.AsyncClient(timeout=8.0) as client:
+                        ok_send, mid, _ = await _send_tg_message_safe(
+                            client, cust_id, html_body, plain_body, reply_markup=kb_dict
+                        )
+                    if ok_send and mid:
+                        bg_db = SessionLocal()
+                        try:
+                            r_obj = bg_db.query(ChatRelayMessage).filter(ChatRelayMessage.id == saved_row_id).first()
+                            if r_obj:
+                                r_obj.telegram_message_id = mid
+                                bg_db.commit()
+                        finally:
+                            bg_db.close()
+                except Exception as bg_exc:
+                    logger.warning(f"Background kasir reply warning: {bg_exc}")
+
+            asyncio.create_task(_relay_kasir_reply_bg())
 
         return {
             "success": True,
-            "telegram_sent": tg_sent,
+            "telegram_sent": bool(cust_id > 0 and BOT_TOKEN),
             "item": {
                 "id": row.id,
                 "sender_role": "staff",

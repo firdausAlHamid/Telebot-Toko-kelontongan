@@ -1,5 +1,5 @@
 # ============================================================
-#  start.ps1 — Jalanin semua: API server + ngrok + Telegram bot
+#  start.ps1 - Jalanin semua: API server + ngrok + Telegram bot
 #  Cara pakai (dari folder telegram_bot_V1):
 #      powershell -ExecutionPolicy Bypass -File .\start.ps1
 # ============================================================
@@ -25,7 +25,7 @@ Get-CimInstance Win32_Process -Filter "Name like 'python%'" |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Seconds 1
 
-# 3. API server (FastAPI) — serve /miniapp & /website
+# 3. API server (FastAPI) - serve /miniapp & /website
 Start-Process -FilePath $PY -ArgumentList "-m uvicorn api_server:app --host 0.0.0.0 --port $PORT --reload" `
     -WorkingDirectory $PSScriptRoot -WindowStyle Minimized
 Write-Host "[2] API server jalan di http://localhost:$PORT" -ForegroundColor Green
@@ -48,7 +48,7 @@ if (-not $NGROK) {
     Write-Host "      1) winget install ngrok.ngrok" -ForegroundColor White
     Write-Host "      2) Tutup & buka ulang terminal, lalu: ngrok config add-authtoken <TOKEN_NGROK>" -ForegroundColor White
     Write-Host "    Atau taruh file ngrok.exe langsung ke dalam folder: $PSScriptRoot" -ForegroundColor Yellow
-    Write-Host "    (Catatan: jika cuma mau mencoba bot/Mini App saat laptop teman lain sudah aktif, cukup buka Bot di Telegram — tidak perlu jalanin start.ps1)" -ForegroundColor DarkGray
+    Write-Host "    (Catatan: jika cuma mau mencoba bot/Mini App saat laptop teman lain sudah aktif, cukup buka Bot di Telegram - tidak perlu jalanin start.ps1)" -ForegroundColor DarkGray
     exit 1
 }
 

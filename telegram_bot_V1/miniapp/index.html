@@ -150,7 +150,8 @@
     .header-actions-row {
       display: flex;
       align-items: center;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 5px;
       margin-bottom: 10px;
     }
 
@@ -159,18 +160,19 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 4px;
       height: 32px;
-      padding: 0 12px;
+      padding: 0 9px;
       border-radius: var(--radius-full);
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.14);
       color: #f1f5f9;
       font-family: var(--font-main);
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
       text-decoration: none;
       cursor: pointer;
+      white-space: nowrap;
       transition: background 0.15s, border-color 0.15s;
     }
 
@@ -180,18 +182,151 @@
     }
 
     .btn-store-status-pill {
-      flex: 1;
+      flex: 0 0 auto;
       display: inline-flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       height: 32px;
       border-radius: var(--radius-full);
-      padding: 0 12px;
+      padding: 0 10px;
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.14);
       color: #f1f5f9;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
+      white-space: nowrap;
+      margin-left: auto;
+    }
+
+    .role-picker-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .btn-role-picker {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: var(--radius-full);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-white);
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-main);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn-role-picker:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .role-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #e5a93b;
+      flex-shrink: 0;
+    }
+
+    .role-popover {
+      display: none;
+      position: absolute;
+      top: calc(100% + 7px);
+      left: 0;
+      width: 244px;
+      max-width: calc(100vw - 28px);
+      background: var(--surface-card);
+      border: 1px solid var(--border-card);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+      z-index: 250;
+    }
+
+    .role-popover.open {
+      display: block;
+    }
+
+    .role-pop-note {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+      padding: 5px 9px 7px;
+      border-bottom: 1px solid var(--border-card);
+      margin-bottom: 4px;
+    }
+
+    .role-pop-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 9px;
+      border: none;
+      background: transparent;
+      border-radius: 9px;
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+      font-family: var(--font-main);
+      transition: background 0.12s ease;
+    }
+
+    .role-pop-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .role-pop-item.active {
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .role-pop-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-white);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .role-pop-sub {
+      font-size: 10.5px;
+      color: var(--text-sub);
+      margin-top: 1px;
+    }
+
+    .role-pop-check {
+      font-size: 12px;
+      font-weight: 800;
+      color: #38bdf8;
+      opacity: 0;
+    }
+
+    .role-pop-item.active .role-pop-check {
+      opacity: 1;
+    }
+
+    .role-pop-divider {
+      height: 1px;
+      background: var(--border-card);
+      margin: 4px 6px;
+    }
+
+    .role-pop-badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
     }
 
     .btn-store-status-pill.closed {
@@ -1006,20 +1141,40 @@
     }
 
     body.light-mode .btn-header-pill,
-    body.light-mode .btn-store-status-pill {
+    body.light-mode .btn-store-status-pill,
+    body.light-mode .btn-role-picker {
       background: #ffffff;
       border-color: #cbd5e1;
       color: #1e293b;
       box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
     }
 
-    body.light-mode .btn-header-pill:hover {
+    body.light-mode .btn-header-pill:hover,
+    body.light-mode .btn-role-picker:hover {
       background: #f8fafc;
       border-color: #94a3b8;
     }
 
-    body.light-mode #btn-return-pos {
-      border-left-color: #cbd5e1 !important;
+    body.light-mode .role-popover {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
+    }
+
+    body.light-mode .role-pop-item:hover {
+      background: #f8fafc;
+    }
+
+    body.light-mode .role-pop-item.active {
+      background: #f0f9ff;
+    }
+
+    body.light-mode .role-pop-title {
+      color: #0f172a;
+    }
+
+    body.light-mode .role-pop-check {
+      color: #0284c7;
     }
 
     body.light-mode .search-input {
@@ -1532,7 +1687,7 @@
     }
 
     .chat-quick-chip:hover {
-      border-color: var(--brand-green);
+      border-color: #64748b;
       color: var(--text-white);
     }
 
@@ -1561,7 +1716,7 @@
     }
 
     .chat-composer-input:focus {
-      border-color: var(--brand-green);
+      border-color: #64748b;
     }
 
     .chat-composer-send {
@@ -1569,7 +1724,7 @@
       height: 40px;
       border-radius: 50%;
       border: none;
-      background: var(--brand-green);
+      background: #15803d;
       color: #ffffff;
       display: inline-flex;
       align-items: center;
@@ -1622,11 +1777,13 @@
 
   <!-- ─── STORE HEADER (CUSTOMER FACING - SESUAI DESAIN KASIR) ─── -->
   <header class="app-header">
-    <div class="header-meta" style="display:flex; justify-content:space-between; align-items:center;">
-      <div style="display:flex; align-items:center; gap:6px;">
+    <div class="header-meta" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <div style="display:flex; align-items:center; gap:5px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px;">
         <span id="store-title-display">Toko Ciamis</span>
-        <span>•</span>
-        <span id="clock-display">00:00:00 WIB</span>
+        <span id="cust-role-sep" style="display:none; opacity:0.45;">·</span>
+        <span id="cust-current-role-meta" style="display:none;">Pembeli</span>
+        <span style="opacity:0.45;">·</span>
+        <span id="clock-display">00:00 WIB</span>
       </div>
       <!-- Panduan & 2D Switch Off/On Toggle Mode Terang & Gelap -->
       <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
@@ -1659,9 +1816,55 @@
     </div>
     
     <div class="header-actions-row">
+      <!-- Switcher Role Seragam di paling kiri (sama seperti di Dashboard Kasir/Owner) -->
+      <div class="role-picker-wrap" id="cust-role-picker-wrap" style="display:none;">
+        <button type="button" class="btn-role-picker" id="btn-cust-role-picker" onclick="toggleCustRolePopover(event)"
+          title="Ganti tampilan Pembeli, Kasir, atau Owner">
+          <span class="role-dot"></span>
+          <span>Pembeli</span>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round" style="opacity:0.7; flex-shrink:0;">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <div class="role-popover" id="cust-role-switch-popover">
+          <div class="role-pop-note" id="cust-role-popover-account-note">Akun terdaftar: Pembeli</div>
+
+          <button type="button" class="role-pop-item" onclick="switchStaffViewFromCustomer('kasir')">
+            <div>
+              <div class="role-pop-title">Kasir</div>
+              <div class="role-pop-sub">POS, Pesanan, Chat &amp; Stok</div>
+            </div>
+            <span class="role-pop-check">✓</span>
+          </button>
+
+          <button type="button" class="role-pop-item" onclick="switchStaffViewFromCustomer('owner')">
+            <div>
+              <div class="role-pop-title">
+                <span>Owner</span>
+                <span class="role-pop-badge" id="cust-role-owner-preview-tag" style="display:none;">Uji coba</span>
+              </div>
+              <div class="role-pop-sub">Laporan, Kelola Kasir &amp; Pengaturan</div>
+            </div>
+            <span class="role-pop-check">✓</span>
+          </button>
+
+          <div class="role-pop-divider"></div>
+
+          <button type="button" class="role-pop-item active" onclick="closeCustRolePopover()">
+            <div>
+              <div class="role-pop-title">Pembeli</div>
+              <div class="role-pop-sub">Etalase toko pelanggan</div>
+            </div>
+            <span class="role-pop-check">✓</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Tombol Chat Kasir via Telegram Bot -->
-      <button type="button" class="btn-header-pill" onclick="openChatKasirModal()" style="flex:0 0 auto; padding:0 12px;" title="Chat dengan Kasir di Telegram">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <button type="button" class="btn-header-pill" onclick="openChatKasirModal()" title="Chat dengan Kasir di Telegram">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
         </svg>
         <span>Chat</span>
@@ -1670,7 +1873,7 @@
 
       <!-- Tombol Riwayat / Histori Pesanan Pelanggan -->
       <button type="button" class="btn-header-pill" onclick="openOrderHistoryModal()">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 8v4l3 3"></path>
           <circle cx="12" cy="12" r="9"></circle>
         </svg>
@@ -1679,14 +1882,10 @@
 
       <!-- Status Buka / Tutup Toko -->
       <div id="store-status-pill" class="btn-store-status-pill">
-        <span style="display:inline-flex; align-items:center; gap:8px;">
-          <span id="store-status-dot" style="display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--brand-green);"></span>
+        <span style="display:inline-flex; align-items:center; gap:5px;">
+          <span id="store-status-dot" style="display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--brand-green);"></span>
           <span id="store-status-text">Buka</span>
         </span>
-        <a id="btn-return-pos" href="dashboard.html" style="display:none; align-items:center; gap:5px; color:var(--brand-green); text-decoration:none; font-size:12px; font-weight:700; border-left:1px solid rgba(255,255,255,0.15); padding-left:8px;" title="Buka Mode Kasir POS">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-          <span>Kasir</span>
-        </a>
       </div>
     </div>
 
@@ -1979,9 +2178,9 @@
     </div>
 
     <div class="chat-quick-bar" id="chat-quick-chips">
-      <button type="button" class="chat-quick-chip" onclick="sendQuickChat('Kak, apakah barang masih tersedia?')">Cek stok barang</button>
-      <button type="button" class="chat-quick-chip" onclick="sendQuickChat('Apakah pesanan bisa langsung diantar sekarang?')">Bisa antar sekarang?</button>
-      <button type="button" class="chat-quick-chip" onclick="sendQuickChat('Jam berapa toko tutup hari ini?')">Jam buka toko?</button>
+      <button type="button" class="chat-quick-chip" onclick="sendQuickChat('Halo Kak, ')">Halo Kak</button>
+      <button type="button" class="chat-quick-chip" onclick="sendQuickChat('Permisi Kak, mau tanya ')">Permisi, mau tanya</button>
+      <button type="button" class="chat-quick-chip" onclick="sendQuickChat('Saya segera ke toko untuk ambil pesanan.')">Saya segera ke toko</button>
     </div>
 
     <div class="order-chat-attach-bar" id="cust-order-context-bar">
@@ -2311,8 +2510,7 @@
               window.location.replace('dashboard.html');
               return;
             }
-            const returnBtn = document.getElementById('btn-return-pos');
-            if (returnBtn) returnBtn.style.display = 'inline-flex';
+            applyCustStaffRolePicker(roleData.real_role || roleData.role);
           }
         }
       } catch (e) {
@@ -2326,11 +2524,10 @@
           const now = new Date();
           const hours = String(now.getHours()).padStart(2, '0');
           const minutes = String(now.getMinutes()).padStart(2, '0');
-          const seconds = String(now.getSeconds()).padStart(2, '0');
-          clockEl.textContent = `${hours}:${minutes}:${seconds} WIB`;
+          clockEl.textContent = `${hours}:${minutes} WIB`;
         }
         tick();
-        setInterval(tick, 1000);
+        setInterval(tick, 10000);
       }
 
       function makeScrollableHorizontal(el) {
@@ -2436,17 +2633,59 @@
       } catch (e) {}
     });
 
+    let custRealStaffRole = null;
+
+    function toggleCustRolePopover(e) {
+      if (e) e.stopPropagation();
+      document.getElementById('cust-role-switch-popover')?.classList.toggle('open');
+    }
+
+    function closeCustRolePopover() {
+      document.getElementById('cust-role-switch-popover')?.classList.remove('open');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('cust-role-picker-wrap');
+      if (wrap && !wrap.contains(e.target)) closeCustRolePopover();
+    });
+
+    function switchStaffViewFromCustomer(targetRole) {
+      if (targetRole !== 'owner' && targetRole !== 'kasir') return;
+      localStorage.setItem('staff_preview_role', targetRole);
+      localStorage.setItem('active_role', targetRole);
+      window.location.href = `dashboard.html?role=${targetRole}`;
+    }
+
+    function applyCustStaffRolePicker(rr) {
+      const wrap = document.getElementById('cust-role-picker-wrap');
+      if (!wrap || (rr !== 'owner' && rr !== 'kasir')) return;
+      custRealStaffRole = rr;
+      wrap.style.display = 'block';
+      const sepEl = document.getElementById('cust-role-sep');
+      const metaRoleEl = document.getElementById('cust-current-role-meta');
+      if (sepEl) sepEl.style.display = 'inline';
+      if (metaRoleEl) {
+        metaRoleEl.style.display = 'inline';
+        metaRoleEl.textContent = (rr === 'owner') ? 'Owner (Pembeli)' : 'Kasir (Pembeli)';
+      }
+      const noteEl = document.getElementById('cust-role-popover-account-note');
+      if (noteEl) {
+        noteEl.textContent = (rr === 'owner') ? 'Akun terdaftar: Owner' : 'Akun terdaftar: Kasir';
+      }
+      const tagEl = document.getElementById('cust-role-owner-preview-tag');
+      if (tagEl) tagEl.style.display = (rr !== 'owner') ? 'inline-block' : 'none';
+    }
+
     async function checkCustomerStaffLinkVisibility() {
-      const btn = document.getElementById('btn-return-pos');
-      if (!btn) return;
       try {
         const hdrs = { 'ngrok-skip-browser-warning': 'true' };
         if (tg?.initData) hdrs['X-Telegram-Init-Data'] = tg.initData;
         const res = await fetch(`${API_BASE}/api/mini/whoami`, { headers: hdrs });
         if (res.ok) {
           const d = await res.json();
-          if (d.authenticated && (d.role === 'owner' || d.role === 'kasir')) {
-            btn.style.display = 'inline-flex';
+          const rr = d.real_role || d.role;
+          if (d.authenticated && (rr === 'owner' || rr === 'kasir')) {
+            applyCustStaffRolePicker(rr);
           }
         }
       } catch (e) { /* keep hidden for guests/customers */ }
@@ -3404,8 +3643,13 @@
 
     function sendQuickChat(presetText) {
       const inputEl = document.getElementById('chat-kasir-input');
-      if (inputEl) inputEl.value = presetText;
-      sendChatToKasir();
+      if (!inputEl) return;
+      inputEl.value = presetText;
+      inputEl.focus();
+      const len = inputEl.value.length;
+      if (typeof inputEl.setSelectionRange === 'function') {
+        inputEl.setSelectionRange(len, len);
+      }
     }
 
     async function sendChatToKasir() {
