@@ -1606,7 +1606,7 @@
           <span id="store-status-dot" style="display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--brand-green);"></span>
           <span id="store-status-text">Buka</span>
         </span>
-        <a id="btn-return-pos" href="dashboard.html" style="display:inline-flex; align-items:center; gap:5px; color:var(--brand-green); text-decoration:none; font-size:12px; font-weight:700; border-left:1px solid rgba(255,255,255,0.15); padding-left:8px;" title="Buka Mode Kasir POS">
+        <a id="btn-return-pos" href="dashboard.html" style="display:none; align-items:center; gap:5px; color:var(--brand-green); text-decoration:none; font-size:12px; font-weight:700; border-left:1px solid rgba(255,255,255,0.15); padding-left:8px;" title="Buka Mode Kasir POS">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
           <span>Kasir</span>
         </a>
@@ -2320,7 +2320,8 @@
       await Promise.allSettled([
         fetchStoreDetails(),
         fetchCatalog(),
-        refreshCustomerChatBadge()
+        refreshCustomerChatBadge(),
+        checkCustomerStaffLinkVisibility()
       ]);
       setInterval(() => {
         const sheet = document.getElementById('chat-kasir-sheet');
@@ -2329,6 +2330,22 @@
         }
       }, 8000);
     });
+
+    async function checkCustomerStaffLinkVisibility() {
+      const btn = document.getElementById('btn-return-pos');
+      if (!btn) return;
+      try {
+        const hdrs = { 'ngrok-skip-browser-warning': 'true' };
+        if (tg?.initData) hdrs['X-Telegram-Init-Data'] = tg.initData;
+        const res = await fetch(`${API_BASE}/api/mini/whoami`, { headers: hdrs });
+        if (res.ok) {
+          const d = await res.json();
+          if (d.authenticated && (d.role === 'owner' || d.role === 'kasir')) {
+            btn.style.display = 'inline-flex';
+          }
+        }
+      } catch (e) { /* keep hidden for guests/customers */ }
+    }
 
     async function fetchStoreDetails() {
       try {

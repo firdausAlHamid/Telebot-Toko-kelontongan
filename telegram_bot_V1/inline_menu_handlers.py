@@ -15,7 +15,15 @@ from sqlalchemy import desc
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update, WebAppInfo
 from telegram.ext import ContextTypes
 
-from auth import get_tenant_id, is_kasir, is_owner
+from auth import (
+    claim_initial_owner,
+    generate_kasir_token,
+    get_tenant_id,
+    has_real_owner,
+    is_kasir,
+    is_owner,
+    register_customer,
+)
 from database import (
     BotUser,
     ChatRelayMessage,
@@ -27,7 +35,12 @@ from database import (
     Transaction,
     TransactionItem,
 )
-from menu_helpers import get_miniapp_urls
+from menu_helpers import (
+    build_customer_menu_keyboard,
+    build_main_menu_keyboard,
+    build_onboarding_keyboard,
+    get_miniapp_urls,
+)
 from transaction_service import apply_sale_stock
 
 logger = logging.getLogger(__name__)
@@ -431,6 +444,8 @@ async def _show_tg_miniweb_menu(query, user_id: int):
             row.append(b2)
         if row:
             kb_rows.append(row)
+    if is_owner(user_id):
+        kb_rows.append([InlineKeyboardButton("🔑 Buat Token Kasir", callback_data="tg_gen_kasir_token")])
     kb_rows.append([InlineKeyboardButton("⬅️ Menu Utama", callback_data="main_menu")])
 
     await query.edit_message_text(
@@ -590,6 +605,100 @@ async def handle_inline_menu_callback(update: Update, context: ContextTypes.DEFA
     if data == "tg_miniweb_menu":
         await query.answer()
         await _show_tg_miniweb_menu(query, user_id)
+        return
+
+    if data == "tg_gen_kasir_token":
+        if not is_owner(user_id):
+            await query.answer("Hanya Pemilik Toko (Owner) yang dapat membuat token kasir.", show_alert=True)
+            return
+        await query.answer()
+        ok, msg = generate_kasir_token(user_id)
+        await query.edit_message_text(
+            msg,
+            parse_mode="Markdown",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("🔄 Buat Token Lain", callback_data="tg_gen_kasir_token")],
+                [InlineKeyboardButton("⬅️ Menu Utama", callback_data="main_menu")],
+            ]),
+        )
+        return
+
+    if data == "onboard_menu":
+        await query.answer()
+        context.user_data.pop("awaiting_new_store_name", None)
+        await query.edit_message_text(
+            f"👋 Halo, *{html.escape(update.effective_user.first_name or 'Pengguna')}*!\n\n"
+            f"Pilih peran Anda terlebih dahulu:",
+            parse_mode="Markdown",
+            reply_markup=build_onboarding_keyboard(),
+        )
+        return
+
+    if data == "onboard_customer":
+        await query.answer()
+        context.user_data.pop("awaiting_new_store_name", None)
+        tg_u = update.effective_user
+        register_customer(user_id, tg_u.username, tg_u.full_name)
+        await query.edit_message_text(
+            f"🛍️ *Masuk sebagai Pembeli*\n\nSilakan belanja atau cek barang pembelian Anda di menu berikut:",
+            parse_mode="Markdown",
+            reply_markup=build_customer_menu_keyboard(),
+        )
+        return
+
+    if data == "onboard_kasir":
+        await query.answer()
+        context.user_data.pop("awaiting_new_store_name", None)
+        await query.edit_message_text(
+            "🔑 *Aktivasi Akses Kasir / Staf*\n\n"
+            "Minta kode token (`POS-KASIR-XXXX` atau `POS-OWNER-XXXX`) dari Pemilik Toko (Owner), "
+            "lalu kirim/paste kode token tersebut langsung di chat ini.\n\n"
+            "⚠️ _Sebelum token valid dimasukkan, Anda tidak dapat membuka menu Kasir._",
+            parse_mode="Markdown",
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Kembali Pilih Peran", callback_data="onboard_menu")]]),
+        )
+        return
+
+    if data == "onboard_owner":
+        await query.answer()
+        context.user_data.pop("awaiting_new_store_name", None)
+        rows = []
+        if not has_real_owner():
+            rows.append([InlineKeyboardButton("👑 Aktifkan sebagai Owner Toko Ini", callback_data="onboard_claim_owner")])
+        rows.append([InlineKeyboardButton("🏪 Buat Toko Baru (Daftar Owner Baru)", callback_data="onboard_new_store")])
+        rows.append([InlineKeyboardButton("🔑 Saya Punya Token POS-OWNER", callback_data="onboard_kasir")])
+        rows.append([InlineKeyboardButton("⬅️ Kembali Pilih Peran", callback_data="onboard_menu")])
+
+        note = (
+            "Sistem belum memiliki Owner terdaftar — Anda dapat langsung mengaktifkan akun Anda sebagai Owner toko ini atau membuat toko baru."
+            if not has_real_owner()
+            else "Toko utama sudah memiliki Owner. Anda dapat membuat toko baru milik Anda sendiri atau memasukkan token `POS-OWNER-XXXX`."
+        )
+        await query.edit_message_text(
+            f"👑 *Pendaftaran Pemilik Toko (Owner)*\n\n{note}",
+            parse_mode="Markdown",
+            reply_markup=InlineKeyboardMarkup(rows),
+        )
+        return
+
+    if data == "onboard_claim_owner":
+        await query.answer()
+        tg_u = update.effective_user
+        ok, msg = claim_initial_owner(user_id, tg_u.username, tg_u.full_name)
+        kb = build_main_menu_keyboard(user_id) if ok else InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Kembali", callback_data="onboard_owner")]])
+        await query.edit_message_text(msg, parse_mode="Markdown", reply_markup=kb)
+        return
+
+    if data == "onboard_new_store":
+        await query.answer()
+        context.user_data["awaiting_new_store_name"] = True
+        await query.edit_message_text(
+            "🏪 *Buat Toko Baru (Daftar sebagai Owner)*\n\n"
+            "Ketik nama toko Anda sekarang di chat ini (contoh: `Toko Berkah`).\n"
+            "Kirim /cancel jika ingin membatalkan.",
+            parse_mode="Markdown",
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Batal", callback_data="onboard_menu")]]),
+        )
         return
 
     if data == "tg_toggle_store":

@@ -53,6 +53,15 @@ def build_persistent_reply_keyboard(user_id: int | None = None):
     )
 
 
+def build_onboarding_keyboard():
+    """Initial role selection keyboard for brand-new / unregistered Telegram users."""
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("🛍️ Saya Pembeli (Belanja)", callback_data="onboard_customer")],
+        [InlineKeyboardButton("🧑‍💼 Saya Kasir (Masukkan Token)", callback_data="onboard_kasir")],
+        [InlineKeyboardButton("👑 Saya Pemilik Toko (Daftar Owner)", callback_data="onboard_owner")],
+    ])
+
+
 def build_customer_menu_keyboard():
     """Build hybrid Telegram menu for customers (purchased/unpicked tracker + chat + store Mini App)."""
     urls = get_miniapp_urls()
@@ -103,6 +112,19 @@ async def show_main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query:
         await query.answer()
 
+    if not is_registered(user_id):
+        onboarding_text = (
+            f"👋 Halo, *{tg_user.first_name}*!\n\n"
+            f"Selamat datang di *Bot Toko Kelontong* 🏪\n"
+            f"Sebelum mulai, pilih peran Anda terlebih dahulu:"
+        )
+        kb = build_onboarding_keyboard()
+        if query:
+            await query.edit_message_text(onboarding_text, parse_mode="Markdown", reply_markup=kb)
+        else:
+            await update.message.reply_text(onboarding_text, parse_mode="Markdown", reply_markup=kb)
+        return ConversationHandler.END
+
     store_name = get_store_name(user_id) or "Toko Kelontong"
     text = (
         f"👋 Halo, *{tg_user.first_name}*!\n"
@@ -110,7 +132,7 @@ async def show_main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"Pilih *menu cepat langsung di chat* atau buka *Mini-Web khusus fitur* di bawah ini:"
     )
 
-    if not is_registered(user_id):
+    if not (is_kasir(user_id) or is_owner(user_id)):
         reply_markup = build_customer_menu_keyboard()
     else:
         reply_markup = build_main_menu_keyboard(user_id=user_id)

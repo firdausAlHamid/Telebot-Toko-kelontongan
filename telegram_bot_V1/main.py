@@ -70,11 +70,13 @@ from stock_handlers import get_stock_handler
 from product_handlers import get_product_handler
 from auth import (
     sync_user_info, is_registered, is_kasir as auth_is_kasir,
-    is_owner as auth_is_owner, validate_and_activate_token, get_tenant_id, get_store_name
+    is_owner as auth_is_owner, validate_and_activate_token, get_tenant_id, get_store_name,
+    register_new_store_owner,
 )
 from menu_helpers import (
     build_main_menu_keyboard, show_main_menu,
-    build_persistent_reply_keyboard, build_customer_menu_keyboard, get_miniapp_urls
+    build_persistent_reply_keyboard, build_customer_menu_keyboard, build_onboarding_keyboard,
+    get_miniapp_urls,
 )
 from dev_handlers import get_dev_handlers
 from chat_relay_handlers import (
@@ -651,24 +653,32 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     persistent_kb = build_persistent_reply_keyboard(user_id=user_id)
 
     if not is_registered(user_id):
-        # Customer view (Unregistered as staff)
-        keyboard = build_customer_menu_keyboard()
-
+        # Brand-new / unregistered device: prompt role choice (Pembeli / Kasir Token / Owner)
         text = (
             f"👋 Halo, *{tg_user.first_name}*!\n\n"
             f"Selamat datang di *Toko Kelontong* 🏪\n"
-            f"Silakan belanja lewat etalase toko atau cek status pesanan dan chat kasir langsung di sini:\n\n"
-            f"• 🛍️ *Buka Toko*: Lihat katalog lengkap & pesan mandiri\n"
-            f"• 💬 *Chat Kasir*: Tanya stok/pesanan langsung lewat chat\n"
-            f"• 📦 *Status Pesanan*: Cek pesanan Anda cepat di chat\n\n"
-            f"━━━━━━━━━━━━━━━━━━━━\n"
-            f"🔑 _Jika Anda adalah Pemilik Toko (Owner) atau Kasir, ketik token Anda di sini untuk mengaktifkan akses staf._"
+            f"Sebelum melanjutkan, pilih peran Anda terlebih dahulu:\n\n"
+            f"• 🛍️ *Saya Pembeli*: Belanja & cek pesanan Anda\n"
+            f"• 🧑‍💼 *Saya Kasir*: Aktivasi memakai token dari Owner\n"
+            f"• 👑 *Saya Pemilik Toko*: Daftar / aktifkan akses Owner"
         )
-        # Send message with persistent keyboard and popup menu
         await update.message.reply_text(
             text,
             parse_mode="Markdown",
-            reply_markup=keyboard
+            reply_markup=build_onboarding_keyboard()
+        )
+        return
+
+    if not (auth_is_kasir(user_id) or auth_is_owner(user_id)):
+        text = (
+            f"👋 Halo, *{tg_user.first_name}*!\n\n"
+            f"Silakan belanja lewat etalase toko atau cek barang pembelian dan chat kasir langsung di sini:\n\n"
+            f"🔑 _Jika Anda Staf/Kasir baru, kirim token `POS-KASIR-XXXX` dari Owner di chat ini._"
+        )
+        await update.message.reply_text(
+            text,
+            parse_mode="Markdown",
+            reply_markup=build_customer_menu_keyboard()
         )
         return
 
@@ -1288,6 +1298,27 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (update.message.text or "").strip()
     tg_user = update.effective_user
 
+    # ── New Owner store name registration flow ────────────────────────────
+    if context.user_data.get("awaiting_new_store_name"):
+        if text.lower() in ("/cancel", "batal"):
+            context.user_data.pop("awaiting_new_store_name", None)
+            await update.message.reply_text("Pendaftaran toko baru dibatalkan. Kirim /start untuk memilih peran.")
+            return
+        if not text.upper().startswith("POS-"):
+            ok, msg, _ = register_new_store_owner(
+                telegram_id=tg_user.id,
+                username=tg_user.username,
+                full_name=tg_user.full_name,
+                store_name=text,
+            )
+            if ok:
+                context.user_data.pop("awaiting_new_store_name", None)
+                await update.message.reply_text(msg, parse_mode="Markdown")
+                await start(update, context)
+            else:
+                await update.message.reply_text(msg, parse_mode="Markdown")
+            return
+
     # ── Token activation flow ─────────────────────────────────────────────
     if text.upper().startswith("POS-"):
         await update.message.reply_text("⏳ Memvalidasi token...")
@@ -1578,7 +1609,7 @@ if __name__ == "__main__":
     # Customer <-> Cashier chat relay callbacks
     app.add_handler(CallbackQueryHandler(handle_chat_callback, pattern="^chat_"))
     # Native Telegram inline quick menu & action callbacks
-    app.add_handler(CallbackQueryHandler(handle_inline_menu_callback, pattern="^(tg_quick_|tg_order_set_|tg_restock_|tg_toggle_store|tg_store_set_|tg_miniweb_menu|cust_quick_)"))
+    app.add_handler(CallbackQueryHandler(handle_inline_menu_callback, pattern="^(tg_quick_|tg_order_set_|tg_restock_|tg_toggle_store|tg_store_set_|tg_miniweb_menu|tg_gen_kasir_token|onboard_|cust_quick_)"))
     # Voice confirmation callback handler (must be before generic button_click)
     app.add_handler(CallbackQueryHandler(handle_voice_callback, pattern="^vc_"))
     # Transaction detail callback handler

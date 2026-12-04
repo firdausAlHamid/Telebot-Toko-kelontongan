@@ -89,81 +89,209 @@
       appearance: textfield;
     }
 
-    /* ── Header Modern & Ringkas ── */
+    /* ── Header Minimalis & Ringkas (2 Baris) ── */
     .header {
       background: var(--surface-card);
-      padding: 12px 14px;
+      padding: 12px 14px 11px;
       border-bottom: 1px solid var(--border-card);
+      position: relative;
+      z-index: 95;
     }
 
     .header-top-row {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: 10px;
     }
 
+    .header-identity {
+      min-width: 0;
+      flex: 1;
+    }
+
     .header-meta {
-      font-size: 11px;
+      font-size: 11.5px;
       color: var(--text-sub);
       display: flex;
       align-items: center;
       gap: 5px;
-      margin-top: 2px;
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .header-meta-dot {
+      opacity: 0.45;
+      flex-shrink: 0;
     }
 
     .header-name {
-      font-size: 17px;
+      font-size: 16.5px;
       font-weight: 800;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
       color: var(--text-white);
-      line-height: 1.25;
+      line-height: 1.22;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .header-actions-row {
       display: flex;
       align-items: center;
-      flex-wrap: wrap;
       gap: 6px;
       margin-top: 10px;
     }
 
-    .btn-customer-switch-pill {
+    .role-picker-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .btn-role-picker {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 6px;
       height: 32px;
       padding: 0 11px;
       border-radius: var(--radius-full);
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #f1f5f9;
+      color: var(--text-white);
       font-size: 11.5px;
       font-weight: 700;
-      text-decoration: none;
+      font-family: var(--font-main);
       cursor: pointer;
       transition: all 0.15s ease;
       white-space: nowrap;
     }
 
-    .btn-customer-switch-pill:hover {
-      background: rgba(255, 255, 255, 0.12);
-      border-color: rgba(255, 255, 255, 0.25);
+    .btn-role-picker:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.24);
     }
 
-    .btn-customer-switch-pill:active {
+    .btn-role-picker:active {
       transform: scale(0.97);
+    }
+
+    .role-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--brand-green);
+      flex-shrink: 0;
+    }
+
+    .role-dot.is-owner {
+      background: #38bdf8;
+    }
+
+    .role-popover {
+      display: none;
+      position: absolute;
+      top: calc(100% + 7px);
+      left: 0;
+      width: 244px;
+      background: var(--surface-card);
+      border: 1px solid var(--border-card);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+      z-index: 250;
+    }
+
+    .role-popover.open {
+      display: block;
+    }
+
+    .role-pop-note {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+      padding: 5px 9px 7px;
+      border-bottom: 1px solid var(--border-card);
+      margin-bottom: 4px;
+    }
+
+    .role-pop-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 9px;
+      border: none;
+      background: transparent;
+      border-radius: 9px;
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+      font-family: var(--font-main);
+      transition: background 0.12s ease;
+    }
+
+    .role-pop-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .role-pop-item.active {
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .role-pop-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-white);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .role-pop-sub {
+      font-size: 10.5px;
+      color: var(--text-sub);
+      margin-top: 1px;
+    }
+
+    .role-pop-check {
+      font-size: 12px;
+      font-weight: 800;
+      color: #38bdf8;
+      opacity: 0;
+    }
+
+    .role-pop-item.active .role-pop-check {
+      opacity: 1;
+    }
+
+    .role-pop-divider {
+      height: 1px;
+      background: var(--border-card);
+      margin: 4px 6px;
+    }
+
+    .role-pop-badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
     }
 
     .btn-store-status-toggle {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 5px;
       height: 32px;
       border-radius: var(--radius-full);
-      padding: 0 11px;
+      padding: 0 10px;
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.14);
       color: #f1f5f9;
@@ -173,6 +301,7 @@
       transition: all 0.15s ease;
       font-family: var(--font-main);
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .btn-store-status-toggle:hover {
@@ -208,10 +337,10 @@
     /* ── Mode Data Switcher Ringkas ── */
     .mode-seg-control {
       flex: 1;
-      min-width: 148px;
+      min-width: 126px;
       display: flex;
       height: 32px;
-      background: rgba(255, 255, 255, 0.05);
+      background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border-card);
       border-radius: var(--radius-full);
       padding: 2px;
@@ -253,6 +382,40 @@
       background: #ffffff;
       color: #0f172a;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    body.light-mode .btn-role-picker {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: #1e293b;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    body.light-mode .btn-role-picker:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+
+    body.light-mode .role-popover {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
+    }
+
+    body.light-mode .role-pop-item:hover {
+      background: #f8fafc;
+    }
+
+    body.light-mode .role-pop-item.active {
+      background: #f0f9ff;
+    }
+
+    body.light-mode .role-pop-title {
+      color: #0f172a;
+    }
+
+    body.light-mode .role-pop-check {
+      color: #0284c7;
     }
 
     /* ── Empty State Cards ── */
@@ -433,6 +596,8 @@
       top: 0;
       z-index: 80;
       display: flex;
+      gap: 2px;
+      padding: 0 8px;
       background: var(--bg-app);
       border-bottom: 1px solid var(--border-card);
       overflow-x: auto;
@@ -450,8 +615,8 @@
 
     .tab-btn {
       flex: 0 0 auto;
-      min-width: 96px;
-      padding: 13px 14px;
+      min-width: auto;
+      padding: 12px 13px;
       text-align: center;
       font-size: 12.5px;
       font-weight: 700;
@@ -5759,15 +5924,17 @@
 
 <body>
 
-  <!-- ── Top Header Modern & Ringkas ── -->
+  <!-- ── Top Header Minimalis & Ringkas (2 Baris) ── -->
   <header class="header">
     <div class="header-top-row">
-      <div style="min-width:0;">
+      <div class="header-identity">
         <div class="header-name" id="user-greeting">Halo, Kasir!</div>
         <div class="header-meta">
           <span id="store-badge">Toko Ciamis</span>
-          <span>•</span>
-          <span id="clock-display">00:00:00 WIB</span>
+          <span class="header-meta-dot">·</span>
+          <span id="current-role-pill">Kasir</span>
+          <span class="header-meta-dot">·</span>
+          <span id="clock-display">00:00 WIB</span>
         </div>
       </div>
       <!-- Switch Panduan & Mode Terang / Gelap -->
@@ -5792,22 +5959,60 @@
     </div>
 
     <div class="header-actions-row">
-      <a href="index.html?view=customer" class="btn-customer-switch-pill" title="Buka Mode Pembeli">
-        <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-          stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
-          <polyline points="1 4 1 10 7 10"></polyline>
-          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-        </svg>
-        <span>Pembeli</span>
-      </a>
+      <!-- Pemilih Tampilan Role & Mode Pembeli (ringkas dalam 1 dropdown pill) -->
+      <div class="role-picker-wrap" id="role-picker-wrap">
+        <button type="button" class="btn-role-picker" id="btn-role-picker" onclick="toggleRolePopover(event)"
+          title="Pilih tampilan Kasir, Owner, atau Pembeli">
+          <span class="role-dot" id="role-picker-dot"></span>
+          <span id="role-picker-label">Kasir</span>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round" style="opacity:0.7; flex-shrink:0;">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <div class="role-popover" id="role-switch-popover">
+          <div class="role-pop-note" id="role-popover-account-note">Akun terdaftar: Kasir</div>
+
+          <button type="button" class="role-pop-item" id="btn-role-kasir" data-role-target="kasir"
+            onclick="setStaffPreviewRole('kasir'); closeRolePopover();">
+            <div>
+              <div class="role-pop-title">Kasir</div>
+              <div class="role-pop-sub">POS, Pesanan, Chat &amp; Stok</div>
+            </div>
+            <span class="role-pop-check">✓</span>
+          </button>
+
+          <button type="button" class="role-pop-item" id="btn-role-owner" data-role-target="owner"
+            onclick="setStaffPreviewRole('owner'); closeRolePopover();">
+            <div>
+              <div class="role-pop-title">
+                <span>Owner</span>
+                <span class="role-pop-badge" id="role-owner-preview-tag" style="display:none;">Uji coba</span>
+              </div>
+              <div class="role-pop-sub">Laporan, Kelola Kasir &amp; Pengaturan</div>
+            </div>
+            <span class="role-pop-check">✓</span>
+          </button>
+
+          <div class="role-pop-divider"></div>
+
+          <a href="index.html?view=customer" class="role-pop-item">
+            <div>
+              <div class="role-pop-title">Mode Pembeli</div>
+              <div class="role-pop-sub">Lihat etalase toko pelanggan</div>
+            </div>
+            <span style="font-size:12px; color:var(--text-sub); font-weight:700;">↗</span>
+          </a>
+        </div>
+      </div>
 
       <button id="store-status-btn" type="button" class="btn-store-status-toggle" onclick="toggleStoreStatus()"
         title="Ubah Status Buka/Tutup Toko">
         <span id="store-status-dot" class="store-status-dot"></span>
         <span id="store-status-val">Buka</span>
-        <svg class="chevron-down-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
-          style="opacity:0.8; flex-shrink:0;">
+        <svg class="chevron-down-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.75; flex-shrink:0;">
           <polyline points="6 9 12 15 18 9"></polyline>
         </svg>
       </button>
@@ -6341,6 +6546,83 @@
         <span>Daftar Akun Kasir</span>
       </div>
       <div id="kasir-members-list">Memuat daftar kasir...</div>
+
+      <!-- Panel Akun Owner: Pemulihan Darurat & Pindah Perangkat -->
+      <div class="kasir-hero-card" style="margin-top:16px;">
+        <div class="kasir-hero-title">Akun Owner &amp; Pindah Perangkat</div>
+        <div class="kasir-hero-sub" style="line-height:1.5;">
+          <b>1. Antisipasi HP Hilang:</b> Buat <b>Kode Pemulihan Darurat</b> lalu simpan di luar HP ini (misalnya catatan/email). Jika HP hilang, kirim kode tersebut di Bot Telegram akun baru Anda untuk memulihkan akses Owner.<br>
+          <b>2. Pindah HP:</b> Hapus role Owner dari akun ini untuk mendapatkan token pemindahan ke perangkat baru.
+        </div>
+
+        <div id="owner-preview-lock-note" style="display:none; margin-top:8px; padding:8px 10px; border-radius:8px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.3); font-size:11.5px; color:#fbbf24;">
+          🔒 Anda sedang dalam <b>Mode Uji Coba Owner</b>. Pembuatan kode pemulihan &amp; penghapusan role Owner hanya bisa dilakukan oleh akun Owner asli.
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
+          <button type="button" class="btn-pos-submit" id="btn-gen-owner-recovery" onclick="generateOwnerRecoveryToken()"
+            style="background:rgba(56,189,248,0.16); color:#38bdf8; border:1px solid rgba(56,189,248,0.35); height:40px; font-size:12.5px;">
+            🔑 Buat Kode Pemulihan Darurat (Jika HP Hilang)
+          </button>
+
+          <div id="owner-recovery-box" style="display:none; background:var(--surface2); border:1px solid rgba(56,189,248,0.3); border-radius:10px; padding:10px 12px; font-size:12px;">
+            <div style="color:var(--text-sub); margin-bottom:4px;">Simpan kode ini di luar Telegram (berlaku 1 tahun):</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <code id="owner-recovery-code-text" style="font-size:13px; font-weight:800; color:#38bdf8;">-</code>
+              <button type="button" onclick="copyTextValue(document.getElementById('owner-recovery-code-text').textContent)"
+                style="padding:4px 10px; border-radius:6px; border:1px solid var(--border-card); background:var(--surface-card); color:var(--text-white); font-size:11px; font-weight:700; cursor:pointer;">Salin</button>
+            </div>
+          </div>
+
+          <button type="button" class="btn-pos-submit" id="btn-open-owner-self-remove" onclick="openOwnerSelfRemoveModal()"
+            style="background:rgba(239,68,68,0.14); color:#f87171; border:1px solid rgba(239,68,68,0.35); height:40px; font-size:12.5px;">
+            🚪 Hapus Role Owner Saya (Pindah Perangkat)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Peringatan Hapus Role Owner Sendiri ("KONFIRMASI") -->
+    <div class="modal-overlay" id="owner-self-remove-modal" style="z-index:1300;">
+      <div class="modal-card" style="text-align:left; max-width:380px; padding:18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="font-size:15px; font-weight:800; color:#f87171; margin:0;">⚠️ Hapus Role Owner</h3>
+          <button class="btn-close-x" onclick="closeOwnerSelfRemoveModal()">✕</button>
+        </div>
+
+        <div id="owner-remove-step1">
+          <p style="font-size:12px; color:var(--text-sub); line-height:1.55; margin-bottom:10px;">
+            Akses Owner Anda di akun Telegram ini akan <b>dicabut</b> agar toko bisa dipindahkan ke perangkat lain.
+            Setelah konfirmasi, sistem otomatis memberi <b>Token Pemindahan</b> untuk dipakai di Bot Telegram perangkat baru.
+          </p>
+          <label style="font-size:11.5px; font-weight:700; color:var(--text-white); display:block; margin-bottom:6px;">
+            Ketik <code style="color:#f87171;">KONFIRMASI</code> untuk melanjutkan:
+          </label>
+          <input type="text" id="owner-remove-confirm-input" class="custom-input" placeholder="Ketik KONFIRMASI"
+            autocomplete="off" oninput="onOwnerConfirmInputChange()" style="margin-bottom:12px;" />
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn-modal-cancel" onclick="closeOwnerSelfRemoveModal()"
+              style="flex:1; height:38px; border-radius:10px; border:1px solid var(--border-card); background:transparent; color:var(--text-sub); font-weight:700; cursor:pointer;">Batal</button>
+            <button type="button" id="btn-submit-owner-self-remove" disabled onclick="submitOwnerSelfRemove()"
+              style="flex:1; height:38px; border-radius:10px; border:none; background:#dc2626; color:#fff; font-weight:800; opacity:0.45; cursor:not-allowed;">Hapus Role Saya</button>
+          </div>
+        </div>
+
+        <div id="owner-remove-step2" style="display:none; text-align:center;">
+          <p style="font-size:12.5px; color:var(--text-white); line-height:1.5; margin-bottom:10px;">
+            Role Owner di perangkat ini sudah dihapus. <b>Salin token pemindahan ini</b> lalu kirim ke Bot Telegram pada perangkat baru Anda:
+          </p>
+          <div style="background:var(--surface2); border:1px solid rgba(34,197,94,0.35); border-radius:10px; padding:12px; margin-bottom:12px;">
+            <code id="owner-transfer-token-text" style="font-size:14.5px; font-weight:800; color:var(--brand-green);">-</code>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" onclick="copyTextValue(document.getElementById('owner-transfer-token-text').textContent)"
+              style="flex:1; height:38px; border-radius:10px; border:1px solid var(--border-card); background:var(--surface2); color:var(--text-white); font-weight:700; cursor:pointer;">Salin Token</button>
+            <button type="button" onclick="finishOwnerSelfRemove()"
+              style="flex:1; height:38px; border-radius:10px; border:none; background:#16a34a; color:#fff; font-weight:800; cursor:pointer;">Selesai &amp; Keluar</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- ════ TAB 7: LIVE CHAT PELANGGAN ════ -->
@@ -6602,17 +6884,17 @@
         <button type="button" class="btn-pos-submit" id="btn-dup-restock"
           style="height:40px; font-size:12px; font-weight:800; border-radius:10px;"
           onclick="confirmDupRestock()">
-          Tambah Stok ke SKU Ini
+          Tambah Stok ke Produk Ini
         </button>
         <button type="button" id="btn-dup-create-new"
-          style="width:100%; height:38px; border-radius:10px; border:1px solid rgba(56,189,248,0.4); background:rgba(56,189,248,0.12); color:var(--blue); font-size:12px; font-weight:700; cursor:pointer;"
+          style="display:none; width:100%; height:38px; border-radius:10px; border:1px solid rgba(56,189,248,0.4); background:rgba(56,189,248,0.12); color:var(--blue); font-size:12px; font-weight:700; cursor:pointer;"
           onclick="confirmDupCreateNew()">
-          Tetap Buat Produk Baru (SKU Unik Baru)
+          Buat Produk Baru
         </button>
         <button type="button" class="btn-modal-cancel"
           style="width:100%; height:36px; border-radius:10px; border:1px solid var(--border-card); background:transparent; color:var(--text-sub); font-size:12px; font-weight:600; cursor:pointer;"
           onclick="closeDupConfirmModal()">
-          Batal / Ubah Form
+          Batal / Ubah Nama
         </button>
       </div>
     </div>
@@ -7288,6 +7570,7 @@
         try { tg.setHeaderColor('#111b27'); tg.setBackgroundColor('#111b27'); } catch (e) { }
         if (tg.initData && typeof headers !== 'undefined') {
           headers['X-Telegram-Init-Data'] = tg.initData;
+          delete headers['X-Dev-Role'];
         }
       }
     }
@@ -7301,32 +7584,79 @@
     }
     let currentRole = localStorage.getItem('active_role') || 'kasir';
 
-    function toggleDevRole() {
-      const nextRole = currentRole === 'kasir' ? 'owner' : 'kasir';
-      localStorage.setItem('active_role', nextRole);
-      window.location.href = `dashboard.html?role=${nextRole}`;
+    let realRole = 'kasir';
+    let staffPreviewRole = localStorage.getItem('staff_preview_role') || localStorage.getItem('owner_preview_role') || '';
+
+    function toggleRolePopover(e) {
+      if (e) e.stopPropagation();
+      const pop = document.getElementById('role-switch-popover');
+      if (pop) pop.classList.toggle('open');
     }
 
-    // Global fetch interceptor: automatically inject ngrok bypass and role header into ALL requests
-    // Global fetch interceptor: automatically inject ngrok bypass, role, and active tenant header into ALL requests
+    function closeRolePopover() {
+      const pop = document.getElementById('role-switch-popover');
+      if (pop) pop.classList.remove('open');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('role-picker-wrap');
+      if (wrap && !wrap.contains(e.target)) closeRolePopover();
+    });
+
+    function updateRoleSegmentedUI(effectiveRole) {
+      const btnO = document.getElementById('btn-role-owner');
+      const btnK = document.getElementById('btn-role-kasir');
+      if (btnO) btnO.classList.toggle('active', effectiveRole === 'owner');
+      if (btnK) btnK.classList.toggle('active', effectiveRole === 'kasir');
+
+      const dot = document.getElementById('role-picker-dot');
+      const lbl = document.getElementById('role-picker-label');
+      if (dot) dot.classList.toggle('is-owner', effectiveRole === 'owner');
+      if (lbl) lbl.textContent = (effectiveRole === 'owner') ? 'Owner' : 'Kasir';
+
+      const ownerTag = document.getElementById('role-owner-preview-tag');
+      if (ownerTag) ownerTag.style.display = (realRole !== 'owner') ? 'inline-block' : 'none';
+    }
+
+    function setStaffPreviewRole(targetRole) {
+      if (targetRole !== 'owner' && targetRole !== 'kasir') return;
+      staffPreviewRole = targetRole;
+      localStorage.setItem('staff_preview_role', targetRole);
+      headers['X-Preview-Role'] = targetRole;
+      updateRoleSegmentedUI(targetRole);
+      loadDashboardData();
+      if (realRole === 'kasir' && targetRole === 'owner') {
+        showToast('Mode Uji Coba Owner aktif (Akun asli: Kasir)');
+      } else {
+        showToast(targetRole === 'owner' ? 'Tampilan Owner aktif' : 'Tampilan Kasir aktif');
+      }
+    }
+
+    // Global fetch interceptor: when inside Telegram Mini App, only send real initData (never spoof X-Dev-Role)
     const _origFetch = window.fetch;
     window.fetch = function (input, init = {}) {
       init = init || {};
       init.headers = init.headers || {};
-      if (init.headers instanceof Headers) {
-        if (!init.headers.has('ngrok-skip-browser-warning')) {
-          init.headers.set('ngrok-skip-browser-warning', 'true');
+      const hasTgInit = Boolean(window.Telegram?.WebApp?.initData);
+      const inject = (key, val) => {
+        if (!val) return;
+        if (init.headers instanceof Headers) {
+          if (!init.headers.has(key)) init.headers.set(key, val);
+        } else {
+          if (!init.headers[key]) init.headers[key] = val;
         }
-        if (!init.headers.has('X-Dev-Role')) {
-          init.headers.set('X-Dev-Role', currentRole);
-        }
-        if (!init.headers.has('X-Tenant-Id')) {
-          init.headers.set('X-Tenant-Id', String(activeTenantId));
-        }
+      };
+      inject('ngrok-skip-browser-warning', 'true');
+      inject('X-Tenant-Id', String(activeTenantId));
+      if (staffPreviewRole === 'owner' || staffPreviewRole === 'kasir') {
+        inject('X-Preview-Role', staffPreviewRole);
+      }
+      if (hasTgInit) {
+        inject('X-Telegram-Init-Data', window.Telegram.WebApp.initData);
+        if (init.headers instanceof Headers) init.headers.delete('X-Dev-Role');
+        else delete init.headers['X-Dev-Role'];
       } else {
-        init.headers['ngrok-skip-browser-warning'] = 'true';
-        init.headers['X-Dev-Role'] = init.headers['X-Dev-Role'] || currentRole;
-        init.headers['X-Tenant-Id'] = init.headers['X-Tenant-Id'] || String(activeTenantId);
+        inject('X-Dev-Role', currentRole);
       }
       return _origFetch.call(this, input, init);
     };
@@ -7336,11 +7666,17 @@
 
     const headers = {
       'Content-Type': 'application/json',
-      'X-Telegram-Init-Data': tg?.initData || ('role=' + currentRole),
-      'X-Dev-Role': currentRole,
       'X-Tenant-Id': String(activeTenantId),
       'ngrok-skip-browser-warning': 'true'
     };
+    if (tg?.initData) {
+      headers['X-Telegram-Init-Data'] = tg.initData;
+    } else {
+      headers['X-Dev-Role'] = currentRole;
+    }
+    if (staffPreviewRole === 'owner' || staffPreviewRole === 'kasir') {
+      headers['X-Preview-Role'] = staffPreviewRole;
+    }
 
     function switchDataMode(mode) {
       if (currentDataMode === mode) return;
@@ -7734,11 +8070,10 @@
         const now = new Date();
         const hours = String(now.getHours()).padStart(2, '0');
         const minutes = String(now.getMinutes()).padStart(2, '0');
-        const seconds = String(now.getSeconds()).padStart(2, '0');
-        clockEl.textContent = `${hours}:${minutes}:${seconds} WIB`;
+        clockEl.textContent = `${hours}:${minutes} WIB`;
       }
       tick();
-      setInterval(tick, 1000);
+      setInterval(tick, 10000);
     }
 
     function makeScrollableHorizontal(el) {
@@ -8528,10 +8863,48 @@
       applyTheme(currentTheme === 'light' ? 'dark' : 'light');
     }
 
+    function showStaffAuthLockScreen() {
+      document.body.innerHTML = `
+        <div style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; background:var(--bg-app); color:var(--text-white); font-family:var(--font-main);">
+          <div style="max-width:380px; width:100%; background:var(--surface-card); border:1px solid var(--border-card); border-radius:18px; padding:24px 20px; text-align:center;">
+            <div style="font-size:34px; margin-bottom:10px;">🔒</div>
+            <h2 style="font-size:17px; font-weight:800; margin-bottom:8px;">Akses Khusus Kasir &amp; Owner</h2>
+            <p style="font-size:12.5px; color:var(--text-sub); line-height:1.55; margin-bottom:16px;">
+              Akun Anda belum terdaftar sebagai staf atau pemilik toko.<br><br>
+              Silakan kembali ke <b>Bot Telegram</b> (kirim <code>/start</code>) lalu pilih <b>Saya Kasir</b> untuk memasukkan token dari Owner, atau pilih <b>Daftar Pemilik Toko (Owner)</b>.
+            </p>
+            <a href="index.html" style="display:block; padding:11px 16px; border-radius:9999px; background:#16a34a; color:#ffffff; text-decoration:none; font-size:13px; font-weight:800;">
+              Buka Etalase Pembeli
+            </a>
+          </div>
+        </div>
+      `;
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
       applyTheme(currentTheme);
       updateDataModeUI();
       initDashboardTelegramWebApp();
+
+      // Verifikasi identitas staf sebelum memuat halaman POS/Dashboard
+      try {
+        const whoRes = await fetch(`${API_BASE}/api/mini/whoami`, { headers });
+        const who = await whoRes.json().catch(() => ({ authenticated: false }));
+        if (!who.authenticated) {
+          showStaffAuthLockScreen();
+          return;
+        }
+        realRole = who.real_role || who.role || 'kasir';
+        if (staffPreviewRole !== 'owner' && staffPreviewRole !== 'kasir') {
+          staffPreviewRole = realRole;
+        }
+        headers['X-Preview-Role'] = staffPreviewRole;
+        updateRoleSegmentedUI(staffPreviewRole);
+      } catch (e) {
+        showStaffAuthLockScreen();
+        return;
+      }
+
       startRealTimeClock();
       updatePosImageModeUI();
       setupTabNavigation();
@@ -9750,15 +10123,46 @@
           const qrisLbl = document.getElementById('qris-store-name-label');
           if (qrisLbl) qrisLbl.textContent = data.store_name;
         }
-        const roleEl = document.getElementById('role-badge');
-        if (roleEl) roleEl.textContent = (data.role === 'owner' ? '👑 Owner' : '🧾 Kasir') + ' ⇄';
+        realRole = data.real_role || data.role || 'kasir';
+        const effectiveRole = data.role || realRole;
+
+        const curRolePill = document.getElementById('current-role-pill');
+        if (curRolePill) {
+          if (realRole === 'owner') {
+            curRolePill.textContent = (effectiveRole !== realRole) ? 'Owner (Mode Kasir)' : 'Owner';
+          } else {
+            curRolePill.textContent = (effectiveRole !== realRole) ? 'Kasir (Coba Owner)' : 'Kasir';
+          }
+        }
+        const popNote = document.getElementById('role-popover-account-note');
+        if (popNote) {
+          popNote.textContent = (realRole === 'owner')
+            ? 'Akun terdaftar: Owner'
+            : 'Akun terdaftar: Kasir';
+        }
+        updateRoleSegmentedUI(effectiveRole);
+
+        // Lindungi tombol kepemilikan Owner agar hanya aktif untuk akun Owner asli
+        const lockNote = document.getElementById('owner-preview-lock-note');
+        const btnRec = document.getElementById('btn-gen-owner-recovery');
+        const btnSelfRm = document.getElementById('btn-open-owner-self-remove');
+        const isTrueOwner = (realRole === 'owner');
+        if (lockNote) lockNote.style.display = isTrueOwner ? 'none' : 'block';
+        [btnRec, btnSelfRm].forEach(el => {
+          if (!el) return;
+          el.disabled = !isTrueOwner;
+          el.style.opacity = isTrueOwner ? '1' : '0.45';
+          el.style.cursor = isTrueOwner ? 'pointer' : 'not-allowed';
+        });
+
         if (data.full_name) document.getElementById('user-greeting').textContent = `Halo, ${data.full_name}!`;
 
-        if (data.role) {
-          currentRole = data.role;
-          localStorage.setItem('active_role', currentRole);
+        currentRole = effectiveRole;
+        if (!tg?.initData) {
+          localStorage.setItem('active_role', realRole);
         }
-        if (data.role === 'owner') {
+
+        if (effectiveRole === 'owner') {
           document.querySelectorAll('.owner-only').forEach(el => el.style.display = '');
           document.querySelectorAll('.kasir-only').forEach(el => el.style.display = 'none');
         } else {
@@ -11463,27 +11867,17 @@
         if (isRestockingThis) warnBox.classList.add('is-restock');
         if (skuStatus) skuStatus.style.display = 'none';
 
-        const headerHtml = isRestockingThis
-          ? `<div class="sku-detect-head">
-               <span class="sku-detect-badge">
-                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                 <span>Mode Tambah Stok Aktif</span>
-               </span>
-               <span class="sku-code-chip">${escHtml(skuCode)}</span>
-             </div>
-             <div class="sku-detect-title">${escHtml(firstSim.item_name)}</div>`
-          : `<div class="sku-detect-head" style="align-items:center;">
+        const headerHtml = `<div class="sku-detect-head" style="align-items:center;">
                <div class="sku-detect-title" style="margin-bottom:0; flex:1; min-width:0;">${escHtml(firstSim.item_name)}</div>
                <span class="sku-code-chip" style="flex-shrink:0;">${escHtml(skuCode)}</span>
              </div>`;
 
         const actionBtn = isRestockingThis
-          ? `<button type="button" class="sku-btn-action secondary" style="white-space:nowrap;" onclick="switchAddProdToNewMode(true)">
-               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-               <span>Jadikan Produk Baru</span>
+          ? `<button type="button" class="sku-btn-action secondary" style="white-space:nowrap;" onclick="resetAddProdFormInputs()">
+               <span>Ganti Nama Lain</span>
              </button>`
           : `<button type="button" class="sku-btn-action solid-green" style="white-space:nowrap;" onclick="activateExistingRestockMode(${firstSim.id})">
-               <span>Pilih</span>
+               <span>Pilih Tambah Stok</span>
              </button>`;
 
         warnBox.innerHTML = `
@@ -11649,8 +12043,14 @@
           : `Update Produk SKU ${skuCode}`;
       }
       if (btnCreateNew) {
-        const newSkuLabel = payload.sku ? ` (${payload.sku})` : '';
-        btnCreateNew.textContent = `Tetap Buat Produk Baru${newSkuLabel}`;
+        const isExactName = (liveProd.item_name || '').trim().toLowerCase() === (payload.item_name || '').trim().toLowerCase();
+        if (isExactName) {
+          btnCreateNew.style.display = 'none';
+        } else {
+          btnCreateNew.style.display = 'block';
+          const newSkuLabel = payload.sku ? ` (${payload.sku})` : '';
+          btnCreateNew.textContent = `Tetap Buat Produk Baru${newSkuLabel}`;
+        }
       }
 
       document.getElementById('dup-confirm-modal').classList.add('active');
@@ -11891,6 +12291,105 @@
       } catch (e) {
         alert(`Token kasir:\n${tokenStr}`);
       }
+    }
+
+    async function copyTextValue(val) {
+      if (!val || val === '-') return;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(val);
+        }
+        showToast('Berhasil disalin!');
+      } catch (e) {
+        showToast('Silakan salin manual: ' + val);
+      }
+    }
+
+    async function generateOwnerRecoveryToken() {
+      const btn = document.getElementById('btn-gen-owner-recovery');
+      const box = document.getElementById('owner-recovery-box');
+      const codeEl = document.getElementById('owner-recovery-code-text');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/owner/recovery-token?tenant_id=${activeTenantId}`, {
+          method: 'POST',
+          headers
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          if (codeEl) codeEl.textContent = data.recovery_token;
+          if (box) box.style.display = 'block';
+          copyTextValue(data.recovery_token);
+        } else {
+          showToast(data.detail || 'Gagal membuat kode pemulihan.');
+        }
+      } catch (e) {
+        showToast('Koneksi bermasalah.');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function openOwnerSelfRemoveModal() {
+      const inp = document.getElementById('owner-remove-confirm-input');
+      const btn = document.getElementById('btn-submit-owner-self-remove');
+      const s1 = document.getElementById('owner-remove-step1');
+      const s2 = document.getElementById('owner-remove-step2');
+      if (inp) inp.value = '';
+      if (btn) { btn.disabled = true; btn.style.opacity = '0.45'; btn.style.cursor = 'not-allowed'; }
+      if (s1) s1.style.display = 'block';
+      if (s2) s2.style.display = 'none';
+      document.getElementById('owner-self-remove-modal')?.classList.add('active');
+    }
+
+    function closeOwnerSelfRemoveModal() {
+      document.getElementById('owner-self-remove-modal')?.classList.remove('active');
+    }
+
+    function onOwnerConfirmInputChange() {
+      const val = (document.getElementById('owner-remove-confirm-input')?.value || '').trim();
+      const btn = document.getElementById('btn-submit-owner-self-remove');
+      const valid = (val === 'KONFIRMASI');
+      if (btn) {
+        btn.disabled = !valid;
+        btn.style.opacity = valid ? '1' : '0.45';
+        btn.style.cursor = valid ? 'pointer' : 'not-allowed';
+      }
+    }
+
+    async function submitOwnerSelfRemove() {
+      const confirmVal = (document.getElementById('owner-remove-confirm-input')?.value || '').trim();
+      if (confirmVal !== 'KONFIRMASI') {
+        return showToast("Ketik tepat kata 'KONFIRMASI' untuk melanjutkan.");
+      }
+      const btn = document.getElementById('btn-submit-owner-self-remove');
+      if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/owner/self-remove?tenant_id=${activeTenantId}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ confirm_text: confirmVal })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          document.getElementById('owner-transfer-token-text').textContent = data.transfer_token || '-';
+          document.getElementById('owner-remove-step1').style.display = 'none';
+          document.getElementById('owner-remove-step2').style.display = 'block';
+        } else {
+          showToast(data.detail || 'Gagal menghapus role Owner.');
+          if (btn) { btn.disabled = false; btn.textContent = 'Hapus Role Saya'; }
+        }
+      } catch (e) {
+        showToast('Koneksi bermasalah.');
+        if (btn) { btn.disabled = false; btn.textContent = 'Hapus Role Saya'; }
+      }
+    }
+
+    function finishOwnerSelfRemove() {
+      localStorage.removeItem('owner_preview_role');
+      localStorage.removeItem('staff_preview_role');
+      closeOwnerSelfRemoveModal();
+      showStaffAuthLockScreen();
     }
 
     async function generateKasirToken() {

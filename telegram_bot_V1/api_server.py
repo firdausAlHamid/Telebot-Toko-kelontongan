@@ -243,9 +243,10 @@ def validate_telegram_init_data(init_data: str) -> dict | None:
 
 class AuthUser:
     """Represents an authenticated staff/owner or customer user."""
-    def __init__(self, telegram_id: int, role: str, tenant_id: int, full_name: str = ""):
+    def __init__(self, telegram_id: int, role: str, tenant_id: int, full_name: str = "", real_role: str | None = None):
         self.telegram_id = telegram_id
         self.role = role
+        self.real_role = real_role or role
         self.tenant_id = tenant_id
         self.full_name = full_name
 
@@ -253,6 +254,7 @@ class AuthUser:
         return {
             "telegram_id": self.telegram_id,
             "role": self.role,
+            "real_role": self.real_role,
             "tenant_id": self.tenant_id,
             "full_name": self.full_name,
         }
@@ -264,8 +266,24 @@ class AuthUser:
         return getattr(self, item, default)
 
 
+def _is_local_dev_request(request: Request | None, init_data: str = "") -> bool:
+    """Allow X-Dev-Role fallback ONLY on direct local dev/test requests without Telegram initData."""
+    raw_init = str(init_data or "")
+    if "hash=" in raw_init or "user=" in raw_init:
+        return False
+    if request is None:
+        return True
+    if request.headers.get("x-forwarded-for") or request.headers.get("x-forwarded-host"):
+        return False
+    host = (request.headers.get("host") or "").split(":")[0].lower()
+    client_host = (request.client.host if request.client else "") or ""
+    local_hosts = ("localhost", "127.0.0.1", "::1", "testserver", "testclient")
+    return host in local_hosts and (not client_host or client_host in local_hosts)
+
+
 def get_user_from_init_data(init_data: str, request: Request = None):
     """Parse initData, validate it, and look up the BotUser. Returns (tg_user_dict, BotUser)."""
+    has_tg_payload = bool(init_data and ("hash=" in init_data or "user=" in init_data))
     tg_user = None
     if init_data and "hash=" in init_data:
         try:
@@ -273,60 +291,70 @@ def get_user_from_init_data(init_data: str, request: Request = None):
         except Exception:
             pass
 
+    if has_tg_payload and not (tg_user and tg_user.get("id")):
+        raise HTTPException(status_code=401, detail="Signature Telegram initData tidak valid.")
+
     db = SessionLocal()
-    user = None
+    try:
+        user = None
 
-    if tg_user and tg_user.get("id"):
-        telegram_id = tg_user.get("id")
-        user = db.query(BotUser).filter(
-            BotUser.telegram_id == telegram_id,
-            BotUser.is_active == True,
-        ).first()
-        if not user and OWNER_TELEGRAM_ID and int(telegram_id) == int(OWNER_TELEGRAM_ID):
-            first_t = db.query(Tenant).filter(Tenant.is_active == True).order_by(Tenant.id).first()
-            tid = first_t.id if first_t else 1
-            user = BotUser(
-                telegram_id=int(telegram_id),
-                telegram_username=tg_user.get("username"),
-                full_name=tg_user.get("first_name") or "Owner",
-                role="owner",
-                tenant_id=tid,
-                is_active=True,
-            )
-            db.add(user)
-            db.commit()
-            db.refresh(user)
+        if tg_user and tg_user.get("id"):
+            telegram_id = tg_user.get("id")
+            user = db.query(BotUser).filter(
+                BotUser.telegram_id == telegram_id,
+                BotUser.is_active == True,
+            ).first()
+            if not user and OWNER_TELEGRAM_ID and int(telegram_id) == int(OWNER_TELEGRAM_ID):
+                first_t = db.query(Tenant).filter(Tenant.is_active == True).order_by(Tenant.id).first()
+                tid = first_t.id if first_t else 1
+                user = BotUser(
+                    telegram_id=int(telegram_id),
+                    telegram_username=tg_user.get("username"),
+                    full_name=tg_user.get("first_name") or "Owner",
+                    role="owner",
+                    tenant_id=tid,
+                    is_active=True,
+                )
+                db.add(user)
+                db.commit()
+                db.refresh(user)
+            # Strict check: an unregistered Telegram user NEVER falls back to X-Dev-Role
+            if not user or user.role not in ("owner", "kasir"):
+                raise HTTPException(
+                    status_code=401,
+                    detail="Akun Telegram Anda belum terdaftar sebagai Kasir atau Pemilik Toko.",
+                )
 
-    # Fallback for browser / ngrok testing (outside Telegram WebApp)
-    if not user:
-        dev_role = None
-        if request:
-            dev_role = request.headers.get("X-Dev-Role") or request.query_params.get("role")
-        if not dev_role and init_data:
-            if "role=owner" in init_data or "dev_role=owner" in init_data:
-                dev_role = "owner"
-            elif "role=kasir" in init_data or "dev_role=kasir" in init_data:
-                dev_role = "kasir"
+        # Fallback ONLY for direct localhost / automated tests (never over ngrok or Telegram Mini App)
+        if not user and _is_local_dev_request(request, init_data):
+            dev_role = None
+            if request:
+                dev_role = request.headers.get("X-Dev-Role") or request.query_params.get("role")
+            if not dev_role and init_data:
+                if "role=owner" in init_data or "dev_role=owner" in init_data:
+                    dev_role = "owner"
+                elif "role=kasir" in init_data or "dev_role=kasir" in init_data:
+                    dev_role = "kasir"
 
-        if dev_role:
-            q = db.query(BotUser).filter(BotUser.is_active == True, BotUser.role == dev_role)
-            user = q.first()
-            if not user:
-                user = db.query(BotUser).filter(BotUser.is_active == True, BotUser.role.in_(["kasir", "owner"])).first()
+            if dev_role in ("owner", "kasir"):
+                q = db.query(BotUser).filter(BotUser.is_active == True, BotUser.role == dev_role)
+                user = q.first()
+                if not user:
+                    user = db.query(BotUser).filter(BotUser.is_active == True, BotUser.role.in_(["kasir", "owner"])).first()
 
-            if user:
-                tg_user = {
-                    "id": user.telegram_id,
-                    "first_name": user.full_name or ("Kasir" if user.role == "kasir" else "Owner"),
-                    "username": user.telegram_username or user.role
-                }
+                if user:
+                    tg_user = {
+                        "id": user.telegram_id,
+                        "first_name": user.full_name or ("Kasir" if user.role == "kasir" else "Owner"),
+                        "username": user.telegram_username or user.role
+                    }
 
-    db.close()
+        if not user or user.role not in ("owner", "kasir"):
+            raise HTTPException(status_code=401, detail="User belum terdaftar atau tidak memiliki akses staf.")
 
-    if not user:
-        raise HTTPException(status_code=401, detail="User belum terdaftar atau tidak memiliki akses.")
-
-    return tg_user, user
+        return tg_user, user
+    finally:
+        db.close()
 
 
 def get_current_user(request: Request) -> AuthUser:
@@ -355,7 +383,7 @@ def get_current_user(request: Request) -> AuthUser:
     db = SessionLocal()
     try:
         # 2. Telegram WebApp cryptographic initData validation
-        if init_data and "hash=" in init_data:
+        if init_data and ("hash=" in init_data or "user=" in init_data):
             tg_data = validate_telegram_init_data(init_data)
             if not tg_data:
                 raise HTTPException(
@@ -386,40 +414,53 @@ def get_current_user(request: Request) -> AuthUser:
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail="User Telegram belum terdaftar atau tidak aktif di sistem."
                 )
+            real_role = user.role
+            preview = (request.headers.get("X-Preview-Role") or "").strip().lower()
+            if real_role in ("owner", "kasir") and preview in ("owner", "kasir"):
+                eff_role = preview
+            else:
+                eff_role = real_role
             return AuthUser(
                 telegram_id=user.telegram_id,
-                role=user.role,
+                role=eff_role,
                 tenant_id=user.tenant_id or 2,
-                full_name=user.full_name or user.role
+                full_name=user.full_name or real_role,
+                real_role=real_role,
             )
 
-        # 3. Development / Localhost browser testing (X-Dev-Role)
-        dev_role = request.headers.get("X-Dev-Role")
-        if not dev_role and "role" in request.query_params:
-            dev_role = request.query_params.get("role")
-        if not dev_role and init_data:
-            if "role=owner" in init_data or "dev_role=owner" in init_data:
-                dev_role = "owner"
-            elif "role=kasir" in init_data or "dev_role=kasir" in init_data:
-                dev_role = "kasir"
+        # 3. Development / Localhost browser testing ONLY (blocked over ngrok or Telegram sessions)
+        if _is_local_dev_request(request, init_data):
+            dev_role = request.headers.get("X-Dev-Role")
+            if not dev_role and "role" in request.query_params:
+                dev_role = request.query_params.get("role")
+            if not dev_role and init_data:
+                if "role=owner" in init_data or "dev_role=owner" in init_data:
+                    dev_role = "owner"
+                elif "role=kasir" in init_data or "dev_role=kasir" in init_data:
+                    dev_role = "kasir"
 
-        if dev_role in ("owner", "kasir"):
-            req_tenant_id = request.headers.get("X-Tenant-Id")
-            q = db.query(BotUser).filter(BotUser.is_active == True, BotUser.role == dev_role)
-            if req_tenant_id and req_tenant_id.isdigit():
-                q = q.filter(BotUser.tenant_id == int(req_tenant_id))
-            user = q.first()
-            if not user:
-                user = db.query(BotUser).filter(BotUser.is_active == True, BotUser.role == dev_role).first()
-            tenant_id = int(req_tenant_id) if (req_tenant_id and req_tenant_id.isdigit()) else (user.tenant_id if user else 2)
-            uid = user.telegram_id if user else (999999 if dev_role == "owner" else 888888)
-            name = user.full_name if user else f"Dev {dev_role.capitalize()}"
-            return AuthUser(telegram_id=uid, role=dev_role, tenant_id=tenant_id, full_name=name)
+            if dev_role in ("owner", "kasir"):
+                req_tenant_id = request.headers.get("X-Tenant-Id")
+                q = db.query(BotUser).filter(BotUser.is_active == True, BotUser.role == dev_role)
+                if req_tenant_id and req_tenant_id.isdigit():
+                    q = q.filter(BotUser.tenant_id == int(req_tenant_id))
+                user = q.first()
+                if not user:
+                    user = db.query(BotUser).filter(BotUser.is_active == True, BotUser.role == dev_role).first()
+                tenant_id = int(req_tenant_id) if (req_tenant_id and req_tenant_id.isdigit()) else (user.tenant_id if user else 2)
+                uid = user.telegram_id if user else (999999 if dev_role == "owner" else 888888)
+                name = user.full_name if user else f"Dev {dev_role.capitalize()}"
+                preview = (request.headers.get("X-Preview-Role") or "").strip().lower()
+                if dev_role in ("owner", "kasir") and preview in ("owner", "kasir"):
+                    eff_role = preview
+                else:
+                    eff_role = dev_role
+                return AuthUser(telegram_id=uid, role=eff_role, tenant_id=tenant_id, full_name=name, real_role=dev_role)
 
         # Direct calls without credentials: reject unauthorized
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Autentikasi gagal: Kredensial tidak ditemukan. Harap sertakan autentikasi Telegram Mini App (X-Telegram-Init-Data) atau otorisasi peran."
+            detail="Autentikasi gagal: Anda belum terdaftar sebagai Kasir atau Pemilik Toko."
         )
     finally:
         db.close()
@@ -438,6 +479,16 @@ def require_roles(allowed_roles: list[str]):
             )
         return current_user
     return _role_checker
+
+
+def require_real_owner(current_user: AuthUser = Depends(get_current_user)) -> AuthUser:
+    """Strict dependency ensuring the underlying authenticated account is a true owner (even during preview)."""
+    if current_user.real_role != "owner":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Akses ditolak: Fitur ini hanya untuk Pemilik Toko (Owner)."
+        )
+    return current_user
 
 
 # ==============================================================================
@@ -507,6 +558,29 @@ async def register_owner(req: RegisterOwnerRequest, x_api_secret: str = Header(N
 # ==============================================================================
 # MINI APP ENDPOINTS (called by the Telegram Mini App, validated via initData)
 # ==============================================================================
+
+@app.get("/api/mini/whoami")
+async def mini_whoami(request: Request):
+    """Identify whether caller is an authenticated staff/owner or an unregistered/guest customer."""
+    try:
+        user = get_current_user(request)
+        is_staff = user.real_role in ("owner", "kasir") or user.role in ("owner", "kasir")
+        return {
+            "authenticated": is_staff,
+            "role": user.role,
+            "real_role": user.real_role,
+            "tenant_id": user.tenant_id,
+            "full_name": user.full_name,
+        }
+    except HTTPException:
+        return {
+            "authenticated": False,
+            "role": "guest",
+            "real_role": "guest",
+            "tenant_id": None,
+            "full_name": None,
+        }
+
 
 @app.get("/api/mini/dashboard")
 async def mini_dashboard(request: Request):
@@ -607,8 +681,16 @@ async def mini_dashboard(request: Request):
 
     db.close()
 
+    real_role = bot_user.role
+    preview_role = (request.headers.get("X-Preview-Role") or "").strip().lower()
+    if real_role in ("owner", "kasir") and preview_role in ("owner", "kasir"):
+        eff_role = preview_role
+    else:
+        eff_role = real_role
+
     return {
-        "role": bot_user.role,
+        "role": eff_role,
+        "real_role": real_role,
         "tenant_id": tenant_id,
         "store_name": store_name,
         "full_name": bot_user.full_name or tg_user.get("first_name", ""),
@@ -2315,6 +2397,87 @@ async def mini_delete_kasir_token(token_id: int, request: Request, current_user:
     db.commit()
     db.close()
     return {"success": True, "message": "Token undangan dibatalkan."}
+
+
+class OwnerSelfRemoveRequest(BaseModel):
+    confirm_text: str
+
+
+@app.post("/api/mini/owner/recovery-token")
+async def mini_owner_recovery_token(request: Request, current_user: AuthUser = Depends(require_real_owner)):
+    """Generate a long-lived emergency recovery token (365 days) so an Owner can recover ownership if their phone is lost."""
+    tid = _resolve_tenant_id(request, current_user.tenant_id)
+    db = SessionLocal()
+    try:
+        token_str = "POS-OWNER-REC-" + secrets.token_hex(4).upper()
+        expires = datetime.now() + timedelta(days=365)
+        db.add(RegistrationToken(
+            token=token_str,
+            role="owner",
+            tenant_id=tid,
+            created_by=current_user.telegram_id,
+            expires_at=expires,
+        ))
+        db.commit()
+        return {
+            "success": True,
+            "recovery_token": token_str,
+            "expires_at": expires.isoformat(),
+            "message": "Kode pemulihan darurat berhasil dibuat. Simpan di tempat aman di luar HP ini.",
+        }
+    finally:
+        db.close()
+
+
+@app.post("/api/mini/owner/self-remove")
+async def mini_owner_self_remove(
+    req: OwnerSelfRemoveRequest,
+    request: Request,
+    current_user: AuthUser = Depends(require_real_owner),
+):
+    """
+    Allow an Owner to remove their own Owner role (e.g. moving to a new device) after typing 'KONFIRMASI'.
+    Automatically issues a one-time transfer token (POS-OWNER-...) so ownership is never orphaned.
+    """
+    if (req.confirm_text or "").strip() != "KONFIRMASI":
+        raise HTTPException(
+            status_code=400,
+            detail="Konfirmasi ditolak: Anda harus mengetik tepat 'KONFIRMASI' untuk menghapus role Owner.",
+        )
+
+    tid = _resolve_tenant_id(request, current_user.tenant_id)
+    db = SessionLocal()
+    try:
+        transfer_token = "POS-OWNER-" + secrets.token_hex(4).upper()
+        expires = datetime.now() + timedelta(days=7)
+        db.add(RegistrationToken(
+            token=transfer_token,
+            role="owner",
+            tenant_id=tid,
+            created_by=current_user.telegram_id,
+            expires_at=expires,
+        ))
+
+        if current_user.telegram_id and int(current_user.telegram_id) > 0:
+            owner_row = db.query(BotUser).filter(
+                BotUser.telegram_id == int(current_user.telegram_id),
+                BotUser.role == "owner",
+            ).first()
+            if owner_row:
+                owner_row.is_active = False
+            t = db.query(Tenant).filter(Tenant.id == tid).first()
+            if t and int(t.owner_id or 0) == int(current_user.telegram_id):
+                t.owner_id = 0
+
+        db.commit()
+        logger.info(f"Owner {current_user.telegram_id} self-removed from tenant={tid}; transfer token={transfer_token}")
+        return {
+            "success": True,
+            "transfer_token": transfer_token,
+            "message": "Role Owner Anda berhasil dihapus. Gunakan token pemindahan ini di bot Telegram perangkat baru.",
+        }
+    finally:
+        db.close()
 
 
 @app.get("/health")
@@ -4042,7 +4205,12 @@ def _is_customer_online_order(payment_method: str | None) -> bool:
 
 
 @app.get("/api/pos/orders")
-async def get_pos_online_orders(tenant_id: int | None = None, limit: int = 30, source: str = "all"):
+async def get_pos_online_orders(
+    tenant_id: int | None = None,
+    limit: int = 30,
+    source: str = "all",
+    current_user: AuthUser = Depends(require_roles(["owner", "kasir"])),
+):
     """Daftar pesanan toko (dipisahkan antara pesanan online pelanggan dan transaksi kasir POS)."""
     db = SessionLocal()
     try:
@@ -4426,7 +4594,21 @@ async def mini_create_product(
     else:
         sku_val = generate_unique_sku(db, clean_name, clean_cat, tid)
 
-    # Deteksi kemiripan / duplikasi nama produk
+    # Wajib unik: nama produk yang sama persis (ignoring case/whitespace) selalu ditolak
+    norm_clean = " ".join(clean_name.lower().split())
+    tenant_prods = db.query(Product).filter(Product.tenant_id == tid).all()
+    exact_dup = next(
+        (p for p in tenant_prods if " ".join((p.item_name or "").lower().split()) == norm_clean),
+        None,
+    )
+    if exact_dup:
+        db.close()
+        raise HTTPException(
+            status_code=400,
+            detail=f"Nama produk '{exact_dup.item_name}' sudah ada di toko ini. Nama produk harus unik.",
+        )
+
+    # Deteksi kemiripan nama produk
     similar = find_similar_products(db, clean_name, tenant_id=tid)
     warning_msg = format_similarity_warning(similar)
     if similar and not req.allow_duplicate:
@@ -4521,6 +4703,20 @@ async def mini_update_product(
         prod.sku = custom_sku
     elif not prod.sku:
         prod.sku = generate_unique_sku(db, clean_name, clean_cat, tid)
+
+    # Wajib unik: nama produk tidak boleh sama persis dengan produk lain di toko ini
+    norm_clean = " ".join(clean_name.lower().split())
+    other_prods = db.query(Product).filter(Product.tenant_id == tid, Product.id != product_id).all()
+    exact_dup = next(
+        (p for p in other_prods if " ".join((p.item_name or "").lower().split()) == norm_clean),
+        None,
+    )
+    if exact_dup:
+        db.close()
+        raise HTTPException(
+            status_code=400,
+            detail=f"Nama produk '{exact_dup.item_name}' sudah ada di toko ini. Nama produk harus unik.",
+        )
 
     # Deteksi kemiripan / duplikasi nama produk (kecuali dirinya sendiri)
     similar = find_similar_products(db, clean_name, tenant_id=tid, exclude_id=product_id)

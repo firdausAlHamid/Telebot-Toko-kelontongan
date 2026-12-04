@@ -126,6 +126,166 @@ def is_registered(telegram_id: int) -> bool:
     return get_role(telegram_id) in ("owner", "kasir", "customer")
 
 
+def has_real_owner() -> bool:
+    """True if at least one real Telegram owner (telegram_id > 0) is active in the system."""
+    db = SessionLocal()
+    try:
+        cnt = (
+            db.query(BotUser)
+            .filter(
+                BotUser.is_active == True,  # noqa: E712
+                BotUser.role == "owner",
+                BotUser.telegram_id > 0,
+            )
+            .count()
+        )
+        return cnt > 0
+    finally:
+        db.close()
+
+
+def register_customer(
+    telegram_id: int,
+    username: str | None = None,
+    full_name: str | None = None,
+    tenant_id: int | None = None,
+) -> tuple[bool, str]:
+    """Register a user explicitly as customer (never overrides existing owner/kasir)."""
+    db = SessionLocal()
+    try:
+        existing = db.query(BotUser).filter(BotUser.telegram_id == telegram_id).first()
+        if existing and existing.is_active and existing.role in ("owner", "kasir"):
+            return True, f"Akun Anda aktif sebagai {existing.role}."
+        tid = tenant_id or _default_tenant_id(db)
+        if existing:
+            existing.role = "customer"
+            existing.tenant_id = tid
+            existing.telegram_username = username
+            existing.full_name = full_name
+            existing.is_active = True
+        else:
+            db.add(BotUser(
+                telegram_id=telegram_id,
+                telegram_username=username,
+                full_name=full_name,
+                role="customer",
+                tenant_id=tid,
+                is_active=True,
+            ))
+        db.commit()
+        return True, "Terdaftar sebagai Pembeli."
+    finally:
+        db.close()
+
+
+def claim_initial_owner(
+    telegram_id: int,
+    username: str | None = None,
+    full_name: str | None = None,
+    tenant_id: int | None = None,
+) -> tuple[bool, str]:
+    """Allow the very first real user to become Owner ONLY when no real Owner exists yet."""
+    if has_real_owner():
+        return False, "❌ Sistem sudah memiliki Pemilik Toko (Owner) terdaftar. Gunakan token atau buat toko baru."
+
+    db = SessionLocal()
+    try:
+        tid = tenant_id
+        if not tid:
+            t = db.query(Tenant).filter(Tenant.is_active == True, Tenant.id == 2).first() or db.query(Tenant).filter(Tenant.is_active == True).order_by(Tenant.id).first()  # noqa: E712
+            tid = t.id if t else 2
+        tenant = db.query(Tenant).filter(Tenant.id == tid).first()
+        store_name = tenant.store_name if tenant else "Toko Kelontong"
+        if tenant:
+            tenant.owner_id = telegram_id
+
+        existing = db.query(BotUser).filter(BotUser.telegram_id == telegram_id).first()
+        if existing:
+            existing.role = "owner"
+            existing.tenant_id = tid
+            existing.telegram_username = username
+            existing.full_name = full_name
+            existing.is_active = True
+            existing.token_validated_at = datetime.now()
+        else:
+            db.add(BotUser(
+                telegram_id=telegram_id,
+                telegram_username=username,
+                full_name=full_name,
+                role="owner",
+                tenant_id=tid,
+                is_active=True,
+                token_validated_at=datetime.now(),
+            ))
+        db.commit()
+        return True, f"✅ Selamat! Anda sekarang terdaftar sebagai *Owner* untuk toko *{store_name}*."
+    finally:
+        db.close()
+
+
+def register_new_store_owner(
+    telegram_id: int,
+    username: str | None,
+    full_name: str | None,
+    store_name: str,
+) -> tuple[bool, str, int | None]:
+    """Create a brand-new Tenant store and activate the Telegram user as its Owner."""
+    clean_store = (store_name or "").strip()
+    if len(clean_store) < 3:
+        return False, "❌ Nama toko minimal 3 huruf. Coba ketik ulang nama toko Anda.", None
+
+    db = SessionLocal()
+    try:
+        existing_staff = db.query(BotUser).filter(
+            BotUser.telegram_id == telegram_id,
+            BotUser.is_active == True,  # noqa: E712
+            BotUser.role.in_(["owner", "kasir"]),
+        ).first()
+        if existing_staff:
+            return False, "❌ Akun Anda sudah terdaftar sebagai Staf/Owner.", existing_staff.tenant_id
+
+        dup = db.query(Tenant).filter(Tenant.store_name.ilike(clean_store)).first()
+        if dup:
+            return False, f"❌ Nama toko *{clean_store}* sudah dipakai. Gunakan nama toko lain.", None
+
+        from database import Category
+        new_t = Tenant(store_name=clean_store, owner_id=telegram_id, is_active=True)
+        db.add(new_t)
+        db.flush()
+
+        for cname, cicon in [
+            ("Sembako", "🍚"),
+            ("Makanan", "🍟"),
+            ("Minuman", "🥤"),
+            ("Kebersihan", "🧼"),
+            ("Obat & Mandi", "💊"),
+        ]:
+            db.add(Category(tenant_id=new_t.id, name=cname, icon=cicon))
+
+        existing_user = db.query(BotUser).filter(BotUser.telegram_id == telegram_id).first()
+        if existing_user:
+            existing_user.role = "owner"
+            existing_user.tenant_id = new_t.id
+            existing_user.telegram_username = username
+            existing_user.full_name = full_name
+            existing_user.is_active = True
+            existing_user.token_validated_at = datetime.now()
+        else:
+            db.add(BotUser(
+                telegram_id=telegram_id,
+                telegram_username=username,
+                full_name=full_name,
+                role="owner",
+                tenant_id=new_t.id,
+                is_active=True,
+                token_validated_at=datetime.now(),
+            ))
+        db.commit()
+        return True, f"🎉 Toko *{clean_store}* berhasil dibuat! Anda sekarang terdaftar sebagai *Owner*.", new_t.id
+    finally:
+        db.close()
+
+
 def get_tenant_id(telegram_id: int):
     """Return the tenant_id for a user, or None."""
     user = _get_bot_user(telegram_id)
@@ -192,15 +352,14 @@ def validate_and_activate_token(
     """
     db = SessionLocal()
 
-    # Check if user already registered with a valid role
     existing = db.query(BotUser).filter(BotUser.telegram_id == telegram_id).first()
-    if existing and existing.is_active and existing.role in ("owner", "kasir"):
-        db.close()
-        role_label = "Pemilik Toko (Owner)" if existing.role == "owner" else "Kasir"
-        return False, f"Akun kamu sudah aktif sebagai *{role_label}*. Tidak perlu input token lagi."
 
     # Support for customer deep linking (e.g., toko_1)
     if token_str.strip().lower().startswith("toko_"):
+        if existing and existing.is_active and existing.role in ("owner", "kasir"):
+            db.close()
+            role_label = "Pemilik Toko (Owner)" if existing.role == "owner" else "Kasir"
+            return False, f"Akun kamu sudah aktif sebagai *{role_label}*. Tidak perlu input token lagi."
         tenant_id_str = token_str.strip().lower().split("_")[1]
         try:
             tenant_id = int(tenant_id_str)
@@ -247,6 +406,16 @@ def validate_and_activate_token(
         db.close()
         return False, "❌ Token sudah kadaluarsa. Minta token baru dari website atau owner kamu."
 
+    # Guard against redundant token activation; allow active Kasir to promote via POS-OWNER token
+    if existing and existing.is_active:
+        if token.role == "kasir" and existing.role in ("owner", "kasir"):
+            db.close()
+            role_label = "Pemilik Toko (Owner)" if existing.role == "owner" else "Kasir"
+            return False, f"Akun kamu sudah aktif sebagai *{role_label}*. Tidak perlu input token lagi."
+        if token.role == "owner" and existing.role == "owner" and existing.tenant_id == token.tenant_id:
+            db.close()
+            return False, "Akun kamu sudah aktif sebagai *Pemilik Toko (Owner)*."
+
     # For kasir tokens, verify the tenant still exists and is active
     if token.role == "kasir" and token.tenant_id:
         tenant = db.query(Tenant).filter(
@@ -279,11 +448,17 @@ def validate_and_activate_token(
         )
         db.add(user)
 
-    # Owner token → catat sebagai pemilik tenant
+    # Owner token → catat sebagai pemilik tenant & cabut akses owner lama (pindah device / recovery)
     if token.role == "owner" and token.tenant_id:
         t = db.query(Tenant).filter(Tenant.id == token.tenant_id).first()
         if t:
             t.owner_id = telegram_id
+        db.query(BotUser).filter(
+            BotUser.tenant_id == token.tenant_id,
+            BotUser.role == "owner",
+            BotUser.telegram_id != telegram_id,
+            BotUser.telegram_id > 0,
+        ).update({"is_active": False}, synchronize_session=False)
 
     # Mark token as used
     token.is_used = True
