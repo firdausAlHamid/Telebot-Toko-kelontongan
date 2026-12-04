@@ -58,3 +58,8 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 # --- Model Selection ---
 GROQ_TRANSCRIPTION_MODEL = "whisper-large-v3-turbo"
 OPENROUTER_CHAT_MODEL = "google/gemini-2.5-flash:free"
+
+# --- KlikQRIS Sandbox API (Opsional, untuk simulasi QRIS dinamis) ---
+KLIKQRIS_BASE_URL = os.getenv("KLIKQRIS_BASE_URL", "https://klikqris.com/api/sandbox")
+KLIKQRIS_API_KEY = os.getenv("KLIKQRIS_API_KEY", "")
+KLIKQRIS_ID_MERCHANT = os.getenv("KLIKQRIS_ID_MERCHANT", "")

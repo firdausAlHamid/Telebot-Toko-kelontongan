@@ -2489,6 +2489,12 @@ async def health():
 # STOREFRONT MINI APP ENDPOINTS (Customer E-Commerce Web App)
 # ==============================================================================
 
+def _compute_pickup_code(invoice_no: str, tenant_id: int | None = None) -> str:
+    """Delegate pickup code generation to auth.compute_pickup_code for single-source consistency."""
+    from auth import compute_pickup_code
+    return compute_pickup_code(invoice_no, tenant_id)
+
+
 async def _send_order_notifications(
     trx_no: str,
     req: CreateOrderRequest,
@@ -2496,6 +2502,7 @@ async def _send_order_notifications(
     store_name: str,
     tenant_owner_id: int | None = None,
     tenant_id: int = 1,
+    pickup_code: str | None = None,
 ):
     """Send Telegram notifications to customer and store staff/owner with quick chat buttons."""
     if not BOT_TOKEN:
@@ -2505,6 +2512,7 @@ async def _send_order_notifications(
     from menu_helpers import get_miniapp_urls
 
     urls = get_miniapp_urls()
+    p_code = pickup_code or _compute_pickup_code(trx_no, tenant_id)
     delivery_label = "🏪 Ambil Mandiri di Toko (Pickup)"
     payment_label = {
         "cod": "💵 Bayar saat Ambil (Tunai/COD)",
@@ -2526,6 +2534,7 @@ async def _send_order_notifications(
             f"🎉 <b>PESANAN BERHASIL DIBUAT!</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━\n"
             f"🧾 No. Invoice: <b>{html.escape(str(trx_no))}</b>\n"
+            f"🔐 Kode Bukti Bayar / Ambil: <code>{html.escape(str(p_code))}</code>\n"
             f"🏪 Toko: <b>{html.escape(str(store_name))}</b>\n"
             f"📦 Pengiriman: <b>{html.escape(delivery_label)}</b>\n"
             f"💳 Pembayaran: <b>{html.escape(payment_label)}</b>\n\n"
@@ -2537,7 +2546,7 @@ async def _send_order_notifications(
             cust_msg += f"📍 <b>Alamat Antar:</b> {html.escape(str(req.customer_address))}\n"
         if req.notes:
             cust_msg += f"📝 <b>Catatan:</b> {html.escape(str(req.notes))}\n"
-        cust_msg += "\n<i>Terima kasih telah berbelanja! Pesanan Anda segera disiapkan.</i>"
+        cust_msg += "\n<i>Sebutkan kode bukti di atas ke kasir saat mengambil barang di toko.</i>"
 
         cust_kb = {
             "inline_keyboard": [[
@@ -2581,6 +2590,7 @@ async def _send_order_notifications(
         f"🚨 <b>PESANAN BARU PELANGGAN!</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
         f"🧾 Invoice: <b>{html.escape(str(trx_no))}</b>\n"
+        f"🔐 Kode Bukti Ambil: <code>{html.escape(str(p_code))}</code>\n"
         f"👤 Pemesan: <b>{html.escape(str(req.customer_name or 'Pelanggan'))}</b>{contact_str}\n"
         f"📦 Pengiriman: <b>{html.escape(delivery_label)}</b>\n"
         f"💳 Pembayaran: <b>{html.escape(payment_label)}</b>\n\n"
@@ -2591,7 +2601,7 @@ async def _send_order_notifications(
         admin_msg += f"📍 <b>Alamat:</b> {html.escape(str(req.customer_address))}\n"
     if req.notes:
         admin_msg += f"📝 <b>Catatan:</b> {html.escape(str(req.notes))}\n"
-    admin_msg += f"━━━━━━━━━━━━━━━━━━━━\n<i>Segera cek dan siapkan pesanan ini!</i>"
+    admin_msg += f"━━━━━━━━━━━━━━━━━━━━\n<i>Cocokkan kode bukti di atas saat pelanggan mengambil pesanan!</i>"
 
     staff_kb_rows = []
     if customer_tg_id:
@@ -3587,6 +3597,8 @@ async def mini_create_order(req: CreateOrderRequest):
 
     db.close()
 
+    pickup_code = _compute_pickup_code(trx_no, tenant_id)
+
     # Send notifications in background
     try:
         await _send_order_notifications(
@@ -3596,6 +3608,7 @@ async def mini_create_order(req: CreateOrderRequest):
             store_name=store_name,
             tenant_owner_id=tenant_owner_id,
             tenant_id=tenant_id,
+            pickup_code=pickup_code,
         )
     except Exception as e:
         logger.error(f"Error sending order notifications: {e}")
@@ -3603,6 +3616,7 @@ async def mini_create_order(req: CreateOrderRequest):
     return {
         "success": True,
         "invoice_no": trx_no,
+        "pickup_code": pickup_code,
         "grand_total": grand_total,
         "is_qris": is_qris,
         "qris": qris_info,
@@ -4283,9 +4297,11 @@ async def get_pos_online_orders(
             items = db.query(TransactionItem).filter(TransactionItem.transaction_id == o.id).all()
             order_source = "customer" if _is_customer_online_order(o.payment_method) else "kasir"
             uid = int(o.user_id) if o.user_id else 0
+            inv_no = o.invoice_no or f"INV-{o.id:06d}"
             results.append({
                 "id": o.id,
-                "invoice_no": o.invoice_no or f"INV-{o.id:06d}",
+                "invoice_no": inv_no,
+                "pickup_code": _compute_pickup_code(inv_no, o.tenant_id) if order_source == "customer" else None,
                 "payment_method": o.payment_method,
                 "grand_total": o.grand_total or o.subtotal or 0,
                 "status": o.status or "completed",
@@ -4347,9 +4363,9 @@ async def mini_customer_orders(
         rows = q.order_by(desc(Transaction.created_at)).limit(limit).all()
 
         STATUS_LABELS = {
-            "pending": "Menunggu Pembayaran",
-            "diproses": "Sedang Disiapkan",
-            "siap_diambil": "Siap Diambil di Toko",
+            "pending": "Belum Diambil",
+            "diproses": "Belum Diambil",
+            "siap_diambil": "Belum Diambil",
             "completed": "Sudah Diambil",
             "cancelled": "Dibatalkan",
             "void": "Dibatalkan",
@@ -4369,10 +4385,12 @@ async def mini_customer_orders(
             else:
                 pickup_state = "belum_diambil"
 
+            inv_no = o.invoice_no or f"INV-{o.id:06d}"
             items = db.query(TransactionItem).filter(TransactionItem.transaction_id == o.id).all()
             entry = {
                 "id": o.id,
-                "invoice_no": o.invoice_no or f"INV-{o.id:06d}",
+                "invoice_no": inv_no,
+                "pickup_code": _compute_pickup_code(inv_no, o.tenant_id),
                 "grand_total": o.grand_total or o.subtotal or 0,
                 "status": st,
                 "status_label": STATUS_LABELS.get(st, st),
@@ -4393,6 +4411,68 @@ async def mini_customer_orders(
             "sudah_diambil": sudah_diambil,
             "dibatalkan": dibatalkan,
             "orders": all_orders,
+        }
+    finally:
+        db.close()
+
+
+@app.post("/api/mini/customer/orders/{invoice_no}/confirm-pickup")
+async def mini_customer_confirm_pickup(invoice_no: str, request: Request, tenant_id: int | None = None):
+    """Pelanggan mengonfirmasi sendiri bahwa pesanan sudah diambil di toko (memotong stok 1x secara idempoten)."""
+    init_data = request.headers.get("X-Telegram-Init-Data") or request.query_params.get("init_data", "")
+    tg_uid = None
+    if init_data and "hash=" in init_data:
+        try:
+            tg_user = validate_telegram_init_data(init_data)
+            if tg_user and tg_user.get("id"):
+                tg_uid = int(tg_user["id"])
+        except Exception:
+            tg_uid = None
+
+    db = SessionLocal()
+    try:
+        q = db.query(Transaction).filter(Transaction.invoice_no == invoice_no.strip())
+        if tenant_id:
+            q = q.filter(Transaction.tenant_id == tenant_id)
+        trx = q.first()
+        if not trx:
+            raise HTTPException(status_code=404, detail="Pesanan tidak ditemukan.")
+
+        if not _is_customer_online_order(trx.payment_method):
+            raise HTTPException(status_code=403, detail="Transaksi ini bukan pesanan pelanggan.")
+
+        # Jika dibuka dari Telegram Mini App, pastikan pesanan milik user (atau pesanan lokal tanpa user_id)
+        if tg_uid and trx.user_id and int(trx.user_id) > 0 and int(trx.user_id) != tg_uid:
+            raise HTTPException(status_code=403, detail="Anda tidak berhak mengonfirmasi pesanan milik pengguna lain.")
+
+        cur_st = (trx.status or "").lower()
+        if cur_st in ("cancelled", "void", "voided"):
+            raise HTTPException(status_code=400, detail="Pesanan ini sudah dibatalkan.")
+
+        if cur_st == "completed":
+            return {
+                "success": True,
+                "already_completed": True,
+                "status": "completed",
+                "status_label": "Sudah Diambil",
+                "message": "Pesanan ini memang sudah berstatus Sudah Diambil.",
+            }
+
+        apply_sale_stock(
+            db,
+            trx,
+            notes=f"Konfirmasi Pengambilan oleh Pelanggan ({trx.invoice_no})",
+            created_by=tg_uid or 0,
+            strict=False,
+        )
+        trx.status = "completed"
+        db.commit()
+        return {
+            "success": True,
+            "already_completed": False,
+            "status": "completed",
+            "status_label": "Sudah Diambil",
+            "message": "Terima kasih! Pesanan dikonfirmasi sudah diambil.",
         }
     finally:
         db.close()

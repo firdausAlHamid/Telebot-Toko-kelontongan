@@ -1393,6 +1393,83 @@
       line-height: 1;
     }
 
+    .order-chat-attach-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--surface-elevated);
+      border-top: 1px solid var(--border-card);
+    }
+
+    .order-chat-attach-info {
+      min-width: 0;
+      flex: 1;
+      border-left: 2.5px solid #64748b;
+      padding-left: 9px;
+    }
+
+    .order-chat-attach-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-white);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .order-chat-attach-sub {
+      font-size: 11px;
+      color: var(--text-sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .order-chat-attach-close {
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-card);
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .chat-order-quote {
+      margin-bottom: 6px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.24);
+      border-left: 2.5px solid rgba(255, 255, 255, 0.45);
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .chat-bubble-row.staff .chat-order-quote {
+      background: rgba(148, 163, 184, 0.1);
+      border-left-color: #64748b;
+    }
+
+    .chat-order-quote-head {
+      font-weight: 800;
+      font-size: 10.5px;
+      opacity: 0.9;
+    }
+
+    .chat-order-quote-items {
+      margin-top: 2px;
+      opacity: 0.88;
+    }
+
     .app-toast-stack {
       position: fixed;
       top: 14px;
@@ -1857,6 +1934,12 @@
         <button class="btn-close-sheet" onclick="closeReceiptModal()">✕</button>
       </div>
 
+      <div id="receipt-pickup-code-box" style="display:none; width:100%; margin-bottom:10px; padding:9px 12px; border-radius:10px; background:rgba(148,163,184,0.08); border:1px solid var(--border-card); text-align:center;">
+        <div style="font-size:10.5px; color:var(--text-sub); font-weight:600;">Kode Bukti Bayar / Ambil Barang</div>
+        <div id="receipt-pickup-code-val" style="font-size:20px; font-weight:800; letter-spacing:3px; color:var(--text-white); font-family:monospace; margin-top:2px;">-</div>
+        <div style="font-size:10px; color:var(--text-dim); margin-top:2px;">Sebutkan kode ini ke kasir saat mengambil pesanan di toko.</div>
+      </div>
+
       <div class="receipt-img-scroll">
         <img id="receipt-preview-img" class="receipt-preview-img" src="" alt="Struk Toko Kelontong" />
       </div>
@@ -1876,24 +1959,16 @@
     <div class="sheet-handle-bar" style="margin:8px auto 2px; flex-shrink:0;"></div>
     <div class="chat-sheet-header">
       <div class="chat-store-badge">
-        <div class="chat-store-avatar">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-          </svg>
-        </div>
         <div style="min-width:0;">
-          <div id="chat-sheet-store-name" style="font-size:14px; font-weight:800; color:var(--text-white); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Chat Kasir Toko</div>
-          <div class="chat-status-line">
-            <span class="chat-status-dot"></span>
-            <span>Online • Sinkron ke Telegram</span>
-          </div>
+          <div id="chat-sheet-store-name" style="font-size:14.5px; font-weight:800; color:var(--text-white); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Chat Kasir Toko</div>
+          <div style="font-size:11px; color:var(--text-sub); margin-top:1px;">Tanya stok atau pesanan Anda</div>
         </div>
       </div>
 
       <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-        <a id="btn-open-tg-bot-chat" href="#" target="_blank" class="chat-tg-pill-btn" style="display:none;" title="Lanjutkan di chat bot Telegram">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-          <span>Bot TG</span>
+        <a id="btn-open-tg-bot-chat" href="#" target="_blank" class="chat-tg-pill-btn" style="display:none;" title="Lanjutkan chat langsung di aplikasi Telegram">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+          <span>Chat di Telegram</span>
         </a>
         <button class="btn-close-sheet" onclick="closeChatKasirModal()">✕</button>
       </div>
@@ -1907,6 +1982,14 @@
       <button type="button" class="chat-quick-chip" onclick="sendQuickChat('Kak, apakah barang masih tersedia?')">Cek stok barang</button>
       <button type="button" class="chat-quick-chip" onclick="sendQuickChat('Apakah pesanan bisa langsung diantar sekarang?')">Bisa antar sekarang?</button>
       <button type="button" class="chat-quick-chip" onclick="sendQuickChat('Jam berapa toko tutup hari ini?')">Jam buka toko?</button>
+    </div>
+
+    <div class="order-chat-attach-bar" id="cust-order-context-bar">
+      <div class="order-chat-attach-info">
+        <div class="order-chat-attach-title" id="cust-ctx-title">Pesanan</div>
+        <div class="order-chat-attach-sub" id="cust-ctx-sub">-</div>
+      </div>
+      <button type="button" class="order-chat-attach-close" onclick="dismissCustOrderContext(event)" title="Batalkan lampiran pesanan">✕</button>
     </div>
 
     <div class="chat-composer-bar">
@@ -2329,6 +2412,28 @@
           refreshCustomerChatBadge();
         }
       }, 8000);
+
+      // Jika datang dari halaman pesanan_saya.html membawa parameter ?chat_order=...
+      try {
+        const chatOrdInv = new URLSearchParams(window.location.search).get('chat_order');
+        if (chatOrdInv) {
+          const res = await fetch(`${API_BASE}/api/mini/customer/orders?tenant_id=${activeTenantId}&invoices=${encodeURIComponent(chatOrdInv)}&limit=10`, {
+            headers: { 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
+          });
+          if (res.ok) {
+            const d = await res.json();
+            const found = (d.orders || []).find(x => x.invoice_no === chatOrdInv);
+            if (found) {
+              const itemsSum = (found.items || []).map(it => `${it.name} x${it.qty}`).join(', ');
+              openChatKasirModal({
+                code: found.invoice_no,
+                itemsSummary: itemsSum || '-',
+                totalText: formatRupiah(found.grand_total)
+              });
+            }
+          }
+        }
+      } catch (e) {}
     });
 
     async function checkCustomerStaffLinkVisibility() {
@@ -2743,9 +2848,10 @@
         const data = await res.json();
         if (res.ok && data.success) {
           currentInvoiceNo = data.invoice_no;
+          currentPickupCode = data.pickup_code || '';
           const orderTotal = entries.reduce((acc, it) => acc + (it.item.price * it.qty), 0);
           const orderSummary = entries.map(it => `${it.item.item_name} (${it.qty})`).join(', ');
-          saveCustomerOrderToHistory(data.invoice_no, orderTotal, orderSummary);
+          saveCustomerOrderToHistory(data.invoice_no, orderTotal, orderSummary, currentPickupCode);
 
           cart = {};
           updateCartUI();
@@ -2755,8 +2861,8 @@
             // Tampilkan Modal QRIS (Foto Kasir + KlikQRIS Sandbox)
             showQrisPopup(data.qris, data.invoice_no, data.store_qris_image_url);
           } else {
-            // Langsung tampilkan struk thermal
-            showReceiptModal(data.invoice_no);
+            // Langsung tampilkan struk thermal + kode bukti ambil
+            showReceiptModal(data.invoice_no, currentPickupCode);
           }
 
           if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
@@ -2819,7 +2925,7 @@
           if (qrisPollingInterval) clearInterval(qrisPollingInterval);
           closeQrisModal();
           alert('Pembayaran QRIS Sukses Terverifikasi.');
-          showReceiptModal(currentInvoiceNo);
+          showReceiptModal(currentInvoiceNo, currentPickupCode);
         }
       } catch (e) {
         console.warn('Polling status error:', e);
@@ -2849,7 +2955,7 @@
           if (qrisPollingInterval) clearInterval(qrisPollingInterval);
           closeQrisModal();
           alert('✅ Pembayaran QRIS Berhasil Disimulasikan (LUNAS)!');
-          showReceiptModal(currentInvoiceNo);
+          showReceiptModal(currentInvoiceNo, currentPickupCode);
         }
       } catch (err) {
         alert('Gagal mengeksekusi simulasi pembayaran.');
@@ -2873,18 +2979,53 @@
     }
 
     // ─── RIWAYAT / HISTORI PESANAN PELANGGAN & LIHAT STRUK ───
-    function saveCustomerOrderToHistory(inv, total, itemsSummary) {
+    let currentPickupCode = '';
+
+    function saveCustomerOrderToHistory(inv, total, itemsSummary, pickupCode) {
       try {
         const key = `cust_orders_${activeTenantId}`;
         const existing = JSON.parse(localStorage.getItem(key) || '[]');
         existing.unshift({
           invoice_no: inv,
+          pickup_code: pickupCode || '',
           grand_total: total,
           items: itemsSummary || '',
           date: new Date().toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
         });
         localStorage.setItem(key, JSON.stringify(existing.slice(0, 30)));
       } catch (e) {}
+    }
+
+    async function confirmCustomerPickup(invoiceNo, btnEl) {
+      if (!invoiceNo) return;
+      if (!confirm(`Pastikan barang pesanan ${invoiceNo} sudah Anda terima di toko.\n\nKonfirmasi pesanan sudah diambil sekarang?`)) {
+        return;
+      }
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'Memproses...';
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/customer/orders/${encodeURIComponent(invoiceNo)}/confirm-pickup?tenant_id=${activeTenantId}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Telegram-Init-Data': tg?.initData || '',
+            'ngrok-skip-browser-warning': 'true'
+          }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+          await openOrderHistoryModal();
+        } else {
+          alert(data.detail || 'Gagal mengonfirmasi pengambilan pesanan.');
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Sudah Diambil'; }
+        }
+      } catch (e) {
+        alert('Koneksi bermasalah. Coba lagi.');
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Sudah Diambil'; }
+      }
     }
 
     async function openOrderHistoryModal() {
@@ -2910,12 +3051,21 @@
           headers: { 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
         });
         let serverOrders = [];
+        let serverFetched = false;
         if (res.ok) {
           const data = await res.json();
           serverOrders = data.orders || [];
+          serverFetched = true;
+
+          // Sinkronkan localStorage hanya dengan invoice yang benar-benar ada di server (hapus sisa phantom seperti INV-000020)
+          try {
+            const validSet = new Set(serverOrders.map(x => x.invoice_no));
+            const pruned = localOrders.filter(x => validSet.has(x.invoice_no));
+            localStorage.setItem(localKey, JSON.stringify(pruned));
+          } catch (e) {}
         }
 
-        if (!serverOrders.length && !localOrders.length) {
+        if ((serverFetched && !serverOrders.length) || (!serverFetched && !localOrders.length)) {
           container.innerHTML = `
             <div style="text-align:center; padding:36px 16px; color:var(--text-sub);">
               <div style="font-size:28px; opacity:0.4; margin-bottom:8px;">∅</div>
@@ -2927,68 +3077,124 @@
         }
 
         const mergedMap = new Map();
-        localOrders.forEach(o => {
-          mergedMap.set(o.invoice_no, {
-            invoice_no: o.invoice_no,
-            grand_total: o.grand_total,
-            items: typeof o.items === 'string' ? o.items : '-',
-            created_at: o.date || '-',
-            status_label: 'Menunggu Konfirmasi',
-            pickup_state: 'belum_diambil'
+        if (!serverFetched) {
+          localOrders.forEach(o => {
+            mergedMap.set(o.invoice_no, {
+              invoice_no: o.invoice_no,
+              pickup_code: o.pickup_code || '',
+              grand_total: o.grand_total,
+              items: typeof o.items === 'string' ? o.items : '-',
+              created_at: o.date || '-',
+              status_label: 'Belum Diambil',
+              pickup_state: 'belum_diambil'
+            });
           });
-        });
+        }
         serverOrders.forEach(o => {
           mergedMap.set(o.invoice_no, {
             invoice_no: o.invoice_no,
+            pickup_code: o.pickup_code || '',
             grand_total: o.grand_total,
             items: (o.items && o.items.length) ? o.items.map(it => `${it.name} x${it.qty}`).join(', ') : '-',
             created_at: o.created_at || '-',
-            status_label: o.status_label || 'Sedang Disiapkan',
+            status_label: (o.pickup_state === 'sudah_diambil') ? 'Sudah Diambil' : (o.pickup_state === 'dibatalkan' ? 'Dibatalkan' : 'Belum Diambil'),
             pickup_state: o.pickup_state || 'belum_diambil'
           });
         });
 
         const allOrders = Array.from(mergedMap.values());
-        const belum = allOrders.filter(x => x.pickup_state === 'belum_diambil');
-        const sudah = allOrders.filter(x => x.pickup_state === 'sudah_diambil');
-
-        const renderSection = (title, itemsList, badgeBg, badgeColor) => {
-          if (!itemsList.length) return '';
-          return `
-            <div style="font-size:11.5px; font-weight:800; color:var(--text-sub); margin:6px 0 8px; text-transform:uppercase; letter-spacing:0.4px;">${title} (${itemsList.length})</div>
-            ${itemsList.map(t => `
-              <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-card); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
-                <div style="flex-grow:1; min-width:0;">
-                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                    <span style="font-weight:800; font-size:13px; color:var(--text-white);">${t.invoice_no}</span>
-                    <span style="font-size:10px; padding:2px 8px; border-radius:10px; background:${badgeBg}; color:${badgeColor}; font-weight:700;">${t.status_label}</span>
-                  </div>
-                  <div style="font-size:12px; color:var(--text-white); margin-top:4px; line-height:1.4;">
-                    ${t.items || '-'}
-                  </div>
-                  <div style="font-size:12px; font-weight:800; color:var(--brand-green); margin-top:4px;">
-                    ${formatRupiah(t.grand_total)} <span style="font-size:10.5px; font-weight:500; color:var(--text-dim);">• ${t.created_at}</span>
-                  </div>
-                </div>
-                <div style="flex-shrink:0;">
-                  <button type="button" style="background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.3); color:var(--brand-green); border-radius:8px; padding:7px 12px; font-size:11.5px; font-weight:800; cursor:pointer;" onclick="closeOrderHistoryModal(); showReceiptModal('${t.invoice_no}')">
-                    Lihat Struk
-                  </button>
-                </div>
-              </div>
-            `).join('')}
-          `;
-        };
-
-        container.innerHTML =
-          renderSection('⏳ Belum Diambil ke Toko', belum, 'rgba(245,158,11,0.16)', '#fbbf24') +
-          renderSection('✅ Sudah Diambil', sudah, 'rgba(34,197,94,0.15)', 'var(--brand-green)');
-        if (!container.innerHTML) {
-          container.innerHTML = renderSection('Pesanan Lainnya', allOrders, 'rgba(148,163,184,0.15)', 'var(--text-sub)');
-        }
+        window._custHistoryOrdersCache = allOrders;
+        if (!window._custHistoryFilter) window._custHistoryFilter = 'all';
+        renderCustomerHistoryView();
       } catch (err) {
         container.innerHTML = `<div style="text-align:center; color:#f87171; padding:20px;">Gagal memuat riwayat transaksi.</div>`;
       }
+    }
+
+    function setCustomerHistoryFilter(mode) {
+      window._custHistoryFilter = ['all', 'belum', 'sudah'].includes(mode) ? mode : 'all';
+      renderCustomerHistoryView();
+    }
+
+    function renderCustomerHistoryView() {
+      const container = document.getElementById('customer-order-history-list');
+      if (!container) return;
+      const allOrders = window._custHistoryOrdersCache || [];
+      const belum = allOrders.filter(x => x.pickup_state === 'belum_diambil');
+      const sudah = allOrders.filter(x => x.pickup_state === 'sudah_diambil');
+      const mode = window._custHistoryFilter || 'all';
+      const list = (mode === 'belum') ? belum : ((mode === 'sudah') ? sudah : allOrders);
+
+      const pillBtn = (id, label, count) => {
+        const active = (mode === id);
+        return `<button type="button" onclick="setCustomerHistoryFilter('${id}')" style="flex:1; border:none; border-radius:8px; padding:7px 6px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap; font-family:inherit; background:${active ? '#334155' : 'transparent'}; color:${active ? '#ffffff' : 'var(--text-sub)'};">${label} (${count})</button>`;
+      };
+
+      const filterBar = `
+        <div style="display:flex; gap:5px; padding:4px; background:rgba(255,255,255,0.03); border:1px solid var(--border-card); border-radius:11px; margin-bottom:12px;">
+          ${pillBtn('all', 'Keseluruhan', allOrders.length)}
+          ${pillBtn('belum', 'Belum Diambil', belum.length)}
+          ${pillBtn('sudah', 'Sudah Diambil', sudah.length)}
+        </div>
+      `;
+
+      if (!list.length) {
+        const emptyTxt = (mode === 'belum')
+          ? 'Tidak ada pesanan yang belum diambil.'
+          : (mode === 'sudah' ? 'Belum ada pesanan yang sudah diambil.' : 'Belum ada riwayat pesanan.');
+        container.innerHTML = filterBar + `<div style="text-align:center; padding:32px 16px; color:var(--text-sub); font-size:12.5px; border:1px dashed var(--border-card); border-radius:12px;">${emptyTxt}</div>`;
+        return;
+      }
+
+      const cardsHtml = list.map(t => {
+        const isBelum = (t.pickup_state === 'belum_diambil');
+        const isSudah = (t.pickup_state === 'sudah_diambil');
+        const badgeBg = isSudah ? 'rgba(16,185,129,0.14)' : (isBelum ? 'rgba(217,119,6,0.14)' : 'rgba(148,163,184,0.14)');
+        const badgeColor = isSudah ? '#34d399' : (isBelum ? '#e5a93b' : 'var(--text-sub)');
+        const badgeBorder = isSudah ? 'rgba(16,185,129,0.24)' : (isBelum ? 'rgba(217,119,6,0.25)' : 'var(--border-card)');
+        return `
+          <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-card); border-radius:12px; padding:12px 14px; margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="min-width:0; flex:1;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-weight:800; font-size:13px; color:var(--text-white); font-family:monospace;">${t.invoice_no}</span>
+                  <span style="font-size:10px; padding:3px 8px; border-radius:9999px; background:${badgeBg}; color:${badgeColor}; border:1px solid ${badgeBorder}; font-weight:700; text-transform:uppercase; white-space:nowrap;">${t.status_label}</span>
+                </div>
+                <div style="font-size:12px; color:var(--text-white); margin-top:6px; line-height:1.4;">
+                  ${t.items || '-'}
+                </div>
+              </div>
+            </div>
+            ${t.pickup_code && isBelum ? `
+              <div style="margin-top:9px; padding:6px 10px; border-radius:8px; background:rgba(148,163,184,0.08); border:1px solid var(--border-card); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span style="font-size:11px; color:var(--text-sub);">Kode Bukti Bayar / Ambil</span>
+                <strong style="font-size:13.5px; letter-spacing:1.5px; color:var(--text-white); font-family:monospace; font-weight:800;">${t.pickup_code}</strong>
+              </div>
+            ` : ''}
+            <div style="margin-top:10px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.06);">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:9px;">
+                <span style="font-size:11px; color:var(--text-dim);">${t.created_at}</span>
+                <span style="font-size:13.5px; font-weight:800; color:var(--text-white); white-space:nowrap;">${formatRupiah(t.grand_total)}</span>
+              </div>
+              <div style="display:flex; gap:7px; width:100%;">
+                ${isBelum ? `
+                  <button type="button" style="flex:1; height:34px; background:#15803d; border:1px solid #15803d; color:#ffffff; border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="confirmCustomerPickup('${t.invoice_no}', this)">
+                    Sudah Diambil
+                  </button>
+                ` : ''}
+                <button type="button" style="height:34px; background:rgba(148,163,184,0.1); border:1px solid var(--border-card); color:var(--text-white); border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="openCustomerChatFromOrder('${t.invoice_no}')">
+                  Chat
+                </button>
+                <button type="button" style="${isBelum ? '' : 'flex:1;'} height:34px; background:rgba(148,163,184,0.1); border:1px solid var(--border-card); color:var(--text-white); border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="closeOrderHistoryModal(); showReceiptModal('${t.invoice_no}', '${t.pickup_code || ''}')">
+                  Lihat Struk
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = filterBar + cardsHtml;
     }
 
     function closeOrderHistoryModal() {
@@ -2999,11 +3205,23 @@
     }
 
     // ─── STRUK THERMAL MODAL (SESUAI GAMBAR USER) ───
-    function showReceiptModal(invoiceNo) {
+    function showReceiptModal(invoiceNo, pickupCode) {
       if (!invoiceNo) return;
       const receiptUrl = `${API_BASE}/api/receipt/${invoiceNo}`;
       const img = document.getElementById('receipt-preview-img');
       img.src = receiptUrl;
+
+      const codeBox = document.getElementById('receipt-pickup-code-box');
+      const codeVal = document.getElementById('receipt-pickup-code-val');
+      if (codeBox && codeVal) {
+        const cleanCode = (pickupCode || '').trim();
+        if (cleanCode) {
+          codeVal.textContent = cleanCode;
+          codeBox.style.display = 'block';
+        } else {
+          codeBox.style.display = 'none';
+        }
+      }
 
       const dlBtn = document.getElementById('btn-download-receipt');
       dlBtn.href = receiptUrl;
@@ -3058,6 +3276,50 @@
       } catch (e) { /* silent */ }
     }
 
+    let activeCustOrderContext = null;
+
+    function setCustOrderContext(ctx) {
+      activeCustOrderContext = ctx || null;
+      const bar = document.getElementById('cust-order-context-bar');
+      const titleEl = document.getElementById('cust-ctx-title');
+      const subEl = document.getElementById('cust-ctx-sub');
+      if (!bar) return;
+      if (activeCustOrderContext) {
+        if (titleEl) titleEl.textContent = `Pesanan ${activeCustOrderContext.code} • ${activeCustOrderContext.totalText}`;
+        if (subEl) subEl.textContent = activeCustOrderContext.itemsSummary || '-';
+        bar.style.display = 'flex';
+      } else {
+        bar.style.display = 'none';
+      }
+    }
+
+    function dismissCustOrderContext(e) {
+      if (e) e.stopPropagation();
+      setCustOrderContext(null);
+    }
+
+    function openCustomerChatFromOrder(invoiceNo) {
+      const ord = (window._custHistoryOrdersCache || []).find(x => x.invoice_no === invoiceNo);
+      closeOrderHistoryModal();
+      const ctx = ord ? {
+        code: ord.invoice_no,
+        itemsSummary: ord.items || '-',
+        totalText: formatRupiah(ord.grand_total)
+      } : null;
+      openChatKasirModal(ctx);
+    }
+
+    function formatCustOrderQuoteBubbleHtml(rawText) {
+      const str = String(rawText || '');
+      const m = str.match(/^\[Pesanan\s+([^|\]]+)\|\s*([^|\]]+)\|\s*([^\]]+)\]\s*(?:\r?\n)?([\s\S]*)$/);
+      if (!m) return escChatHtml(str);
+      const code = m[1].trim();
+      const items = m[2].trim();
+      const total = m[3].trim();
+      const body = m[4].trim();
+      return `<div class="chat-order-quote"><div class="chat-order-quote-head">Pesanan ${escChatHtml(code)} • ${escChatHtml(total)}</div><div class="chat-order-quote-items">${escChatHtml(items)}</div></div>${body ? escChatHtml(body) : ''}`;
+    }
+
     function renderChatBubbles(messages, forceScroll = false) {
       const box = document.getElementById('chat-kasir-messages');
       if (!box) return;
@@ -3082,7 +3344,7 @@
           : '';
         return `<div class="chat-bubble-row ${rowCls}">
           ${senderHtml}
-          <div class="chat-bubble">${escChatHtml(m.message_text)}</div>
+          <div class="chat-bubble">${formatCustOrderQuoteBubbleHtml(m.message_text)}</div>
           <div class="chat-bubble-time"><span>${escChatHtml(m.time_label || '')}</span>${tickHtml}</div>
         </div>`;
       }).join('');
@@ -3109,7 +3371,8 @@
       } catch (e) { /* silent poll error */ }
     }
 
-    function openChatKasirModal() {
+    function openChatKasirModal(orderCtx = null) {
+      setCustOrderContext(orderCtx);
       const overlay = document.getElementById('chat-kasir-overlay');
       const sheet = document.getElementById('chat-kasir-sheet');
       const tgLink = document.getElementById('btn-open-tg-bot-chat');
@@ -3130,6 +3393,7 @@
     }
 
     function closeChatKasirModal() {
+      setCustOrderContext(null);
       document.getElementById('chat-kasir-overlay')?.classList.remove('active');
       document.getElementById('chat-kasir-sheet')?.classList.remove('active');
       if (chatPollTimer) {
@@ -3147,10 +3411,15 @@
     async function sendChatToKasir() {
       const inputEl = document.getElementById('chat-kasir-input');
       const btn = document.getElementById('btn-send-chat-kasir');
-      const message = (inputEl?.value || '').trim();
-      if (!message) {
+      const rawMessage = (inputEl?.value || '').trim();
+      if (!rawMessage && !activeCustOrderContext) {
         inputEl?.focus();
         return;
+      }
+      let message = rawMessage;
+      if (activeCustOrderContext) {
+        const prefix = `[Pesanan ${activeCustOrderContext.code} | ${activeCustOrderContext.itemsSummary} | ${activeCustOrderContext.totalText}]`;
+        message = rawMessage ? `${prefix}\n${rawMessage}` : prefix;
       }
 
       const custName = (document.getElementById('cust-name-input')?.value || '').trim();
@@ -3174,6 +3443,7 @@
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.success) {
           if (inputEl) inputEl.value = '';
+          setCustOrderContext(null);
           if (data.item) {
             chatLocalCache = [...chatLocalCache, data.item];
             renderChatBubbles(chatLocalCache, true);

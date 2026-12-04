@@ -596,3 +596,19 @@ def list_kasir_for_owner(owner_telegram_id: int) -> list[dict]:
         }
         for k in kasirs
     ]
+
+
+def compute_pickup_code(invoice_no: str, tenant_id: int | None = None) -> str:
+    """Return a deterministic 6-digit pickup/payment proof code bound to invoice and tenant."""
+    import hashlib
+    import hmac
+    try:
+        from config import API_SECRET_KEY, BOT_TOKEN
+    except ImportError:
+        API_SECRET_KEY = os.getenv("API_SECRET_KEY", "")
+        BOT_TOKEN = os.getenv("BOT_TOKEN", "")
+    secret = (API_SECRET_KEY or BOT_TOKEN or "pos-kelontong-pickup-secret").encode("utf-8")
+    msg = f"{tenant_id or 0}:{(invoice_no or '').strip().upper()}".encode("utf-8")
+    digest = hmac.new(secret, msg, hashlib.sha256).hexdigest()
+    num = (int(digest[:8], 16) % 900000) + 100000
+    return str(num)

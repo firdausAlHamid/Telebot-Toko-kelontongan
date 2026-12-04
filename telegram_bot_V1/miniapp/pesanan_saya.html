@@ -18,23 +18,28 @@
     .btn-full { padding: 7px 12px; border-radius: 9999px; border: 1px solid rgba(34,197,94,0.35); background: rgba(34,197,94,0.14); color: #4ade80; font-size: 11.5px; font-weight: 800; text-decoration: none; white-space: nowrap; }
     body.light-mode .btn-full { background: #dcfce7; color: #15803d; border-color: #86efac; }
     .wrap { padding: 12px 14px; }
-    .pills { display: flex; gap: 6px; padding: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; }
-    .pill { flex: 1; border: none; background: transparent; color: var(--sub); font-family: inherit; font-size: 12px; font-weight: 700; padding: 8px 10px; border-radius: 9px; cursor: pointer; }
-    .pill.active { background: var(--green-dark); color: #ffffff; }
+    .pills { display: flex; gap: 5px; padding: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; }
+    .pill { flex: 1; border: none; background: transparent; color: var(--sub); font-family: inherit; font-size: 11.5px; font-weight: 700; padding: 8px 6px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+    .pill.active { background: #334155; color: #ffffff; }
+    body.light-mode .pill.active { background: #0f172a; color: #ffffff; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 10px; }
     .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
     .inv { font-size: 13.5px; font-weight: 800; }
-    .badge { font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 9999px; white-space: nowrap; }
-    .b-pending { background: rgba(245,158,11,0.15); color: #fbbf24; }
-    .b-diproses { background: rgba(56,189,248,0.15); color: #38bdf8; }
-    .b-siap_diambil { background: rgba(34,197,94,0.18); color: #4ade80; }
-    .b-completed { background: rgba(148,163,184,0.15); color: var(--sub); }
-    .b-cancelled { background: rgba(239,68,68,0.15); color: #f87171; }
+    .badge { font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 9999px; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.3px; }
+    .b-pending, .b-diproses, .b-siap_diambil { background: rgba(217,119,6,0.14); color: #e5a93b; border: 1px solid rgba(217,119,6,0.25); }
+    .b-completed { background: rgba(16,185,129,0.14); color: #34d399; border: 1px solid rgba(16,185,129,0.24); }
+    .b-cancelled { background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.22); }
+    body.light-mode .b-pending, body.light-mode .b-diproses, body.light-mode .b-siap_diambil { background: #fef3c7; color: #b45309; border-color: #fde68a; }
+    body.light-mode .b-completed { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+    .pickup-chip { margin-bottom: 10px; padding: 6px 10px; border-radius: 8px; background: rgba(148,163,184,0.08); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .pickup-chip strong { font-size: 13.5px; letter-spacing: 1.5px; color: var(--text); font-family: monospace; font-weight: 800; }
     .items { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
     .item-row { display: flex; justify-content: space-between; font-size: 12.5px; padding: 3px 0; }
-    .foot { display: flex; justify-content: space-between; align-items: center; }
+    .foot { display: flex; flex-direction: column; gap: 9px; border-top: 1px solid var(--border); padding-top: 10px; }
+    .acts { display: flex; gap: 7px; width: 100%; }
     .empty { text-align: center; padding: 34px 16px; background: var(--card); border: 1px dashed var(--border); border-radius: 14px; color: var(--sub); font-size: 12.5px; line-height: 1.5; }
-    .btn { border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: inherit; font-size: 11.5px; font-weight: 700; padding: 6px 11px; border-radius: 8px; cursor: pointer; }
+    .btn { border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: inherit; font-size: 11.5px; font-weight: 700; height: 34px; padding: 0 12px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+    .btn-confirm { flex: 1; background: #15803d; color: #fff; border-color: #15803d; }
   </style>
 </head>
 <body>
@@ -49,7 +54,8 @@
 
     <main class="wrap">
       <div class="pills">
-        <button type="button" class="pill active" data-tab="belum" onclick="setTab('belum')">Belum Diambil (<span id="c-belum">0</span>)</button>
+        <button type="button" class="pill active" data-tab="all" onclick="setTab('all')">Keseluruhan (<span id="c-all">0</span>)</button>
+        <button type="button" class="pill" data-tab="belum" onclick="setTab('belum')">Belum Diambil (<span id="c-belum">0</span>)</button>
         <button type="button" class="pill" data-tab="sudah" onclick="setTab('sudah')">Sudah Diambil (<span id="c-sudah">0</span>)</button>
       </div>
       <div id="list-box" class="empty">Memuat daftar pembelian Anda...</div>
@@ -71,8 +77,8 @@
     let tg = null;
     const API_BASE = window.location.origin;
     const activeTenantId = Number(new URLSearchParams(window.location.search).get('tenant_id') || localStorage.getItem('cust_tenant_id') || 2);
-    let dataCache = { belum_diambil: [], sudah_diambil: [] };
-    let activeTab = 'belum';
+    let dataCache = { belum_diambil: [], sudah_diambil: [], orders: [] };
+    let activeTab = 'all';
 
     function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function fmtRp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
@@ -88,37 +94,87 @@
       const res = await fetch(`${API_BASE}/api/mini/customer/orders?tenant_id=${activeTenantId}&invoices=${encodeURIComponent(invoices)}`, {
         headers: { 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
       });
-      if (res.ok) dataCache = await res.json();
+      if (res.ok) {
+        dataCache = await res.json();
+        try {
+          const validSet = new Set((dataCache.orders || []).map(x => x.invoice_no));
+          localStorage.setItem(`cust_orders_${activeTenantId}`, JSON.stringify(localOrders.filter(x => validSet.has(x.invoice_no))));
+        } catch (e) {}
+      }
+      const cAll = document.getElementById('c-all');
+      if (cAll) cAll.textContent = (dataCache.orders || []).length;
       document.getElementById('c-belum').textContent = (dataCache.belum_diambil || []).length;
       document.getElementById('c-sudah').textContent = (dataCache.sudah_diambil || []).length;
       render();
     }
 
+    async function confirmPickup(inv, btnEl) {
+      if (!confirm(`Pastikan barang pesanan ${inv} sudah Anda terima di toko.\n\nKonfirmasi sudah diambil sekarang?`)) return;
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Memproses...'; }
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/customer/orders/${encodeURIComponent(inv)}/confirm-pickup?tenant_id=${activeTenantId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
+        });
+        if (res.ok) {
+          await loadPurchased();
+        } else {
+          const d = await res.json().catch(() => ({}));
+          alert(d.detail || 'Gagal mengonfirmasi pengambilan.');
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Sudah Diambil'; }
+        }
+      } catch (e) {
+        alert('Koneksi bermasalah.');
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Sudah Diambil'; }
+      }
+    }
+
     function render() {
-      const list = activeTab === 'sudah' ? (dataCache.sudah_diambil || []) : (dataCache.belum_diambil || []);
+      const list = activeTab === 'sudah'
+        ? (dataCache.sudah_diambil || [])
+        : (activeTab === 'belum' ? (dataCache.belum_diambil || []) : (dataCache.orders || []));
       const box = document.getElementById('list-box');
       if (!list.length) {
-        box.innerHTML = `<div class="empty">${activeTab === 'belum' ? 'Tidak ada barang yang menunggu diambil ke toko.' : 'Belum ada barang yang sudah diambil.'}</div>`;
+        const emptyTxt = activeTab === 'belum'
+          ? 'Tidak ada barang yang menunggu diambil ke toko.'
+          : (activeTab === 'sudah' ? 'Belum ada barang yang sudah diambil.' : 'Belum ada pesanan.');
+        box.innerHTML = `<div class="empty">${emptyTxt}</div>`;
         return;
       }
-      box.innerHTML = list.map(o => `
+      box.innerHTML = list.map(o => {
+        const isBelum = (o.pickup_state !== 'sudah_diambil' && o.pickup_state !== 'dibatalkan');
+        return `
         <div class="card">
           <div class="card-top">
             <div>
               <div class="inv">${esc(o.invoice_no)}</div>
               <div style="font-size:11px; color:var(--sub); margin-top:2px;">${esc(o.created_at)}</div>
             </div>
-            <span class="badge b-${esc(o.status)}">${esc(o.status_label)}</span>
+            <span class="badge b-${esc(o.status)}">${o.pickup_state === 'sudah_diambil' ? 'Sudah Diambil' : (o.pickup_state === 'dibatalkan' ? 'Dibatalkan' : 'Belum Diambil')}</span>
           </div>
           <div class="items">
-            ${(o.items || []).map(it => `<div class="item-row"><span>${esc(it.name)}</span><b style="color:var(--green);">x${it.qty}</b></div>`).join('')}
+            ${(o.items || []).map(it => `<div class="item-row"><span>${esc(it.name)}</span><b style="color:var(--sub);">x${it.qty}</b></div>`).join('')}
           </div>
+          ${(isBelum && o.pickup_code) ? `
+            <div class="pickup-chip">
+              <span style="font-size:11px; color:var(--sub);">Kode Bukti Ambil</span>
+              <strong>${esc(o.pickup_code)}</strong>
+            </div>
+          ` : ''}
           <div class="foot">
-            <b style="color:var(--green); font-size:14px;">${fmtRp(o.grand_total)}</b>
-            <button type="button" class="btn" onclick="openRec('${esc(o.invoice_no)}')">Lihat Struk</button>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:11px; color:var(--sub); font-weight:600;">Total</span>
+              <b style="color:var(--text); font-size:14.5px;">${fmtRp(o.grand_total)}</b>
+            </div>
+            <div class="acts">
+              ${isBelum ? `<button type="button" class="btn btn-confirm" onclick="confirmPickup('${esc(o.invoice_no)}', this)">Sudah Diambil</button>` : ''}
+              <a href="index.html?view=customer&chat_order=${encodeURIComponent(o.invoice_no)}" class="btn" style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center;">Chat</a>
+              <button type="button" class="btn" onclick="openRec('${esc(o.invoice_no)}')">Lihat Struk</button>
+            </div>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function openRec(inv) {

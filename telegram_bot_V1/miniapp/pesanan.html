@@ -26,25 +26,28 @@
     .wrap { padding: 12px 14px; }
     .pills { display: flex; gap: 6px; padding: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; }
     .pill { flex: 1; border: none; background: transparent; color: var(--sub); font-family: inherit; font-size: 12px; font-weight: 700; padding: 8px 10px; border-radius: 9px; cursor: pointer; }
-    .pill.active { background: var(--green-dark); color: #ffffff; }
+    .pill.active { background: #334155; color: #ffffff; }
+    body.light-mode .pill.active { background: #0f172a; color: #ffffff; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 10px; }
     .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
     .inv { font-size: 13.5px; font-weight: 800; }
     .cust { font-size: 11.5px; color: var(--sub); margin-top: 2px; font-weight: 600; }
-    .badge { font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 9999px; white-space: nowrap; }
-    .b-pending { background: rgba(245,158,11,0.15); color: #fbbf24; }
-    .b-diproses { background: rgba(56,189,248,0.15); color: #38bdf8; }
-    .b-siap_diambil { background: rgba(34,197,94,0.18); color: #4ade80; }
-    .b-completed { background: rgba(148,163,184,0.15); color: var(--sub); }
-    .b-cancelled { background: rgba(239,68,68,0.15); color: #f87171; }
+    .badge { font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 9999px; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.3px; }
+    .b-pending, .b-diproses, .b-siap_diambil { background: rgba(217,119,6,0.14); color: #e5a93b; border: 1px solid rgba(217,119,6,0.25); }
+    .b-completed { background: rgba(16,185,129,0.14); color: #34d399; border: 1px solid rgba(16,185,129,0.24); }
+    .b-cancelled { background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.22); }
+    body.light-mode .b-pending, body.light-mode .b-diproses, body.light-mode .b-siap_diambil { background: #fef3c7; color: #b45309; border-color: #fde68a; }
+    body.light-mode .b-completed { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+    .pickup-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 5px; padding: 4px 10px; border-radius: 8px; background: rgba(148,163,184,0.08); border: 1px solid var(--border); font-size: 11px; color: var(--sub); }
+    .pickup-chip strong { font-family: monospace; font-size: 12px; font-weight: 800; letter-spacing: 1px; color: var(--text); }
     .items { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
     .item-row { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; gap: 8px; }
-    .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .total { font-size: 14.5px; font-weight: 800; color: var(--green); }
-    .acts { display: flex; gap: 6px; flex-wrap: wrap; }
-    .btn { border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: inherit; font-size: 11.5px; font-weight: 700; padding: 7px 11px; border-radius: 9px; cursor: pointer; }
-    .btn-primary { background: var(--green-dark); border-color: var(--green-dark); color: #ffffff; }
-    .btn-ready { background: rgba(34,197,94,0.16); border-color: rgba(34,197,94,0.35); color: #4ade80; }
+    .foot { display: flex; flex-direction: column; gap: 9px; border-top: 1px solid var(--border); padding-top: 10px; }
+    .total-row { display: flex; justify-content: space-between; align-items: center; }
+    .total { font-size: 14.5px; font-weight: 800; color: var(--text); white-space: nowrap; }
+    .acts { display: flex; gap: 7px; width: 100%; }
+    .btn { border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: inherit; font-size: 11.5px; font-weight: 700; height: 34px; padding: 0 12px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+    .btn-primary { flex: 1; background: #15803d; border-color: #15803d; color: #ffffff; }
     .empty { text-align: center; padding: 36px 18px; background: var(--card); border: 1px dashed var(--border); border-radius: 14px; color: var(--sub); font-size: 12.5px; line-height: 1.5; }
     .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
     .modal-bg.active { display: flex; }
@@ -65,9 +68,9 @@
 
     <main class="wrap">
       <div class="pills">
-        <button type="button" class="pill active" data-filter="active" onclick="setFilter('active')">Belum Diambil (<span id="cnt-active">0</span>)</button>
+        <button type="button" class="pill active" data-filter="all" onclick="setFilter('all')">Keseluruhan (<span id="cnt-all">0</span>)</button>
+        <button type="button" class="pill" data-filter="active" onclick="setFilter('active')">Belum Diambil (<span id="cnt-active">0</span>)</button>
         <button type="button" class="pill" data-filter="completed" onclick="setFilter('completed')">Sudah Diambil (<span id="cnt-done">0</span>)</button>
-        <button type="button" class="pill" data-filter="all" onclick="setFilter('all')">Semua</button>
       </div>
       <div id="orders-list" class="empty">Memuat pesanan pelanggan...</div>
     </main>
@@ -98,11 +101,11 @@
     };
 
     let allOrders = [];
-    let currentFilter = 'active';
+    let currentFilter = 'all';
     const STATUS_TEXT = {
-      pending: 'Menunggu Bayar',
-      diproses: 'Perlu Disiapkan',
-      siap_diambil: 'Siap Diambil',
+      pending: 'Belum Diambil',
+      diproses: 'Belum Diambil',
+      siap_diambil: 'Belum Diambil',
       completed: 'Sudah Diambil',
       cancelled: 'Dibatalkan',
       void: 'Dibatalkan'
@@ -142,6 +145,8 @@
     function renderOrders() {
       const activeList = allOrders.filter(o => ['pending', 'diproses', 'siap_diambil'].includes((o.status || '').toLowerCase()));
       const doneList = allOrders.filter(o => (o.status || '').toLowerCase() === 'completed');
+      const cntAll = document.getElementById('cnt-all');
+      if (cntAll) cntAll.textContent = allOrders.length;
       document.getElementById('cnt-active').textContent = activeList.length;
       document.getElementById('cnt-done').textContent = doneList.length;
 
@@ -156,7 +161,7 @@
         const itemsHtml = (o.items || []).map(it => `
           <div class="item-row">
             <span>${esc(it.name)}</span>
-            <b style="color:var(--green);">x${it.qty}</b>
+            <b style="color:var(--sub);">x${it.qty}</b>
           </div>
         `).join('');
         return `
@@ -164,16 +169,19 @@
             <div class="card-top">
               <div>
                 <div class="inv">${esc(fmtInv(o.invoice_no, o.created_at))}</div>
-                ${o.customer_name ? `<div class="cust">👤 ${esc(o.customer_name)} • ${esc(o.created_at)}</div>` : `<div class="cust">${esc(o.created_at)}</div>`}
+                <div class="cust">${o.customer_name ? `${esc(o.customer_name)} • ` : ''}${esc(o.created_at)}</div>
+                ${o.pickup_code ? `<div class="pickup-chip"><span>Kode Ambil</span><strong>${esc(o.pickup_code)}</strong></div>` : ''}
               </div>
               <span class="badge b-${esc(st)}">${esc(STATUS_TEXT[st] || o.status)}</span>
             </div>
             <div class="items">${itemsHtml || '<div class="item-row"><span>(Tanpa rincian)</span></div>'}</div>
             <div class="foot">
-              <div class="total">${fmtRp(o.grand_total)}</div>
+              <div class="total-row">
+                <span style="font-size:11px; color:var(--sub); font-weight:600;">Total</span>
+                <div class="total">${fmtRp(o.grand_total)}</div>
+              </div>
               <div class="acts">
-                ${(st === 'pending' || st === 'diproses') ? `<button class="btn btn-ready" onclick="setStatus(${o.id}, 'siap_diambil')">Siap Diambil</button>` : ''}
-                ${(st === 'diproses' || st === 'siap_diambil') ? `<button class="btn btn-primary" onclick="setStatus(${o.id}, 'completed')">Konfirmasi Diambil</button>` : ''}
+                ${(st === 'pending' || st === 'diproses' || st === 'siap_diambil') ? `<button class="btn btn-primary" onclick="setStatus(${o.id}, 'completed')">Konfirmasi Diambil</button>` : ''}
                 <button class="btn" onclick="openReceipt('${esc(o.invoice_no)}')">Struk</button>
               </div>
             </div>
@@ -188,7 +196,7 @@
           method: 'PUT', headers, body: JSON.stringify({ status })
         });
         if (res.ok) {
-          showToast(status === 'completed' ? 'Dikonfirmasi diambil & stok berkurang!' : 'Status diperbarui ke Siap Diambil');
+          showToast('Dikonfirmasi diambil & stok berkurang!');
           await loadOrders();
         } else {
           showToast('Gagal memperbarui status.');

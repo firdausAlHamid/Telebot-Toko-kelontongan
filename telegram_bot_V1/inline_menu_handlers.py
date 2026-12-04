@@ -17,6 +17,7 @@ from telegram.ext import ContextTypes
 
 from auth import (
     claim_initial_owner,
+    compute_pickup_code,
     generate_kasir_token,
     get_tenant_id,
     has_real_owner,
@@ -196,22 +197,22 @@ async def _show_tg_quick_orders(query, user_id: int):
             if len(items) > 3:
                 item_str += f" (+{len(items) - 3} lainnya)"
             inv = o.invoice_no or f"INV-{o.id:06d}"
+            p_code = compute_pickup_code(inv, o.tenant_id)
             st = (o.status or "diproses").lower()
             st_lbl = {
-                "pending": "Menunggu Bayar",
-                "diproses": "Perlu Disiapkan",
-                "siap_diambil": "Siap Diambil",
+                "pending": "Belum Diambil",
+                "diproses": "Belum Diambil",
+                "siap_diambil": "Belum Diambil",
             }.get(st, st)
             order_cards.append(
                 f"• <b>{html.escape(inv)}</b> [{html.escape(st_lbl)}] — <b>Rp{int(o.grand_total or 0):,}</b>\n"
+                f"  🔐 Kode Bukti: <code>{p_code}</code>\n"
                 f"  <i>{html.escape(item_str or '-')}</i>"
             )
 
             act_row = []
-            if st in ("pending", "diproses"):
-                act_row.append(InlineKeyboardButton(f"✅ Siap ({inv[-4:]})", callback_data=f"tg_order_set_{o.id}_siap_diambil"))
-            if st in ("diproses", "siap_diambil"):
-                act_row.append(InlineKeyboardButton(f"🤝 Diambil ({inv[-4:]})", callback_data=f"tg_order_set_{o.id}_completed"))
+            if st in ("pending", "diproses", "siap_diambil"):
+                act_row.append(InlineKeyboardButton(f"🤝 Konfirmasi Diambil ({inv[-4:]})", callback_data=f"tg_order_set_{o.id}_completed"))
             if o.user_id and int(o.user_id) > 0:
                 act_row.append(InlineKeyboardButton("💬 Chat", callback_data=f"chat_reply_{int(o.user_id)}_{tid}"))
             if act_row:
@@ -535,15 +536,17 @@ async def _show_cust_quick_orders(query, user_id: int):
             items = db.query(TransactionItem).filter(TransactionItem.transaction_id == o.id).all()
             item_str = ", ".join(f"{it.product_name} x{it.quantity}" for it in items) or "-"
             inv = o.invoice_no or f"INV-{o.id:06d}"
+            p_code = compute_pickup_code(inv, o.tenant_id)
             st = (o.status or "diproses").lower()
             st_lbl = {
-                "pending": "Menunggu Bayar",
-                "diproses": "Sedang Disiapkan",
-                "siap_diambil": "Siap Diambil di Toko!",
+                "pending": "Belum Diambil",
+                "diproses": "Belum Diambil",
+                "siap_diambil": "Belum Diambil",
                 "completed": "Sudah Diambil",
                 "cancelled": "Dibatalkan",
             }.get(st, st)
-            block = f"• <b>{html.escape(item_str)}</b>\n  {html.escape(inv)} — <i>{html.escape(st_lbl)}</i> (Rp{int(o.grand_total or 0):,})"
+            code_line = f" | 🔐 Kode: <code>{p_code}</code>" if st != "completed" else ""
+            block = f"• <b>{html.escape(item_str)}</b>\n  {html.escape(inv)} — <i>{html.escape(st_lbl)}</i>{code_line} (Rp{int(o.grand_total or 0):,})"
             if st == "completed":
                 sudah_lines.append(block)
             elif st not in ("cancelled", "void", "voided"):
