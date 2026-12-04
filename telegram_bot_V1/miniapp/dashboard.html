@@ -7,10 +7,10 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>POS Kasir & Dashboard — Toko Ciamis</title>
 
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -24,10 +24,10 @@
       }
     };
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <!-- Cropper.js for image crop & fit -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css" media="print" onload="this.media='all'" />
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 
   <style>
     *,
@@ -76,6 +76,17 @@
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       text-rendering: optimizeLegibility;
+    }
+
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
     }
 
     /* ── Header Modern & Ringkas ── */
@@ -5495,6 +5506,74 @@
       color: #ffffff;
     }
 
+    /* ─── FOCUSED MINI-WEB MODE (?focused=1) ─── */
+    body.focused-mode .tabs-bar,
+    body.focused-mode .header-actions-row {
+      display: none !important;
+    }
+
+    .focused-banner-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 14px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border-card);
+    }
+
+    body.focused-mode .focused-banner-bar {
+      display: flex !important;
+    }
+
+    .focused-banner-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-white);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn-open-full-miniapp {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      font-family: var(--font-main);
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease;
+    }
+
+    .btn-open-full-miniapp:hover {
+      background: #16a34a;
+      color: #ffffff;
+      border-color: #16a34a;
+    }
+
+    body.light-mode .focused-banner-bar {
+      background: #f1f5f9;
+    }
+
+    body.light-mode .focused-banner-title {
+      color: #0f172a;
+    }
+
+    body.light-mode .btn-open-full-miniapp {
+      background: #dcfce7;
+      color: #15803d;
+      border-color: #86efac;
+    }
+
     /* ─── MODERN DAFTAR SKU CARDS ─── */
     .sku-modern-list {
       max-height: 400px;
@@ -5742,6 +5821,12 @@
     </div>
   </header>
 
+  <!-- ── Focused Mini-Web Bar (?focused=1) ── -->
+  <div id="focused-mode-bar" class="focused-banner-bar" style="display:none;">
+    <span class="focused-banner-title" id="focused-mode-label">Menu Fokus</span>
+    <button type="button" class="btn-open-full-miniapp" onclick="openFullMiniApp()">Buka Aplikasi Utuh ↗</button>
+  </div>
+
   <!-- ── Navigation Tabs (Rapi & Scrollable Halus Tanpa Icon) ── -->
   <nav class="tabs-bar">
     <button class="tab-btn active" data-tab="pos">Kasir POS</button>
@@ -5888,6 +5973,14 @@
           </button>
         </div>
       </div>
+
+      <div class="report-subtabs-bar" id="orders-source-tabs" role="tablist" style="margin-bottom:12px;">
+        <button type="button" class="report-subtab-btn active" data-order-source="customer"
+          onclick="switchOrderSourceTab('customer')">Pesanan Pelanggan (<span id="orders-cust-count">0</span>)</button>
+        <button type="button" class="report-subtab-btn" data-order-source="kasir"
+          onclick="switchOrderSourceTab('kasir')">Transaksi Kasir (<span id="orders-kasir-count">0</span>)</button>
+      </div>
+
       <div id="online-orders-list" class="orders-container view-grid">Memuat pesanan masuk...</div>
     </div>
 
@@ -6478,7 +6571,7 @@
         </div>
       </div>
 
-      <button class="btn-pos-submit" id="btn-save-new-prod" onclick="saveNewMasterProduct()" style="border-radius:12px;">Simpan ke Database</button>
+      <button class="btn-pos-submit" id="btn-save-new-prod" onclick="saveNewMasterProduct()" style="border-radius:12px;">Simpan</button>
       <button type="button" class="btn-modal-cancel"
         style="width:100%; height:36px; background:none; border:none; color:var(--text-sub); margin-top:6px; cursor:pointer; font-size:12px; font-weight:600;"
         onclick="closeAddProdModal()">Batal</button>
@@ -6701,13 +6794,13 @@
         <div style="flex: 1;">
           <div style="font-size: 11px; font-weight: 700; color: var(--text-sub); margin-bottom: 4px;">Foto Produk</div>
           <div style="display: flex; gap: 6px; align-items: center;">
-            <button type="button" class="btn-pos-mode"
+            <button type="button" id="btn-edit-prod-photo" class="btn-pos-mode"
               style="padding: 4px 9px; font-size: 11px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border-card); color: var(--text-white); cursor: pointer;"
               onclick="document.getElementById('edit-prod-file-input').click()">
-              Ganti Foto
+              Tambah Foto
             </button>
             <button type="button" id="btn-remove-prod-img"
-              style="padding: 4px 8px; font-size: 11px; border-radius: 6px; background: transparent; border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; cursor: pointer;"
+              style="display: none; padding: 4px 8px; font-size: 11px; border-radius: 6px; background: transparent; border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; cursor: pointer;"
               onclick="removeEditProdImage()">
               Hapus Foto
             </button>
@@ -7187,11 +7280,18 @@
       });
     }
 
-    const tg = window.Telegram?.WebApp;
-    if (tg) {
-      tg.ready(); tg.expand();
-      try { tg.setHeaderColor('#111b27'); tg.setBackgroundColor('#111b27'); } catch (e) { }
+    let tg = window.Telegram?.WebApp || null;
+    function initDashboardTelegramWebApp() {
+      tg = window.Telegram?.WebApp || null;
+      if (tg) {
+        tg.ready(); tg.expand();
+        try { tg.setHeaderColor('#111b27'); tg.setBackgroundColor('#111b27'); } catch (e) { }
+        if (tg.initData && typeof headers !== 'undefined') {
+          headers['X-Telegram-Init-Data'] = tg.initData;
+        }
+      }
     }
+    initDashboardTelegramWebApp();
 
     const API_BASE = window.location.origin;
 
@@ -7741,8 +7841,8 @@
       const isActivePhase = curr.phase_type === 'active';
       const phaseBadgeClass = isActivePhase ? 'active' : 'break';
       const phaseLabel = isActivePhase
-        ? `Kuliah Aktif (Minggu ke-${curr.current_week} / ${curr.total_weeks})`
-        : 'Libur Semester';
+        ? `Masa Ramai (Minggu ${curr.current_week} / ${curr.total_weeks})`
+        : 'Masa Libur';
 
       const ach = curr.today_achievement_pct || 0;
       const achColor = ach >= 100 ? 'var(--brand-green)' : 'var(--text-sub)';
@@ -7752,18 +7852,18 @@
           <div class="card-seasonal">
             <div class="seasonal-header">
               <div>
-                <div style="font-size:11px; font-weight:700; color:var(--text-sub); text-transform:uppercase; letter-spacing:0.5px;">Siklus Akademik Toko</div>
-                <div style="font-size:15px; font-weight:800; color:var(--text-white); margin-top:2px;">${escHtml(curr.name || 'Semester Berjalan')}</div>
+                <div style="font-size:11px; font-weight:700; color:var(--text-sub); text-transform:uppercase; letter-spacing:0.5px;">Periode Toko Saat Ini</div>
+                <div style="font-size:15px; font-weight:800; color:var(--text-white); margin-top:2px;">${escHtml(curr.name || 'Periode Berjalan')}</div>
               </div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
                 <span class="seasonal-badge ${phaseBadgeClass}">${_SEASONAL_SVG.calendar}<span>${phaseLabel}</span></span>
-                <button type="button" class="btn-manage-season" onclick="openSeasonModal()" title="Atur Kalender Musim">${_SEASONAL_SVG.sliders}<span>Atur Kalender</span></button>
+                <button type="button" class="btn-manage-season" onclick="openSeasonModal()" title="Atur Jadwal Periode">${_SEASONAL_SVG.sliders}<span>Atur Jadwal</span></button>
               </div>
             </div>
 
             <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-sub); margin-top:6px;">
               <span>Hari ke-${curr.elapsed_days} dari ${curr.total_days} (${curr.progress_pct}%)</span>
-              <span>${curr.remaining_days} hari lagi s/d libur</span>
+              <span>${curr.remaining_days} hari lagi menuju libur</span>
             </div>
             <div class="seasonal-progress-track">
               <div class="seasonal-progress-fill" style="width:${curr.progress_pct}%;"></div>
@@ -7771,9 +7871,9 @@
 
             <div class="seasonal-stats-grid">
               <div class="seasonal-stat-box">
-                <div class="seasonal-stat-label">Target Harian (Musim Aktif)</div>
+                <div class="seasonal-stat-label">Target Omzet Harian</div>
                 <div class="seasonal-stat-value" style="color:var(--brand-green);">Rp ${(curr.target_daily_revenue || 0).toLocaleString('id-ID')}</div>
-                <div style="font-size:10.5px; color:var(--text-sub); margin-top:2px;">Standar toko saat mahasiswa ramai</div>
+                <div style="font-size:10.5px; color:var(--text-sub); margin-top:2px;">Patokan harian saat pembeli ramai</div>
               </div>
               <div class="seasonal-stat-box">
                 <div class="seasonal-stat-label">Omzet Hari Ini (${ach}%)</div>
@@ -7785,20 +7885,20 @@
             <div class="seasonal-macro-pill">
               <span class="text-sky-400 shrink-0">${_SEASONAL_SVG.trend}</span>
               <div>
-                Saat kuliah aktif, rata-rata omzet toko <b>Rp ${(macro.avg_active_daily_revenue || 0).toLocaleString('id-ID')}/hari</b> — naik <b>${macro.ratio_multiplier || 1}x lipat (+${macro.student_boost_pct || 0}%)</b> dibanding masa liburan (Rp ${(macro.avg_break_daily_revenue || 0).toLocaleString('id-ID')}/hari).
+                Saat masa ramai, rata-rata omzet <b>Rp ${(macro.avg_active_daily_revenue || 0).toLocaleString('id-ID')}/hari</b> (${macro.ratio_multiplier || 1}x dibanding masa libur Rp ${(macro.avg_break_daily_revenue || 0).toLocaleString('id-ID')}/hari).
               </div>
             </div>
           </div>
 
-          <!-- Perkiraan Restock Cerdas Musiman (Redesigned Fintech Card UI) -->
+          <!-- Saran Belanja & Stok -->
           <div class="mt-4">
             <div class="flex items-start gap-2.5 mb-3">
               <div class="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-500 flex items-center justify-center shrink-0 mt-0.5">
-                ${_SEASONAL_SVG.sparkles}
+                ${_SEASONAL_SVG.pkg}
               </div>
               <div class="min-w-0">
-                <h3 class="seasonal-fintech-title text-[15px] font-bold tracking-tight leading-snug">Perkiraan Restock Cerdas Musiman</h3>
-                <p class="seasonal-fintech-muted text-xs mt-0.5 leading-relaxed">Prediksi belanja akurat agar stok siap dan modal tetap efisien</p>
+                <h3 class="seasonal-fintech-title text-[15px] font-bold tracking-tight leading-snug">Saran Belanja Stok</h3>
+                <p class="seasonal-fintech-muted text-xs mt-0.5 leading-relaxed">Daftar barang yang perlu ditambah, ditahan, atau aman stoknya.</p>
               </div>
             </div>
 
@@ -7878,7 +7978,7 @@
         return `
           <div class="seasonal-fintech-banner-emerald rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-center gap-2">
             ${_SEASONAL_SVG.pkg}
-            <span>Produk favorit mahasiswa berputar cepat. Jaga stok minimal untuk buffer 14 hari.</span>
+            <span>Barang laris terjual cepat. Pastikan stok cukup untuk 14 hari ke depan.</span>
           </div>
           ${visibleItems.map(item => {
             const daysCover = Number(item.days_cover || 0);
@@ -7929,8 +8029,8 @@
 
                 <div class="mt-3">
                   <div class="flex items-center justify-between text-[11px] mb-1.5">
-                    <span class="seasonal-fintech-muted font-medium">Sisa Ketahanan Stok</span>
-                    <span class="seasonal-fintech-sub font-semibold">${daysCover} / 14 hari buffer</span>
+                    <span class="seasonal-fintech-muted font-medium">Perkiraan Cukup</span>
+                    <span class="seasonal-fintech-sub font-semibold">${daysCover} hari (target 14 hari)</span>
                   </div>
                   <div class="seasonal-fintech-track w-full h-2 rounded-full overflow-hidden">
                     <div class="h-full rounded-full transition-all duration-300 ${barClass}" style="width:${coverPct}%"></div>
@@ -8028,7 +8128,7 @@
 
                 <div class="seasonal-fintech-divider mt-3.5 pt-3 flex items-center justify-between gap-3">
                   <div>
-                    <div class="seasonal-fintech-muted text-[11px] font-medium">Modal Dapat Dihemat</div>
+                    <div class="seasonal-fintech-muted text-[11px] font-medium">Nilai Stok Tersimpan</div>
                     <div class="seasonal-fintech-title text-lg font-extrabold tracking-tight mt-0.5">
                       Rp ${(item.capital_tied_up || 0).toLocaleString('id-ID')}
                     </div>
@@ -8431,41 +8531,117 @@
     document.addEventListener('DOMContentLoaded', async () => {
       applyTheme(currentTheme);
       updateDataModeUI();
+      initDashboardTelegramWebApp();
       startRealTimeClock();
       updatePosImageModeUI();
       setupTabNavigation();
       makeScrollableHorizontal(document.querySelector('.tabs-bar'));
       makeScrollableHorizontal(document.querySelector('.pos-cat-chips'));
       makeScrollableHorizontal(document.getElementById('report-subtabs-bar'));
+      makeScrollableHorizontal(document.getElementById('orders-source-tabs'));
 
-      // Categories & POS catalog are primary: load first
-      try { await loadDbCategories(); } catch (e) { console.error('loadDbCategories failed:', e); }
-      try { await loadPosCatalog(); } catch (e) { console.error('loadPosCatalog failed:', e); }
+      const urlParams = new URLSearchParams(window.location.search);
+      const rawTabParam = urlParams.get('tab');
+      const subParam = urlParams.get('sub');
+      const actionParam = urlParams.get('action');
+      const isFocusedMode = urlParams.get('focused') === '1' && Boolean(rawTabParam || actionParam);
 
-      // Safe background loads so no single background failure interrupts POS or UI
-      try { await loadDashboardData(); } catch (e) { console.error('loadDashboardData failed:', e); }
-      try { await loadProductAnalyticsList(); } catch (e) { console.error('loadProductAnalyticsList failed:', e); }
-      try { await loadFinancialLedger(); } catch (e) { console.error('loadFinancialLedger failed:', e); }
-      try { await loadSeasonalAnalytics(); } catch (e) { console.error('loadSeasonalAnalytics failed:', e); }
-      try { await loadStoreScheduleData(); } catch (e) { console.error('loadStoreScheduleData failed:', e); }
-      try { await loadOnlineOrders(); } catch (e) { console.error('loadOnlineOrders failed:', e); }
-      try { await loadRecentPosTransactions(); } catch (e) { console.error('loadRecentPosTransactions failed:', e); }
-      try { await loadStoreQrisData(); } catch (e) { console.error('loadStoreQrisData failed:', e); }
-      try { await loadPeakHoursChart(); } catch (e) { console.error('loadPeakHoursChart failed:', e); }
-      try { await loadKasirChatThreads(); } catch (e) { console.error('loadKasirChatThreads failed:', e); }
+      const TAB_ALIAS_MAP = {
+        analisis: 'ringkasan',
+        transaksi: 'pesanan',
+        jadwal: 'ringkasan'
+      };
+      const targetTab = TAB_ALIAS_MAP[rawTabParam] || rawTabParam || (actionParam ? 'stok' : 'pos');
+
+      const FOCUSED_TITLES = {
+        pos: 'Kasir POS',
+        pesanan: 'Daftar Pesanan',
+        chat: 'Chat Pelanggan',
+        stok: actionParam === 'ocr' ? 'Tambah via Foto' : (actionParam === 'excel' ? 'Spreadsheet Excel' : 'Kelola Stok'),
+        qris: 'QRIS Toko',
+        kasir: 'Kelola Kasir',
+        ringkasan: subParam === 'siklus' ? 'Jadwal & Restok' : 'Laporan Toko'
+      };
+
+      if (isFocusedMode) {
+        document.body.classList.add('focused-mode');
+        const focusLbl = document.getElementById('focused-mode-label');
+        if (focusLbl) focusLbl.textContent = FOCUSED_TITLES[targetTab] || 'Menu Mini App';
+
+        // Aktifkan tab target langsung sebelum fetch sehingga tidak menunggu modul lain
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.querySelector(`.tab-btn[data-tab="${targetTab}"]`)?.classList.add('active');
+        document.getElementById(`tab-${targetTab}`)?.classList.add('active');
+        if (targetTab === 'ringkasan' && subParam) {
+          switchReportSubTab(subParam);
+        }
+
+        // Hanya muat API yang benar-benar diperlukan di mode fokus ini
+        try { await loadDashboardData(); } catch (e) { console.error('loadDashboardData failed:', e); }
+
+        if (targetTab === 'stok') {
+          try { await loadDbCategories(); } catch (e) { console.error('loadDbCategories failed:', e); }
+          try { await loadPosCatalog(); } catch (e) { console.error('loadPosCatalog failed:', e); }
+          try { await loadStockChart(); } catch (e) { console.error('loadStockChart failed:', e); }
+          if (actionParam === 'ocr') openOcrPhotoModal();
+          else if (actionParam === 'excel') openSpreadsheetModal();
+        } else if (targetTab === 'ringkasan') {
+          try {
+            await Promise.allSettled([
+              loadFinancialLedger(),
+              loadProductAnalyticsList(),
+              loadSeasonalAnalytics(),
+              loadStoreScheduleData(),
+              loadPeakHoursChart()
+            ]);
+            renderVariantC();
+          } catch (e) { console.error('ringkasan load failed:', e); }
+        } else if (targetTab === 'pesanan') {
+          try { await loadOnlineOrders(); } catch (e) { console.error('loadOnlineOrders failed:', e); }
+        } else if (targetTab === 'chat') {
+          try { await loadKasirChatThreads(); startKasirChatPoll(); } catch (e) { console.error('loadKasirChatThreads failed:', e); }
+        } else if (targetTab === 'qris') {
+          try { await loadStoreQrisData(); } catch (e) { console.error('loadStoreQrisData failed:', e); }
+        } else if (targetTab === 'kasir') {
+          try { await loadKasirList(); } catch (e) { console.error('loadKasirList failed:', e); }
+        } else {
+          try { await loadDbCategories(); } catch (e) { }
+          try { await loadPosCatalog(); } catch (e) { }
+          try { await loadRecentPosTransactions(); } catch (e) { }
+        }
+        return;
+      }
+
+      // Full Mini App mode: load primary catalog & dashboard in parallel, then background tabs in parallel
+      await Promise.allSettled([
+        loadDbCategories(),
+        loadPosCatalog(),
+        loadDashboardData()
+      ]);
+      Promise.allSettled([
+        loadProductAnalyticsList(),
+        loadFinancialLedger(),
+        loadSeasonalAnalytics(),
+        loadStoreScheduleData(),
+        loadOnlineOrders(),
+        loadRecentPosTransactions(),
+        loadStoreQrisData(),
+        loadPeakHoursChart(),
+        loadKasirChatThreads()
+      ]);
       setInterval(() => {
+        if (document.body.classList.contains('focused-mode')) return;
         const chatTabActive = document.getElementById('tab-chat')?.classList.contains('active');
         if (!chatTabActive) loadKasirChatThreads();
       }, 8000);
 
-      // Check URL query parameters (e.g. ?tab=stok&action=ocr atau ?action=excel)
-      const urlParams = new URLSearchParams(window.location.search);
-      const tabParam = urlParams.get('tab');
-      const actionParam = urlParams.get('action');
-      if (tabParam) {
-        const mappedTab = (tabParam === 'analisis') ? 'ringkasan' : tabParam;
-        const targetTabBtn = document.querySelector(`.tab-btn[data-tab="${mappedTab}"]`);
+      if (rawTabParam) {
+        const targetTabBtn = document.querySelector(`.tab-btn[data-tab="${targetTab}"]`);
         if (targetTabBtn) targetTabBtn.click();
+      }
+      if (targetTab === 'ringkasan' && subParam) {
+        switchReportSubTab(subParam);
       }
       if (actionParam === 'ocr') {
         openOcrPhotoModal();
@@ -8473,6 +8649,11 @@
         openSpreadsheetModal();
       }
     });
+
+    function openFullMiniApp() {
+      // Arahkan langsung ke Mini App Dashboard utuh (bukan mode pecahan)
+      window.location.href = 'dashboard.html';
+    }
 
     const REPORT_SUB_DESCRIPTIONS = {
       keuangan: 'Unduh laporan Excel dan cek ringkasan omzet serta perkiraan laba toko.',
@@ -9369,19 +9550,53 @@
       renderOnlineOrders();
     }
 
+    let currentOrderSourceTab = 'customer'; // 'customer' | 'kasir'
+
+    function switchOrderSourceTab(source) {
+      currentOrderSourceTab = (source === 'kasir') ? 'kasir' : 'customer';
+      document.querySelectorAll('#orders-source-tabs .report-subtab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.orderSource === currentOrderSourceTab);
+      });
+      renderOnlineOrders();
+    }
+
+    function openOrderCustomerChat(customerTgId, customerName) {
+      const chatTabBtn = document.querySelector('.tab-btn[data-tab="chat"]');
+      if (chatTabBtn) chatTabBtn.click();
+      setTimeout(() => {
+        if (typeof openKasirChatThread === 'function') {
+          openKasirChatThread(customerTgId, customerName || `Pelanggan #${customerTgId}`, 'Pesanan Mini App');
+        }
+      }, 150);
+    }
+
     function renderOnlineOrders() {
       const container = document.getElementById('online-orders-list');
       if (!container) return;
-      const orders = cachedOnlineOrders;
+
+      const custOrders = cachedOnlineOrders.filter(o => (o.order_source || 'customer') === 'customer');
+      const kasirOrders = cachedOnlineOrders.filter(o => o.order_source === 'kasir');
+      const elCustCnt = document.getElementById('orders-cust-count');
+      const elKasirCnt = document.getElementById('orders-kasir-count');
+      const topBadge = document.getElementById('orders-count-badge');
+      if (elCustCnt) elCustCnt.textContent = custOrders.length;
+      if (elKasirCnt) elKasirCnt.textContent = kasirOrders.length;
+
+      const orders = (currentOrderSourceTab === 'kasir') ? kasirOrders : custOrders;
+      if (topBadge) topBadge.textContent = orders.length;
 
       if (!orders.length) {
-        container.innerHTML = `<div style="text-align:center; color:var(--text-dim); padding:30px; grid-column:1/-1;">Belum ada pesanan masuk.</div>`;
+        const emptyTitle = (currentOrderSourceTab === 'kasir')
+          ? 'Belum Ada Transaksi Kasir'
+          : 'Belum Ada Pesanan Pelanggan';
+        const emptyDesc = (currentOrderSourceTab === 'kasir')
+          ? 'Transaksi langsung dari menu Kasir POS akan tercatat di sini.'
+          : 'Pesanan dari pelanggan via Telegram Mini App akan otomatis tampil di sini.';
         container.innerHTML = `
           <div class="orders-empty-state-card" style="grid-column: 1 / -1; text-align:center; padding:38px 20px; background:var(--surface2); border:1px dashed var(--border-card); border-radius:var(--radius-lg); margin:10px 0;">
-            <div style="font-size:36px; margin-bottom:10px;">📋</div>
-            <div style="font-size:15px; font-weight:700; color:var(--text); margin-bottom:6px;">Belum Ada Pesanan Masuk</div>
+            <div style="font-size:15px; font-weight:700; color:var(--text); margin-bottom:6px;">${emptyTitle}</div>
             <div style="font-size:12.5px; color:var(--text-dim); max-width:320px; margin:0 auto; line-height:1.5;">
-              Pesanan online dari pelanggan via Telegram Mini App akan otomatis tampil di sini secara real-time.
+              ${emptyDesc}
             </div>
           </div>
         `;
@@ -9390,10 +9605,35 @@
 
       const isGrid = currentOrderViewMode === 'grid';
 
+      const ORDER_STATUS_LABELS = {
+        pending: 'Menunggu Bayar',
+        diproses: 'Perlu Disiapkan',
+        siap_diambil: 'Siap Diambil',
+        completed: 'Sudah Diambil',
+        cancelled: 'Dibatalkan',
+        void: 'Dibatalkan',
+        voided: 'Dibatalkan'
+      };
+
       container.innerHTML = orders.map(o => {
         const items = o.items || [];
         const totalPcs = items.reduce((sum, it) => sum + (Number(it.qty) || 1), 0);
         const displayCode = formatInvoiceCode(o.invoice_no, o.created_at);
+        const isCustomer = (o.order_source || 'customer') === 'customer';
+        const stLower = String(o.status || 'diproses').toLowerCase();
+        const statusText = isCustomer
+          ? (ORDER_STATUS_LABELS[stLower] || o.status)
+          : (stLower === 'completed' ? 'Lunas (POS)' : (ORDER_STATUS_LABELS[stLower] || o.status));
+        const custLabelHtml = (isCustomer && o.customer_name)
+          ? `<div style="font-size:11.5px; color:var(--text-sub); margin-top:2px; font-weight:600;">👤 ${escHtml(o.customer_name)}</div>`
+          : '';
+        const chatBtnHtml = (isCustomer && o.customer_tg_id)
+          ? `<button class="btn-order-act" style="background:rgba(56,189,248,0.16); color:#38bdf8; border:1px solid rgba(56,189,248,0.3);" onclick="openOrderCustomerChat(${Number(o.customer_tg_id)}, '${escKChat(o.customer_name || 'Pelanggan')}')">Chat</button>`
+          : '';
+        const pickupActHtml = isCustomer ? `
+          ${(stLower === 'diproses' || stLower === 'pending') ? `<button class="btn-order-act" style="background:rgba(34,197,94,0.16); color:#4ade80; border:1px solid rgba(34,197,94,0.35);" onclick="updateOrderStatus(${o.id}, 'siap_diambil')">Siap Diambil</button>` : ''}
+          ${(stLower === 'diproses' || stLower === 'siap_diambil') ? `<button class="btn-order-act" style="background:#16a34a; color:#ffffff;" onclick="updateOrderStatus(${o.id}, 'completed')">Konfirmasi Diambil</button>` : ''}
+        ` : '';
 
         if (isGrid) {
           // Tampilan Grid 2 Kolom: Ringkas tanpa nama barang, hanya total barang & kuantitas
@@ -9401,14 +9641,15 @@
             <div class="order-card-box">
               <div class="order-head">
                 <span class="order-inv">${displayCode}</span>
-                <span class="order-badge ${o.status}">${o.status}</span>
+                <span class="order-badge ${stLower}">${escHtml(statusText)}</span>
               </div>
+              ${custLabelHtml}
               <div class="order-grid-summary-text">${items.length} Barang (${totalPcs} pcs)</div>
               <div class="order-foot">
                 <div class="order-total-val">${fmtRp(o.grand_total)}</div>
                 <div class="order-actions-wrap">
-                  ${o.status === 'diproses' || o.status === 'pending' ? `<button class="btn-order-act" style="background:var(--brand-green); color:#000;" onclick="updateOrderStatus(${o.id}, 'siap_diambil')">Siap Diambil</button>` : ''}
-                  ${o.status === 'siap_diambil' ? `<button class="btn-order-act" style="background:#38bdf8; color:#000;" onclick="updateOrderStatus(${o.id}, 'completed')">Selesai</button>` : ''}
+                  ${pickupActHtml}
+                  ${chatBtnHtml}
                   <button class="btn-order-act btn-order-struk" onclick="showReceiptModal('${o.invoice_no}')">Struk</button>
                 </div>
               </div>
@@ -9431,18 +9672,21 @@
         }
         return `
           <div class="order-card-box">
-            <div class="order-head" style="margin-bottom:10px;">
-              <span class="order-inv">${displayCode}</span>
-              <span class="order-badge ${o.status}">${o.status}</span>
+            <div class="order-head" style="margin-bottom:6px;">
+              <div>
+                <span class="order-inv">${displayCode}</span>
+                ${custLabelHtml}
+              </div>
+              <span class="order-badge ${stLower}">${escHtml(statusText)}</span>
             </div>
-            <div class="order-items-snippet" style="margin: 8px 0 12px; padding: 6px 8px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">${itemsText}</div>
+            <div class="order-items-snippet" style="margin: 8px 0 12px; padding: 6px 8px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">${itemsText || '<span style="color:var(--text-dim); font-size:11.5px;">Transaksi cepat kasir (tanpa rincian item)</span>'}</div>
             <div class="order-foot">
               <div>
                 <div class="order-total-val">${fmtRp(o.grand_total)}</div>
               </div>
               <div class="order-actions-wrap">
-                ${o.status === 'diproses' || o.status === 'pending' ? `<button class="btn-order-act" style="background:var(--brand-green); color:#000;" onclick="updateOrderStatus(${o.id}, 'siap_diambil')">Siap Diambil</button>` : ''}
-                ${o.status === 'siap_diambil' ? `<button class="btn-order-act" style="background:#38bdf8; color:#000;" onclick="updateOrderStatus(${o.id}, 'completed')">Selesai</button>` : ''}
+                ${pickupActHtml}
+                ${chatBtnHtml}
                 <button class="btn-order-act btn-order-struk" onclick="showReceiptModal('${o.invoice_no}')">Struk</button>
               </div>
             </div>
@@ -9465,11 +9709,16 @@
           container.className = 'orders-container ' + (currentOrderViewMode === 'grid' ? 'view-grid' : 'view-list');
         }
 
-        const res = await fetch(`${API_BASE}/api/pos/orders?tenant_id=${activeTenantId}`);
+        const res = await fetch(`${API_BASE}/api/pos/orders?tenant_id=${activeTenantId}`, { headers });
         const data = await res.json();
         cachedOnlineOrders = data.orders || [];
 
-        if (countBadge) countBadge.textContent = cachedOnlineOrders.length;
+        if (countBadge) {
+          const activeList = cachedOnlineOrders.filter(o =>
+            currentOrderSourceTab === 'kasir' ? o.order_source === 'kasir' : (o.order_source || 'customer') === 'customer'
+          );
+          countBadge.textContent = activeList.length;
+        }
         renderOnlineOrders();
       } catch (err) {
         const container = document.getElementById('online-orders-list');
@@ -9481,7 +9730,7 @@
       try {
         const res = await fetch(`${API_BASE}/api/pos/orders/${id}/status`, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: headers,
           body: JSON.stringify({ status: newStatus })
         });
         if (res.ok) {
@@ -9851,14 +10100,27 @@
       document.getElementById('edit-prod-modal').classList.add('active');
     }
 
+    function updateEditProdPhotoButtons(hasPhoto) {
+      const uploadBtn = document.getElementById('btn-edit-prod-photo');
+      const removeBtn = document.getElementById('btn-remove-prod-img');
+      if (uploadBtn) {
+        uploadBtn.textContent = hasPhoto ? 'Ganti Foto' : 'Tambah Foto';
+      }
+      if (removeBtn) {
+        removeBtn.style.display = hasPhoto ? 'inline-block' : 'none';
+      }
+    }
+
     function renderEditProdPreview(name, imageUrl) {
       const box = document.getElementById('edit-prod-preview-box');
       if (!box) return;
       if (imageUrl) {
-        box.innerHTML = `<img src="${imageUrl}" alt="${escHtml(name)}" style="width:100%; height:100%; object-fit:cover;" onerror="this.outerHTML='<span class=\'prod-initial-avatar\' style=\'font-size:22px; font-weight:800; color:var(--text-sub);\'>${name.charAt(0).toUpperCase()}</span>'" />`;
+        box.innerHTML = `<img src="${imageUrl}" alt="${escHtml(name)}" style="width:100%; height:100%; object-fit:cover;" onerror="this.outerHTML='<span class=\'prod-initial-avatar\' style=\'font-size:22px; font-weight:800; color:var(--text-sub);\'>${escHtml(name.charAt(0).toUpperCase())}</span>'" />`;
+        updateEditProdPhotoButtons(true);
       } else {
         const initial = (name || 'P').charAt(0).toUpperCase();
-        box.innerHTML = `<span class="prod-initial-avatar" style="font-size:22px; font-weight:800; color:var(--text-sub);">${initial}</span>`;
+        box.innerHTML = `<span class="prod-initial-avatar" style="font-size:22px; font-weight:800; color:var(--text-sub);">${escHtml(initial)}</span>`;
+        updateEditProdPhotoButtons(false);
       }
     }
 
@@ -9867,6 +10129,7 @@
       if (!file) return;
       selectedEditProdFile = file;
       document.getElementById('edit-prod-file-hint').textContent = `Foto baru: ${file.name}`;
+      updateEditProdPhotoButtons(true);
 
       const reader = new FileReader();
       reader.onload = (evt) => {
@@ -9881,7 +10144,9 @@
     function removeEditProdImage() {
       selectedEditProdFile = null;
       editProdCurrentImageUrl = "";
-      document.getElementById('edit-prod-file-hint').textContent = 'Foto akan dihapus (kembali ke inisial huruf)';
+      document.getElementById('edit-prod-file-hint').textContent = 'Foto dihapus (kembali ke inisial huruf)';
+      const fileInput = document.getElementById('edit-prod-file-input');
+      if (fileInput) fileInput.value = '';
       const name = document.getElementById('edit-prod-name').value || 'P';
       renderEditProdPreview(name, null);
     }
@@ -9919,8 +10184,15 @@
           const formData = new FormData();
           formData.append('file', selectedEditProdFile);
           formData.append('product_id', id);
+          const uploadHeaders = {
+            'X-Telegram-Init-Data': headers['X-Telegram-Init-Data'],
+            'X-Dev-Role': headers['X-Dev-Role'],
+            'X-Tenant-Id': String(activeTenantId),
+            'ngrok-skip-browser-warning': 'true'
+          };
           const upRes = await fetch(`${API_BASE}/api/mini/upload-image`, {
             method: 'POST',
+            headers: uploadHeaders,
             body: formData
           });
           const upData = await upRes.json();
@@ -9942,7 +10214,7 @@
 
         let res = await fetch(`${API_BASE}/api/mini/product/${id}`, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: headers,
           body: JSON.stringify(payload)
         });
         let data = await res.json().catch(() => ({}));
@@ -9954,7 +10226,7 @@
           payload.allow_duplicate = true;
           res = await fetch(`${API_BASE}/api/mini/product/${id}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: headers,
             body: JSON.stringify(payload)
           });
           data = await res.json().catch(() => ({}));
@@ -10480,6 +10752,13 @@
     document.addEventListener('DOMContentLoaded', () => {
       renderVariantC();
     });
+
+    // Mencegah angka pada input number berubah tidak sengaja saat gulir mouse/touchpad
+    document.addEventListener('wheel', () => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'number') {
+        document.activeElement.blur();
+      }
+    }, { passive: true });
 
     async function loadProductAnalyticsList() {
       const list = document.getElementById('pa-list');
@@ -11113,7 +11392,7 @@
         if (skuStatus) skuStatus.style.display = 'none';
         if (stockLabel) stockLabel.textContent = 'Stok Awal';
         if (stockInput) stockInput.placeholder = 'Stok Awal (misal: 10)';
-        if (saveBtn) saveBtn.textContent = 'Simpan ke Database';
+        if (saveBtn) saveBtn.textContent = 'Simpan';
       }
       validateManualSkuInput(true);
     }

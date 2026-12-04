@@ -201,7 +201,13 @@ async def handle_chat_callback(update: Update, context: ContextTypes.DEFAULT_TYP
                     .order_by(ChatRelayMessage.id.desc())
                     .first()
                 )
-                cust_label = (last_cust.customer_name if last_cust and last_cust.customer_name else f"Pelanggan #{cust_id}")
+                bot_u = db.query(BotUser).filter(BotUser.telegram_id == cust_id).first()
+                cust_label = (
+                    (last_cust.customer_name if last_cust and last_cust.customer_name else None)
+                    or (bot_u.full_name if bot_u and bot_u.full_name else None)
+                    or (f"@{bot_u.username}" if bot_u and bot_u.username else None)
+                    or f"Pelanggan #{cust_id}"
+                )
             finally:
                 db.close()
 

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pesanan Pelanggan — Toko Kelontong</title>
+  <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --bg: #111b27; --card: #1c2738; --surface2: #243247; --border: rgba(255,255,255,0.08);
+      --text: #ffffff; --sub: #94a3b8; --dim: #64748b; --green: #22c55e; --green-dark: #16a34a;
+      --amber: #f59e0b; --blue: #38bdf8; --red: #ef4444;
+    }
+    body.light-mode {
+      --bg: #f1f5f9; --card: #ffffff; --surface2: #f8fafc; --border: rgba(15,23,42,0.1);
+      --text: #0f172a; --sub: #475569; --dim: #64748b;
+    }
+    body { font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 28px; }
+    .app { max-width: 640px; margin: 0 auto; }
+    .hdr { background: var(--card); border-bottom: 1px solid var(--border); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 30; }
+    .hdr-title { font-size: 15px; font-weight: 800; }
+    .hdr-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
+    .btn-full { padding: 7px 12px; border-radius: 9999px; border: 1px solid rgba(34,197,94,0.35); background: rgba(34,197,94,0.14); color: #4ade80; font-size: 11.5px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+    body.light-mode .btn-full { background: #dcfce7; color: #15803d; border-color: #86efac; }
+    .wrap { padding: 12px 14px; }
+    .pills { display: flex; gap: 6px; padding: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; }
+    .pill { flex: 1; border: none; background: transparent; color: var(--sub); font-family: inherit; font-size: 12px; font-weight: 700; padding: 8px 10px; border-radius: 9px; cursor: pointer; }
+    .pill.active { background: var(--green-dark); color: #ffffff; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 10px; }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .inv { font-size: 13.5px; font-weight: 800; }
+    .cust { font-size: 11.5px; color: var(--sub); margin-top: 2px; font-weight: 600; }
+    .badge { font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 9999px; white-space: nowrap; }
+    .b-pending { background: rgba(245,158,11,0.15); color: #fbbf24; }
+    .b-diproses { background: rgba(56,189,248,0.15); color: #38bdf8; }
+    .b-siap_diambil { background: rgba(34,197,94,0.18); color: #4ade80; }
+    .b-completed { background: rgba(148,163,184,0.15); color: var(--sub); }
+    .b-cancelled { background: rgba(239,68,68,0.15); color: #f87171; }
+    .items { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
+    .item-row { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; gap: 8px; }
+    .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .total { font-size: 14.5px; font-weight: 800; color: var(--green); }
+    .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn { border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: inherit; font-size: 11.5px; font-weight: 700; padding: 7px 11px; border-radius: 9px; cursor: pointer; }
+    .btn-primary { background: var(--green-dark); border-color: var(--green-dark); color: #ffffff; }
+    .btn-ready { background: rgba(34,197,94,0.16); border-color: rgba(34,197,94,0.35); color: #4ade80; }
+    .empty { text-align: center; padding: 36px 18px; background: var(--card); border: 1px dashed var(--border); border-radius: 14px; color: var(--sub); font-size: 12.5px; line-height: 1.5; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
+    .modal-bg.active { display: flex; }
+    .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; width: 100%; max-width: 360px; text-align: center; }
+    .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; border: 1px solid rgba(255,255,255,0.15); padding: 9px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; z-index: 90; display: none; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+  <div class="app">
+    <header class="hdr">
+      <div>
+        <div class="hdr-title">Daftar Pesanan Pelanggan</div>
+        <div class="hdr-sub" id="store-sub">Memuat toko...</div>
+      </div>
+      <a href="dashboard.html" class="btn-full">Aplikasi Utuh ↗</a>
+    </header>
+
+    <main class="wrap">
+      <div class="pills">
+        <button type="button" class="pill active" data-filter="active" onclick="setFilter('active')">Belum Diambil (<span id="cnt-active">0</span>)</button>
+        <button type="button" class="pill" data-filter="completed" onclick="setFilter('completed')">Sudah Diambil (<span id="cnt-done">0</span>)</button>
+        <button type="button" class="pill" data-filter="all" onclick="setFilter('all')">Semua</button>
+      </div>
+      <div id="orders-list" class="empty">Memuat pesanan pelanggan...</div>
+    </main>
+  </div>
+
+  <div class="modal-bg" id="receipt-modal" onclick="if(event.target===this)this.classList.remove('active')">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <b style="font-size:14px;">Struk Pesanan</b>
+        <button class="btn" onclick="document.getElementById('receipt-modal').classList.remove('active')">Tutup</button>
+      </div>
+      <img id="receipt-img" src="" alt="Struk" style="width:100%; border-radius:8px; background:#fff;" />
+    </div>
+  </div>
+
+  <script>
+    if (localStorage.getItem('theme_mode') === 'light') document.body.classList.add('light-mode');
+    let tg = null;
+    const API_BASE = window.location.origin;
+    const activeTenantId = (localStorage.getItem('pos_data_mode') === 'asli') ? 3 : 2;
+    const currentRole = localStorage.getItem('active_role') || 'owner';
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-Telegram-Init-Data': 'role=' + currentRole,
+      'X-Dev-Role': currentRole,
+      'X-Tenant-Id': String(activeTenantId),
+      'ngrok-skip-browser-warning': 'true'
+    };
+
+    let allOrders = [];
+    let currentFilter = 'active';
+    const STATUS_TEXT = {
+      pending: 'Menunggu Bayar',
+      diproses: 'Perlu Disiapkan',
+      siap_diambil: 'Siap Diambil',
+      completed: 'Sudah Diambil',
+      cancelled: 'Dibatalkan',
+      void: 'Dibatalkan'
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => { el.style.display = 'none'; }, 2800);
+    }
+    function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function fmtRp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
+    function fmtInv(inv, dt) {
+      if (!inv) return '#INV';
+      const m = inv.match(/TRX-(\d{4})(\d{2})(\d{2})-(\d+)/);
+      return m ? `#${m[3]}${m[2]}-${m[4]}` : `#${inv}`;
+    }
+    function setFilter(f) {
+      currentFilter = f;
+      document.querySelectorAll('.pill').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
+      renderOrders();
+    }
+
+    async function loadOrders() {
+      try {
+        const res = await fetch(`${API_BASE}/api/pos/orders?tenant_id=${activeTenantId}&source=customer&limit=50`, { headers });
+        const data = await res.json();
+        allOrders = data.orders || [];
+        renderOrders();
+      } catch (e) {
+        document.getElementById('orders-list').innerHTML = `<div class="empty">Gagal memuat pesanan.</div>`;
+      }
+    }
+
+    function renderOrders() {
+      const activeList = allOrders.filter(o => ['pending', 'diproses', 'siap_diambil'].includes((o.status || '').toLowerCase()));
+      const doneList = allOrders.filter(o => (o.status || '').toLowerCase() === 'completed');
+      document.getElementById('cnt-active').textContent = activeList.length;
+      document.getElementById('cnt-done').textContent = doneList.length;
+
+      const list = currentFilter === 'active' ? activeList : (currentFilter === 'completed' ? doneList : allOrders);
+      const box = document.getElementById('orders-list');
+      if (!list.length) {
+        box.innerHTML = `<div class="empty">Belum ada pesanan pada kategori ini.</div>`;
+        return;
+      }
+      box.innerHTML = list.map(o => {
+        const st = (o.status || 'diproses').toLowerCase();
+        const itemsHtml = (o.items || []).map(it => `
+          <div class="item-row">
+            <span>${esc(it.name)}</span>
+            <b style="color:var(--green);">x${it.qty}</b>
+          </div>
+        `).join('');
+        return `
+          <div class="card">
+            <div class="card-top">
+              <div>
+                <div class="inv">${esc(fmtInv(o.invoice_no, o.created_at))}</div>
+                ${o.customer_name ? `<div class="cust">👤 ${esc(o.customer_name)} • ${esc(o.created_at)}</div>` : `<div class="cust">${esc(o.created_at)}</div>`}
+              </div>
+              <span class="badge b-${esc(st)}">${esc(STATUS_TEXT[st] || o.status)}</span>
+            </div>
+            <div class="items">${itemsHtml || '<div class="item-row"><span>(Tanpa rincian)</span></div>'}</div>
+            <div class="foot">
+              <div class="total">${fmtRp(o.grand_total)}</div>
+              <div class="acts">
+                ${(st === 'pending' || st === 'diproses') ? `<button class="btn btn-ready" onclick="setStatus(${o.id}, 'siap_diambil')">Siap Diambil</button>` : ''}
+                ${(st === 'diproses' || st === 'siap_diambil') ? `<button class="btn btn-primary" onclick="setStatus(${o.id}, 'completed')">Konfirmasi Diambil</button>` : ''}
+                <button class="btn" onclick="openReceipt('${esc(o.invoice_no)}')">Struk</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function setStatus(id, status) {
+      try {
+        const res = await fetch(`${API_BASE}/api/pos/orders/${id}/status`, {
+          method: 'PUT', headers, body: JSON.stringify({ status })
+        });
+        if (res.ok) {
+          showToast(status === 'completed' ? 'Dikonfirmasi diambil & stok berkurang!' : 'Status diperbarui ke Siap Diambil');
+          await loadOrders();
+        } else {
+          showToast('Gagal memperbarui status.');
+        }
+      } catch (e) { showToast('Koneksi gagal.'); }
+    }
+
+    function openReceipt(inv) {
+      document.getElementById('receipt-img').src = `${API_BASE}/api/receipt/${encodeURIComponent(inv)}`;
+      document.getElementById('receipt-modal').classList.add('active');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      tg = window.Telegram?.WebApp;
+      if (tg) { tg.ready(); tg.expand(); if (tg.initData) headers['X-Telegram-Init-Data'] = tg.initData; }
+      document.getElementById('store-sub').textContent = 'Pesanan Ambil Mandiri';
+      loadOrders();
+    });
+  </script>
+</body>
+</html>

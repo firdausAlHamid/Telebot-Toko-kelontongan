@@ -276,9 +276,17 @@ def restore_sale_stock(db, trx, notes="Void", created_by=None):
     return True
 
 
+def is_customer_pickup_transaction(trx) -> bool:
+    """True for Mini App customer orders awaiting physical pickup (stock cut on cashier confirmation)."""
+    pm = (getattr(trx, "payment_method", None) or "").lower()
+    return ("ambil mandiri" in pm) or ("delivery" in pm) or ("online" in pm)
+
+
 def settle_qris_paid(order_id, paid_at=None):
     """
-    Mark a QRIS order paid, complete the linked transaction, and deduct stock.
+    Mark a QRIS order paid.
+    Direct POS sales are completed and deduct stock immediately.
+    Customer online pickup orders move to 'diproses' without cutting stock until cashier confirms pickup.
     Idempotent. Returns a result dict.
     """
     db = SessionLocal()
@@ -295,8 +303,12 @@ def settle_qris_paid(order_id, paid_at=None):
         if qris_trx.invoice_no:
             trx = db.query(Transaction).filter(Transaction.invoice_no == qris_trx.invoice_no).first()
             if trx and (trx.status or "") not in VOID_STATUSES:
-                trx.status = "completed"
-                apply_sale_stock(db, trx, notes="Sale (QRIS paid)", created_by=trx.user_id, strict=False)
+                if is_customer_pickup_transaction(trx):
+                    if (trx.status or "").lower() == "pending":
+                        trx.status = "diproses"
+                else:
+                    trx.status = "completed"
+                    apply_sale_stock(db, trx, notes="Sale (QRIS paid)", created_by=trx.user_id, strict=False)
 
         db.commit()
         return {

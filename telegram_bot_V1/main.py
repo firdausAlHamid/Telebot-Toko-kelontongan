@@ -83,6 +83,7 @@ from chat_relay_handlers import (
     handle_chat_relay_message,
     start_customer_chat_mode,
 )
+from inline_menu_handlers import handle_inline_menu_callback
 import math
 import datetime
 import os
@@ -656,11 +657,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text = (
             f"👋 Halo, *{tg_user.first_name}*!\n\n"
             f"Selamat datang di *Toko Kelontong* 🏪\n"
-            f"Kini Anda dapat berbelanja kebutuhan sehari-hari dengan praktis melalui **Telegram Mini App**!\n\n"
-            f"👇 *Pilih menu di bawah ini untuk membuka Mini App:*\n"
-            f"• 🛍️ *Buka Toko*: Etalase katalog belanja\n"
-            f"• 📷 *Tambah via Foto*: Input cepat produk dari foto catatan (AI OCR)\n"
-            f"• 📊 *Spreadsheet Excel*: Kelola stok massal via Excel / CSV\n\n"
+            f"Silakan belanja lewat etalase toko atau cek status pesanan dan chat kasir langsung di sini:\n\n"
+            f"• 🛍️ *Buka Toko*: Lihat katalog lengkap & pesan mandiri\n"
+            f"• 💬 *Chat Kasir*: Tanya stok/pesanan langsung lewat chat\n"
+            f"• 📦 *Status Pesanan*: Cek pesanan Anda cepat di chat\n\n"
             f"━━━━━━━━━━━━━━━━━━━━\n"
             f"🔑 _Jika Anda adalah Pemilik Toko (Owner) atau Kasir, ketik token Anda di sini untuk mengaktifkan akses staf._"
         )
@@ -680,11 +680,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         f"👋 Halo, *{tg_user.first_name}*!\n"
         f"🏪 Toko: *{store_name}*\n\n"
-        f"Silakan pilih menu Mini App di bawah ini:\n"
-        f"• 🛍️ *Buka Toko*: Etalase belanja mandiri pelanggan\n"
-        f"• 📷 *Tambah via Foto*: Input produk instan dari catatan kertas (AI OCR)\n"
-        f"• 📊 *Spreadsheet Excel*: Unduh template & upload stok massal\n"
-        f"• 📦 *Stok & Produk*: Manajemen barang & harga",
+        f"Pilih *menu cepat langsung di chat* (omzet, pesanan masuk, stok kritis, chat pelanggan), "
+        f"buka *Mini-Web khusus fitur*, atau jalankan *Kasir (POS) Utuh*:",
         parse_mode="Markdown",
         reply_markup=build_main_menu_keyboard(user_id=user_id)
     )
@@ -1580,6 +1577,8 @@ if __name__ == "__main__":
 
     # Customer <-> Cashier chat relay callbacks
     app.add_handler(CallbackQueryHandler(handle_chat_callback, pattern="^chat_"))
+    # Native Telegram inline quick menu & action callbacks
+    app.add_handler(CallbackQueryHandler(handle_inline_menu_callback, pattern="^(tg_quick_|tg_order_set_|tg_restock_|tg_toggle_store|tg_store_set_|tg_miniweb_menu|cust_quick_)"))
     # Voice confirmation callback handler (must be before generic button_click)
     app.add_handler(CallbackQueryHandler(handle_voice_callback, pattern="^vc_"))
     # Transaction detail callback handler

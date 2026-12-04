@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Laporan Toko — Toko Kelontong</title>
+  <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #111b27; --card: #1c2738; --surface2: #243247; --border: rgba(255,255,255,0.08);
+      --text: #ffffff; --sub: #94a3b8; --green: #22c55e; --green-dark: #16a34a; --amber: #f59e0b; --red: #ef4444;
+    }
+    body.light-mode {
+      --bg: #f1f5f9; --card: #ffffff; --surface2: #f8fafc; --border: rgba(15,23,42,0.1);
+      --text: #0f172a; --sub: #475569;
+    }
+    body { font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 30px; }
+    .app { max-width: 640px; margin: 0 auto; }
+    .hdr { background: var(--card); border-bottom: 1px solid var(--border); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 30; }
+    .hdr-title { font-size: 15px; font-weight: 800; }
+    .hdr-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
+    .btn-full { padding: 7px 12px; border-radius: 9999px; border: 1px solid rgba(34,197,94,0.35); background: rgba(34,197,94,0.14); color: #4ade80; font-size: 11.5px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+    body.light-mode .btn-full { background: #dcfce7; color: #15803d; border-color: #86efac; }
+    .wrap { padding: 12px 14px; }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { flex: 0 0 auto; border: none; background: transparent; color: var(--sub); font-family: inherit; font-size: 12px; font-weight: 700; padding: 8px 12px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+    .tab.active { background: var(--green-dark); color: #ffffff; }
+    .desc { font-size: 12px; color: var(--sub); padding: 9px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 12px; }
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--sub); font-weight: 700; }
+    .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 7px; font-size: 12px; }
+    .btn { border: 1px solid var(--border); background: var(--green-dark); color: #fff; font-family: inherit; font-size: 12px; font-weight: 700; padding: 8px 12px; border-radius: 9px; cursor: pointer; }
+    .inp { height: 38px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: inherit; font-size: 12.5px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hdr">
+      <div>
+        <div class="hdr-title" id="page-title">Laporan Penjualan Toko</div>
+        <div class="hdr-sub" id="store-sub">Memuat toko...</div>
+      </div>
+      <a href="dashboard.html" class="btn-full">Aplikasi Utuh ↗</a>
+    </header>
+
+    <main class="wrap">
+      <div class="tabs" id="rep-tabs">
+        <button type="button" class="tab active" data-sub="keuangan" onclick="showSub('keuangan')">Keuangan</button>
+        <button type="button" class="tab" data-sub="sku" onclick="showSub('sku')">Stok &amp; Laris</button>
+        <button type="button" class="tab" data-sub="siklus" onclick="showSub('siklus')">Jadwal &amp; Restok</button>
+        <button type="button" class="tab" data-sub="jamsibuk" onclick="showSub('jamsibuk')">Jam Ramai</button>
+      </div>
+      <div id="sub-desc" class="desc">Unduh laporan Excel dan cek ringkasan omzet serta perkiraan laba toko.</div>
+
+      <section id="pane-keuangan">
+        <div class="card" style="display:flex; gap:8px; align-items:center;">
+          <select id="exp-period" class="inp" style="flex:1;">
+            <option value="today">Hari Ini</option>
+            <option value="7d">7 Hari Terakhir</option>
+            <option value="30d" selected>30 Hari Terakhir</option>
+            <option value="month">Bulan Ini</option>
+            <option value="all">Semua Periode</option>
+          </select>
+          <button type="button" class="btn" onclick="exportExcel()">Unduh Excel</button>
+        </div>
+        <div class="card tbl-wrap">
+          <table>
+            <thead><tr><th>Periode</th><th style="text-align:right;">Trx</th><th style="text-align:right;">Omzet</th><th style="text-align:right;">Est. Laba</th></tr></thead>
+            <tbody id="ledger-body"><tr><td colspan="4" style="text-align:center;">Memuat...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="pane-sku" style="display:none;">
+        <div class="card" id="sku-list">Memuat barang terlaris...</div>
+      </section>
+
+      <section id="pane-siklus" style="display:none;">
+        <div class="card" id="seasonal-box">Memuat jadwal & saran stok...</div>
+      </section>
+
+      <section id="pane-jamsibuk" style="display:none;">
+        <div class="card" id="peak-box">Memuat jam ramai...</div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    if (localStorage.getItem('theme_mode') === 'light') document.body.classList.add('light-mode');
+    let tg = null;
+    const API_BASE = window.location.origin;
+    const activeTenantId = (localStorage.getItem('pos_data_mode') === 'asli') ? 3 : 2;
+    const currentRole = localStorage.getItem('active_role') || 'owner';
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-Telegram-Init-Data': 'role=' + currentRole,
+      'X-Dev-Role': currentRole,
+      'X-Tenant-Id': String(activeTenantId),
+      'ngrok-skip-browser-warning': 'true'
+    };
+    const DESCS = {
+      keuangan: 'Unduh laporan Excel dan cek ringkasan omzet serta perkiraan laba toko.',
+      sku: 'Lihat barang paling laku, sisa stok, dan perkiraan kapan habis.',
+      siklus: 'Pantau jadwal masa ramai/libur toko serta barang yang disarankan untuk ditambah stoknya.',
+      jamsibuk: 'Jam paling ramai pembeli dalam 30 hari terakhir.'
+    };
+    const loaded = {};
+    function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function fmtRp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
+
+    function showSub(key) {
+      document.querySelectorAll('#rep-tabs .tab').forEach(b => b.classList.toggle('active', b.dataset.sub === key));
+      ['keuangan', 'sku', 'siklus', 'jamsibuk'].forEach(k => {
+        document.getElementById('pane-' + k).style.display = (k === key) ? 'block' : 'none';
+      });
+      document.getElementById('sub-desc').textContent = DESCS[key] || '';
+      loadSubData(key);
+    }
+
+    async function loadSubData(key) {
+      if (loaded[key]) return;
+      loaded[key] = true;
+      if (key === 'keuangan') {
+        const res = await fetch(`${API_BASE}/api/mini/financial-ledger?tenant_id=${activeTenantId}`, { headers });
+        const d = await res.json();
+        document.getElementById('ledger-body').innerHTML = (d.ledger || []).map(r => `
+          <tr><td><b>${esc(r.label)}</b></td><td style="text-align:right;">${r.trx_count}</td><td style="text-align:right; color:var(--green); font-weight:800;">${fmtRp(r.net_revenue)}</td><td style="text-align:right;">${fmtRp(r.est_profit)}</td></tr>
+        `).join('');
+      } else if (key === 'sku') {
+        const res = await fetch(`${API_BASE}/api/mini/product-analytics?tenant_id=${activeTenantId}`, { headers });
+        const d = await res.json();
+        document.getElementById('sku-list').innerHTML = (d.items || []).slice(0, 30).map((it, idx) => `
+          <div class="row">
+            <div><b>#${idx + 1} ${esc(it.name)}</b><div style="font-size:11px; color:var(--sub);">Stok: ${it.stock} • Laku 30h: ${it.qty_30d} pcs</div></div>
+            <div style="text-align:right;"><b style="color:var(--green);">${fmtRp(it.revenue_30d)}</b><div style="font-size:11px; color:var(--sub);">${it.days_cover != null ? it.days_cover.toFixed(1) + ' hr' : 'Stagnan'}</div></div>
+          </div>
+        `).join('') || 'Belum ada data.';
+      } else if (key === 'siklus') {
+        const res = await fetch(`${API_BASE}/api/mini/seasonal-analytics?tenant_id=${activeTenantId}`, { headers });
+        const d = await res.json();
+        const curr = d.current_period || {};
+        const restock = (d.student_restock || []).slice(0, 10).map(it => `
+          <div class="row">
+            <div><b>${esc(it.name)}</b><div style="font-size:11px; color:var(--sub);">Stok: ${it.stock} • Cukup ${it.days_cover} hari</div></div>
+            <b style="color:var(--green);">${it.suggested_order_qty > 0 ? '+' + it.suggested_order_qty + ' pcs' : 'Cukup'}</b>
+          </div>
+        `).join('');
+        document.getElementById('seasonal-box').innerHTML = `
+          <div style="margin-bottom:10px;"><b>${esc(curr.name || 'Periode Aktif')}</b><div style="font-size:11.5px; color:var(--sub);">Target Harian: ${fmtRp(curr.target_daily_revenue)} • Hari Ini: ${fmtRp(curr.today_actual_revenue)}</div></div>
+          <div style="font-size:12.5px; font-weight:800; margin:8px 0;">Saran Belanja Stok</div>
+          ${restock || '<div style="font-size:12px; color:var(--sub);">Semua stok aman.</div>'}
+        `;
+      } else if (key === 'jamsibuk') {
+        const res = await fetch(`${API_BASE}/api/mini/peak-hours?tenant_id=${activeTenantId}&days=30`, { headers });
+        const d = await res.json();
+        const b = d.busiest_hour || {};
+        const topHours = (d.hourly || []).filter(h => h.count > 0).sort((a,b) => b.count - a.count).slice(0, 8);
+        document.getElementById('peak-box').innerHTML = `
+          <div style="margin-bottom:10px;"><b>Jam Teramai: ${esc(b.label || '-')}</b> (${esc(b.period_name || '-')}) — ${b.count || 0} transaksi</div>
+          ${topHours.map(h => `<div class="row"><span>Pukul ${esc(h.label)}</span><b>${h.count} transaksi</b></div>`).join('') || 'Belum ada transaksi.'}
+        `;
+      }
+    }
+
+    function exportExcel() {
+      const p = document.getElementById('exp-period').value;
+      window.open(`${API_BASE}/api/mini/report/export?format=xlsx&period=${encodeURIComponent(p)}&tenant_id=${activeTenantId}&role=${encodeURIComponent(currentRole)}&ngrok-skip-browser-warning=true`, '_blank');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      tg = window.Telegram?.WebApp;
+      if (tg) { tg.ready(); tg.expand(); if (tg.initData) headers['X-Telegram-Init-Data'] = tg.initData; }
+      const sub = new URLSearchParams(window.location.search).get('sub') || 'keuangan';
+      if (sub === 'siklus') document.getElementById('page-title').textContent = 'Jadwal & Restok Toko';
+      document.getElementById('store-sub').textContent = 'Ringkasan & Analisis Toko';
+      showSub(sub);
+    });
+  </script>
+</body>
+</html>

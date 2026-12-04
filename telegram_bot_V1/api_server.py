@@ -33,6 +33,7 @@ from fastapi import (
 )
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel
 import httpx
 
@@ -82,6 +83,9 @@ app = FastAPI(
     version="2.0.0",
 )
 
+# GZip compression shrinks HTML & JSON payloads ~5-8x over ngrok/mobile
+app.add_middleware(GZipMiddleware, minimum_size=500)
+
 # CORS — allow requests from the Mini App and website
 app.add_middleware(
     CORSMiddleware,
@@ -95,10 +99,18 @@ app.add_middleware(
 @app.middleware("http")
 async def disable_cache_for_miniapp(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/miniapp") or request.url.path.startswith("/api"):
+    path = request.url.path
+    if path.startswith("/api"):
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
+        response.headers["ngrok-skip-browser-warning"] = "true"
+    elif path.startswith("/uploads"):
+        response.headers["Cache-Control"] = "public, max-age=86400"
+        response.headers["ngrok-skip-browser-warning"] = "true"
+    elif path.startswith("/miniapp"):
+        # Allow conditional ETag revalidation while keeping HTML fresh
+        response.headers["Cache-Control"] = "no-cache"
         response.headers["ngrok-skip-browser-warning"] = "true"
     return response
 
@@ -135,7 +147,7 @@ class CreateOrderRequest(BaseModel):
     items: list[OrderItemSchema]
     delivery_type: str = "pickup"  # "pickup" or "delivery"
     customer_name: str
-    customer_phone: str
+    customer_phone: str | None = None
     customer_address: str | None = None
     payment_method: str = "cod"   # "cod", "transfer", "qris"
     notes: str | None = None
@@ -2319,12 +2331,17 @@ async def _send_order_notifications(
     req: CreateOrderRequest,
     grand_total: int,
     store_name: str,
-    tenant_owner_id: int | None = None
+    tenant_owner_id: int | None = None,
+    tenant_id: int = 1,
 ):
-    """Send Telegram notifications to customer and store owner upon order creation."""
+    """Send Telegram notifications to customer and store staff/owner with quick chat buttons."""
     if not BOT_TOKEN:
         return
 
+    from chat_relay_handlers import get_store_staff_ids
+    from menu_helpers import get_miniapp_urls
+
+    urls = get_miniapp_urls()
     delivery_label = "🏪 Ambil Mandiri di Toko (Pickup)"
     payment_label = {
         "cod": "💵 Bayar saat Ambil (Tunai/COD)",
@@ -2334,68 +2351,115 @@ async def _send_order_notifications(
 
     item_lines = []
     for it in req.items:
-        item_lines.append(f"▪️ {it.name} x{it.quantity} — Rp{it.price * it.quantity:,}")
+        item_lines.append(f"▪️ {html.escape(str(it.name))} x{it.quantity} — Rp{it.price * it.quantity:,}")
     items_text = "\n".join(item_lines)
 
     # 1. Notify Customer (if telegram user id exists)
     tg_user = req.telegram_user or {}
     customer_tg_id = tg_user.get("id")
+    cust_uname = tg_user.get("username")
     if customer_tg_id:
         cust_msg = (
-            f"🎉 *PESANAN BERHASIL DIBUAT!*\n"
+            f"🎉 <b>PESANAN BERHASIL DIBUAT!</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━\n"
-            f"🧾 No. Invoice: *{trx_no}*\n"
-            f"🏪 Toko: *{store_name}*\n"
-            f"📦 Pengiriman: *{delivery_label}*\n"
-            f"💳 Pembayaran: *{payment_label}*\n\n"
-            f"📋 *Rincian Pesanan:*\n{items_text}\n\n"
-            f"💰 *Total Pembayaran: Rp{grand_total:,}*\n"
+            f"🧾 No. Invoice: <b>{html.escape(str(trx_no))}</b>\n"
+            f"🏪 Toko: <b>{html.escape(str(store_name))}</b>\n"
+            f"📦 Pengiriman: <b>{html.escape(delivery_label)}</b>\n"
+            f"💳 Pembayaran: <b>{html.escape(payment_label)}</b>\n\n"
+            f"📋 <b>Rincian Pesanan:</b>\n{items_text}\n\n"
+            f"💰 <b>Total Pembayaran: Rp{grand_total:,}</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━\n"
         )
         if req.delivery_type == "delivery" and req.customer_address:
-            cust_msg += f"📍 *Alamat Antar:* {req.customer_address}\n"
+            cust_msg += f"📍 <b>Alamat Antar:</b> {html.escape(str(req.customer_address))}\n"
         if req.notes:
-            cust_msg += f"📝 *Catatan:* {req.notes}\n"
-        cust_msg += "\n_Terima kasih telah berbelanja! Pesanan Anda segera disiapkan._"
+            cust_msg += f"📝 <b>Catatan:</b> {html.escape(str(req.notes))}\n"
+        cust_msg += "\n<i>Terima kasih telah berbelanja! Pesanan Anda segera disiapkan.</i>"
+
+        cust_kb = {
+            "inline_keyboard": [[
+                {"text": "💬 Chat Kasir / Toko", "callback_data": f"chat_start_{tenant_id}"}
+            ]]
+        }
 
         async with httpx.AsyncClient(timeout=10.0) as client:
             try:
                 await client.post(
                     f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-                    json={"chat_id": customer_tg_id, "text": cust_msg, "parse_mode": "Markdown"}
+                    json={
+                        "chat_id": customer_tg_id,
+                        "text": cust_msg,
+                        "parse_mode": "HTML",
+                        "reply_markup": cust_kb,
+                    }
                 )
             except Exception as e:
                 logger.error(f"Failed to send customer notification: {e}")
 
-    # 2. Notify Store Owner / Admin
-    recipients = set()
+    # 2. Notify Store Staff (Cashiers & Owner)
+    db = SessionLocal()
+    try:
+        recipients = set(get_store_staff_ids(db, tenant_id))
+    finally:
+        db.close()
     if tenant_owner_id and tenant_owner_id > 0:
-        recipients.add(tenant_owner_id)
+        recipients.add(int(tenant_owner_id))
     if OWNER_TELEGRAM_ID and OWNER_TELEGRAM_ID > 0:
-        recipients.add(OWNER_TELEGRAM_ID)
+        recipients.add(int(OWNER_TELEGRAM_ID))
+
+    contact_parts = []
+    if cust_uname:
+        contact_parts.append(f"@{cust_uname}")
+    if req.customer_phone:
+        contact_parts.append(str(req.customer_phone))
+    contact_str = f" ({html.escape(', '.join(contact_parts))})" if contact_parts else ""
 
     admin_msg = (
-        f"🚨 *PESANAN BARU DARI MINI APP!*\n"
+        f"🚨 <b>PESANAN BARU PELANGGAN!</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"🧾 Invoice: *{trx_no}*\n"
-        f"👤 Pemesan: *{req.customer_name}* ({req.customer_phone})\n"
-        f"📦 Pengiriman: *{delivery_label}*\n"
-        f"💳 Pembayaran: *{payment_label}*\n\n"
-        f"📋 *Item Dipesan:*\n{items_text}\n\n"
-        f"💵 *Total: Rp{grand_total:,}*\n"
+        f"🧾 Invoice: <b>{html.escape(str(trx_no))}</b>\n"
+        f"👤 Pemesan: <b>{html.escape(str(req.customer_name or 'Pelanggan'))}</b>{contact_str}\n"
+        f"📦 Pengiriman: <b>{html.escape(delivery_label)}</b>\n"
+        f"💳 Pembayaran: <b>{html.escape(payment_label)}</b>\n\n"
+        f"📋 <b>Item Dipesan:</b>\n{items_text}\n\n"
+        f"💵 <b>Total: Rp{grand_total:,}</b>\n"
     )
     if req.delivery_type == "delivery" and req.customer_address:
-        admin_msg += f"📍 *Alamat:* {req.customer_address}\n"
+        admin_msg += f"📍 <b>Alamat:</b> {html.escape(str(req.customer_address))}\n"
     if req.notes:
-        admin_msg += f"📝 *Catatan:* {req.notes}\n"
-    admin_msg += f"━━━━━━━━━━━━━━━━━━━━\n_Segera cek dan proses pesanan ini!_"
+        admin_msg += f"📝 <b>Catatan:</b> {html.escape(str(req.notes))}\n"
+    admin_msg += f"━━━━━━━━━━━━━━━━━━━━\n<i>Segera cek dan siapkan pesanan ini!</i>"
+
+    staff_kb_rows = []
+    if customer_tg_id:
+        row1 = [
+            {
+                "text": "💬 Chat Pelanggan",
+                "callback_data": f"chat_reply_{int(customer_tg_id)}_{tenant_id}",
+            }
+        ]
+        pesanan_url = str(urls.get("pesanan") or "")
+        if pesanan_url.startswith("https://"):
+            row1.append({"text": "📋 Kelola Pesanan", "web_app": {"url": pesanan_url}})
+        staff_kb_rows.append(row1)
+    else:
+        pesanan_url = str(urls.get("pesanan") or "")
+        if pesanan_url.startswith("https://"):
+            staff_kb_rows.append([{"text": "📋 Lihat Daftar Pesanan", "web_app": {"url": pesanan_url}}])
+
+    admin_payload_base = {
+        "text": admin_msg,
+        "parse_mode": "HTML",
+    }
+    if staff_kb_rows:
+        admin_payload_base["reply_markup"] = {"inline_keyboard": staff_kb_rows}
 
     async with httpx.AsyncClient(timeout=10.0) as client:
         for chat_id in recipients:
             try:
                 await client.post(
                     f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-                    json={"chat_id": chat_id, "text": admin_msg, "parse_mode": "Markdown"}
+                    json={"chat_id": chat_id, **admin_payload_base},
                 )
             except Exception as e:
                 logger.error(f"Failed to send admin notification to {chat_id}: {e}")
@@ -2445,7 +2509,14 @@ async def mini_store_info(tenant_id: int | None = None):
 
     db.close()
 
-    bot_uname = await _get_bot_username()
+    # Never block /api/mini/store-info on external Telegram getMe network call!
+    bot_uname = _CACHED_BOT_USERNAME
+    if not bot_uname:
+        try:
+            import asyncio
+            asyncio.create_task(_get_bot_username())
+        except Exception:
+            pass
 
     return {
         "tenant_id": tid,
@@ -2461,17 +2532,19 @@ async def mini_store_info(tenant_id: int | None = None):
 
 
 _CACHED_BOT_USERNAME: str | None = None
+_BOT_USERNAME_FETCHING = False
 
 
 async def _get_bot_username() -> str | None:
-    """Lazy-fetch and cache the Telegram bot username via getMe."""
-    global _CACHED_BOT_USERNAME
-    if _CACHED_BOT_USERNAME:
+    """Lazy-fetch and cache the Telegram bot username via getMe in background."""
+    global _CACHED_BOT_USERNAME, _BOT_USERNAME_FETCHING
+    if _CACHED_BOT_USERNAME or _BOT_USERNAME_FETCHING:
         return _CACHED_BOT_USERNAME
     if not BOT_TOKEN:
         return None
+    _BOT_USERNAME_FETCHING = True
     try:
-        async with httpx.AsyncClient(timeout=4.0) as client:
+        async with httpx.AsyncClient(timeout=2.5) as client:
             r = await client.get(f"https://api.telegram.org/bot{BOT_TOKEN}/getMe")
             data = r.json()
             if data.get("ok") and data.get("result", {}).get("username"):
@@ -2479,7 +2552,18 @@ async def _get_bot_username() -> str | None:
                 return _CACHED_BOT_USERNAME
     except Exception:
         pass
+    finally:
+        _BOT_USERNAME_FETCHING = False
     return None
+
+
+@app.on_event("startup")
+async def _warm_bot_username_on_startup():
+    try:
+        import asyncio
+        asyncio.create_task(_get_bot_username())
+    except Exception:
+        pass
 
 
 class CustomerChatRequest(BaseModel):
@@ -3265,14 +3349,8 @@ async def mini_create_order(req: CreateOrderRequest):
 
     db.commit()
 
-    # Cash/COD deduct now; QRIS waits until paid
-    if not is_qris:
-        apply_sale_stock(
-            db, new_trx,
-            notes=f"Pesanan Mini App ({req.delivery_type})",
-            created_by=user_id,
-        )
-        db.commit()
+    # Untuk pesanan pelanggan Mini App (Ambil Mandiri), stok baru dipotong setelah kasir konfirmasi diambil
+    # (Saat pembayaran QRIS / pembuatan pesanan status menjadi 'pending' / 'diproses', belum 'completed')
 
     # Integrasi KlikQRIS Sandbox jika metode bayar adalah QRIS
     qris_info = None
@@ -3353,7 +3431,8 @@ async def mini_create_order(req: CreateOrderRequest):
             req=req,
             grand_total=grand_total,
             store_name=store_name,
-            tenant_owner_id=tenant_owner_id
+            tenant_owner_id=tenant_owner_id,
+            tenant_id=tenant_id,
         )
     except Exception as e:
         logger.error(f"Error sending order notifications: {e}")
@@ -3957,33 +4036,198 @@ async def get_recent_pos_transactions(tenant_id: int | None = None, limit: int =
 # ONLINE ORDERS MANAGEMENT (Khusus Kasir & Owner)
 # ==============================================================================
 
+def _is_customer_online_order(payment_method: str | None) -> bool:
+    pm = (payment_method or "").lower()
+    return ("ambil mandiri" in pm) or ("delivery" in pm) or ("online" in pm)
+
+
 @app.get("/api/pos/orders")
-async def get_pos_online_orders(tenant_id: int | None = None, limit: int = 30):
-    """Daftar pesanan online masuk untuk diproses oleh kasir/owner."""
+async def get_pos_online_orders(tenant_id: int | None = None, limit: int = 30, source: str = "all"):
+    """Daftar pesanan toko (dipisahkan antara pesanan online pelanggan dan transaksi kasir POS)."""
     db = SessionLocal()
+    try:
+        tid = tenant_id or 2
+        one_month_ago = datetime.now() - timedelta(days=30)
+        src_filter = (source or "all").strip().lower()
+
+        customer_cond = (
+            Transaction.payment_method.ilike("%ambil mandiri%")
+            | Transaction.payment_method.ilike("%delivery%")
+            | Transaction.payment_method.ilike("%online%")
+        )
+
+        orders = []
+        if src_filter in ("all", "customer"):
+            cust_q = (
+                db.query(Transaction)
+                .filter(
+                    Transaction.tenant_id == tid,
+                    Transaction.created_at >= one_month_ago,
+                    customer_cond,
+                )
+                .order_by(desc(Transaction.created_at))
+                .limit(limit)
+                .all()
+            )
+            orders.extend(cust_q)
+
+        if src_filter in ("all", "kasir"):
+            kasir_q = (
+                db.query(Transaction)
+                .filter(
+                    Transaction.tenant_id == tid,
+                    Transaction.created_at >= one_month_ago,
+                    ~customer_cond,
+                )
+                .order_by(desc(Transaction.created_at))
+                .limit(limit)
+                .all()
+            )
+            orders.extend(kasir_q)
+
+        orders.sort(key=lambda x: x.created_at or datetime.min, reverse=True)
+
+        # Resolve customer names for orders with telegram user_id
+        user_ids = {int(o.user_id) for o in orders if o.user_id and int(o.user_id) > 0}
+        name_map = {}
+        if user_ids:
+            bot_users = db.query(BotUser).filter(BotUser.telegram_id.in_(list(user_ids))).all()
+            for bu in bot_users:
+                name_map[int(bu.telegram_id)] = bu.full_name or (f"@{bu.username}" if bu.username else None)
+            missing_ids = [uid for uid in user_ids if not name_map.get(uid)]
+            if missing_ids:
+                relays = (
+                    db.query(ChatRelayMessage)
+                    .filter(
+                        ChatRelayMessage.customer_telegram_id.in_(missing_ids),
+                        ChatRelayMessage.customer_name.isnot(None),
+                    )
+                    .order_by(desc(ChatRelayMessage.id))
+                    .all()
+                )
+                for rm in relays:
+                    cid = int(rm.customer_telegram_id)
+                    if cid not in name_map and rm.customer_name:
+                        name_map[cid] = rm.customer_name
+
+        results = []
+        for o in orders:
+            items = db.query(TransactionItem).filter(TransactionItem.transaction_id == o.id).all()
+            order_source = "customer" if _is_customer_online_order(o.payment_method) else "kasir"
+            uid = int(o.user_id) if o.user_id else 0
+            results.append({
+                "id": o.id,
+                "invoice_no": o.invoice_no or f"INV-{o.id:06d}",
+                "payment_method": o.payment_method,
+                "grand_total": o.grand_total or o.subtotal or 0,
+                "status": o.status or "completed",
+                "order_source": order_source,
+                "customer_tg_id": uid if order_source == "customer" and uid > 0 else None,
+                "customer_name": name_map.get(uid) if order_source == "customer" and uid > 0 else None,
+                "created_at": o.created_at.strftime("%d/%m/%Y %H:%M") if o.created_at else "-",
+                "items": [{"name": it.product_name, "qty": it.quantity, "price": it.unit_price} for it in items]
+            })
+
+        return {
+            "orders": results
+        }
+    finally:
+        db.close()
+
+
+@app.get("/api/mini/customer/orders")
+async def mini_customer_orders(
+    request: Request,
+    tenant_id: int | None = None,
+    invoices: str | None = None,
+    limit: int = 30,
+):
+    """Daftar produk & pesanan pelanggan dikelompokkan berdasarkan status pengambilan (belum diambil vs sudah diambil)."""
     tid = tenant_id or 2
-    # Hanya tampilkan pesanan dalam 1 bulan terakhir (30 hari terakhir)
-    one_month_ago = datetime.now() - timedelta(days=30)
-    orders = db.query(Transaction).filter(
-        Transaction.tenant_id == tid,
-        Transaction.created_at >= one_month_ago
-    ).order_by(desc(Transaction.created_at)).limit(limit).all()
+    init_data = request.headers.get("X-Telegram-Init-Data") or request.query_params.get("init_data", "")
+    tg_uid = None
+    if init_data:
+        try:
+            tg_user = validate_telegram_init_data(init_data)
+            if tg_user and tg_user.get("id"):
+                tg_uid = int(tg_user["id"])
+        except Exception:
+            tg_uid = None
 
-    results = []
-    for o in orders:
-        items = db.query(TransactionItem).filter(TransactionItem.transaction_id == o.id).all()
-        results.append({
-            "id": o.id,
-            "invoice_no": o.invoice_no or f"INV-{o.id:06d}",
-            "payment_method": o.payment_method,
-            "grand_total": o.grand_total or o.subtotal or 0,
-            "status": o.status or "completed",
-            "created_at": o.created_at.strftime("%d/%m/%Y %H:%M") if o.created_at else "-",
-            "items": [{"name": it.product_name, "qty": it.quantity, "price": it.unit_price} for it in items]
-        })
+    inv_list = [x.strip() for x in (invoices or "").split(",") if x.strip()][:30]
+    customer_cond = (
+        Transaction.payment_method.ilike("%ambil mandiri%")
+        | Transaction.payment_method.ilike("%delivery%")
+        | Transaction.payment_method.ilike("%online%")
+    )
 
-    db.close()
-    return {"orders": results}
+    db = SessionLocal()
+    try:
+        q = db.query(Transaction).filter(
+            Transaction.tenant_id == tid,
+            customer_cond,
+        )
+        if tg_uid and inv_list:
+            q = q.filter((Transaction.user_id == tg_uid) | (Transaction.invoice_no.in_(inv_list)))
+        elif tg_uid:
+            q = q.filter(Transaction.user_id == tg_uid)
+        elif inv_list:
+            q = q.filter(Transaction.invoice_no.in_(inv_list))
+        else:
+            return {"belum_diambil": [], "sudah_diambil": [], "dibatalkan": [], "orders": []}
+
+        rows = q.order_by(desc(Transaction.created_at)).limit(limit).all()
+
+        STATUS_LABELS = {
+            "pending": "Menunggu Pembayaran",
+            "diproses": "Sedang Disiapkan",
+            "siap_diambil": "Siap Diambil di Toko",
+            "completed": "Sudah Diambil",
+            "cancelled": "Dibatalkan",
+            "void": "Dibatalkan",
+            "voided": "Dibatalkan",
+        }
+        belum_diambil = []
+        sudah_diambil = []
+        dibatalkan = []
+        all_orders = []
+
+        for o in rows:
+            st = (o.status or "diproses").lower()
+            if st in ("completed",):
+                pickup_state = "sudah_diambil"
+            elif st in ("cancelled", "void", "voided"):
+                pickup_state = "dibatalkan"
+            else:
+                pickup_state = "belum_diambil"
+
+            items = db.query(TransactionItem).filter(TransactionItem.transaction_id == o.id).all()
+            entry = {
+                "id": o.id,
+                "invoice_no": o.invoice_no or f"INV-{o.id:06d}",
+                "grand_total": o.grand_total or o.subtotal or 0,
+                "status": st,
+                "status_label": STATUS_LABELS.get(st, st),
+                "pickup_state": pickup_state,
+                "created_at": o.created_at.strftime("%d/%m/%Y %H:%M") if o.created_at else "-",
+                "items": [{"name": it.product_name, "qty": it.quantity, "price": it.unit_price} for it in items],
+            }
+            all_orders.append(entry)
+            if pickup_state == "sudah_diambil":
+                sudah_diambil.append(entry)
+            elif pickup_state == "dibatalkan":
+                dibatalkan.append(entry)
+            else:
+                belum_diambil.append(entry)
+
+        return {
+            "belum_diambil": belum_diambil,
+            "sudah_diambil": sudah_diambil,
+            "dibatalkan": dibatalkan,
+            "orders": all_orders,
+        }
+    finally:
+        db.close()
 
 
 @app.put("/api/pos/orders/{trx_id}/status")
@@ -4002,32 +4246,41 @@ async def update_pos_order_status(
     old_status = (trx.status or "").lower()
     new_status = (req.status or "").lower()
 
-    # Restorasi stok barang jika kasir membatalkan pesanan online (Bug Retur Stok Fix)
+    stock_deducted = False
     if new_status == "cancelled" and old_status != "cancelled":
+        # Kembalikan stok hanya jika sebelumnya sudah pernah terpotong
         restored = restore_sale_stock(
             db, trx,
             notes=f"Pembatalan Pesanan Online #{trx.id} oleh {current_user.role}",
             created_by=current_user.telegram_id,
         )
         logger.info(f"Pesanan #{trx_id} dibatalkan oleh {current_user.telegram_id} ({current_user.role}). Stok diretur: {restored}")
-    elif old_status == "cancelled" and new_status != "cancelled":
-        # Jika kasir mengaktifkan kembali pesanan yang sebelumnya dibatalkan
-        applied = apply_sale_stock(
+    elif new_status == "completed" and old_status != "completed":
+        # Pelanggan datang mengambil barang & dikonfirmasi kasir -> potong stok sekarang (idempoten)
+        stock_deducted = apply_sale_stock(
             db, trx,
-            notes=f"Reaktivasi Pesanan Online #{trx.id} oleh {current_user.role}",
+            notes=f"Konfirmasi Pengambilan Pesanan #{trx.id} oleh {current_user.role}",
             created_by=current_user.telegram_id,
+            strict=False,
         )
-        logger.info(f"Pesanan #{trx_id} diaktifkan kembali oleh {current_user.telegram_id}. Stok dipotong ulang: {applied}")
+        logger.info(f"Pesanan #{trx_id} dikonfirmasi diambil oleh {current_user.telegram_id}. Stok dipotong: {stock_deducted}")
+    elif old_status == "cancelled" and new_status == "completed":
+        stock_deducted = apply_sale_stock(
+            db, trx,
+            notes=f"Reaktivasi & Pengambilan Pesanan #{trx.id} oleh {current_user.role}",
+            created_by=current_user.telegram_id,
+            strict=False,
+        )
 
     trx.status = new_status
     db.commit()
 
     # Kirim notifikasi bot Telegram ke pembeli jika status berubah
     status_label = {
-        "siap_diambil": "🛍️ *PESANAN ANDA SUDAH SIAP DIAMBIL!*\n\nSilakan datang ke toko kelontong untuk mengambil pesanan Anda.",
-        "completed": "✅ *PESANAN SELESAI / LUNAS!*\n\nTerima kasih telah berbelanja di Toko Ciamis.",
+        "siap_diambil": "🛍️ *PESANAN ANDA SUDAH SIAP DIAMBIL!*\n\nSilakan datang ke toko untuk mengambil pesanan Anda.",
+        "completed": "✅ *PESANAN SUDAH DIAMBIL!*\n\nTerima kasih telah berbelanja di Toko Ciamis.",
         "diproses": "⏳ *PESANAN SEDANG DISIAPKAN* oleh kasir toko.",
-        "cancelled": "❌ *PESANAN DIBATALKAN* oleh pihak toko. Stok barang telah dikembalikan ke etalase toko."
+        "cancelled": "❌ *PESANAN DIBATALKAN* oleh pihak toko."
     }.get(new_status, f"Status pesanan Anda kini: *{new_status}*")
 
     if BOT_TOKEN and trx.user_id:
