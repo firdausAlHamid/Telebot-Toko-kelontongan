@@ -5248,12 +5248,15 @@ async def mini_stock_ocr_photo(
     current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
 ):
     """Membaca catatan stok / bon / tulisan tangan di kertas menggunakan AI Vision."""
-    if not file.content_type.startswith("image/"):
+    ct = (file.content_type or "").lower()
+    fname = (file.filename or "").lower()
+    is_img_ext = fname.endswith((".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".bmp", ".gif"))
+    if ct and not ct.startswith("image/") and not (ct == "application/octet-stream" and is_img_ext):
         raise HTTPException(status_code=400, detail="File harus berupa gambar (JPG, PNG, dll).")
-    
+
     contents = await file.read()
     b64_img = base64.b64encode(contents).decode("utf-8")
-    media_type = file.content_type or "image/jpeg"
+    media_type = ct if ct.startswith("image/") else "image/jpeg"
     
     prompt = """
 Kamu adalah asisten kasir toko kelontong Indonesia yang sangat teliti.
@@ -5297,7 +5300,7 @@ Jangan tambahkan teks pembuka atau markdown lain, hanya JSON array.
                 ]
             }]
         )
-        raw_text = res.choices[0].message.content.strip()
+        raw_text = (res.choices[0].message.content or "").strip()
         if raw_text.startswith("```json"):
             raw_text = raw_text[7:]
         if raw_text.startswith("```"):
@@ -5305,6 +5308,10 @@ Jangan tambahkan teks pembuka atau markdown lain, hanya JSON array.
         if raw_text.endswith("```"):
             raw_text = raw_text[:-3]
         raw_text = raw_text.strip()
+        if not raw_text:
+            raise ValueError("AI tidak mengembalikan teks dari foto. Coba foto ulang lebih jelas.")
+        if not raw_text.startswith("[") and "[" in raw_text and "]" in raw_text:
+            raw_text = raw_text[raw_text.find("["):raw_text.rfind("]") + 1]
         
         parsed = json.loads(raw_text)
         if not isinstance(parsed, list):
