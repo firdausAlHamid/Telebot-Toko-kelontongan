@@ -189,6 +189,7 @@
       <span class="badge">⚡ Real-time</span>
       <span class="badge">📊 Dashboard Mini App</span>
       <span class="badge">🔒 Aman</span>
+      <a href="/miniapp/tutorial.html" class="badge" style="text-decoration:none; color:#c4b5fd; border-color:rgba(167,139,250,0.4);">📖 Panduan Alur</a>
     </div>
   </div>
 
@@ -221,15 +222,7 @@
               />
             </div>
           </div>
-          <div class="form-group">
-            <label for="account-type">Jenis Akun Toko</label>
-            <select id="account-type" name="account_type" style="width: 100%; padding: 12px 16px; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-size: 15px; outline: none;">
-              <option value="operational">🏢 Akun Operasional (Kosongan 0 Produk - Toko Baru)</option>
-              <option value="demo">🧪 Akun Demo (Terisi 210 Produk Dummy - Testing/Dosen)</option>
-            </select>
-          </div>
           <button class="btn" type="submit" id="submit-btn">
-
             <span>🚀 Daftar &amp; Dapat Token</span>
           </button>
         </form>
@@ -284,8 +277,8 @@
   <footer>© 2025 POS Bot Telegram — Sistem kasir modern berbasis Telegram</footer>
 
   <script>
-    // API base URL — fallback to window.location.origin if API_BASE_URL is not injected
-    const API_BASE = (window.API_BASE_URL || window.location.origin).replace(/\/$/, '');
+    // API base URL — replace with your actual deployed API URL
+    const API_BASE = (window.API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
     // API Secret — should be injected at deploy time (NOT hardcoded in production)
     const API_SECRET = window.API_SECRET_KEY || 'AQ.Ab8RN6LssIa56vuNqcmz06f5i9EpYh5LJPttxKHhL4wRj7TMMw';
 
@@ -297,7 +290,6 @@
 
       const storeName = document.getElementById('store-name').value.trim();
       const tgUsername = document.getElementById('tg-username').value.trim().replace(/^@/, '');
-      const accountType = document.getElementById('account-type').value;
 
       if (!storeName || !tgUsername) return;
 
@@ -311,9 +303,8 @@
             'Content-Type': 'application/json',
             'X-Api-Secret': API_SECRET,
           },
-          body: JSON.stringify({ store_name: storeName, telegram_username: tgUsername, account_type: accountType }),
+          body: JSON.stringify({ store_name: storeName, telegram_username: tgUsername }),
         });
-
 
         const data = await res.json();
 

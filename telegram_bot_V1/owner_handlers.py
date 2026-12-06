@@ -18,8 +18,7 @@ from telegram.ext import (
     ConversationHandler, filters, MessageHandler
 )
 
-from auth import is_owner, generate_kasir_token, list_kasir_for_owner, deactivate_user, get_store_name
-from menu_callbacks import fallback_main_transaksi_end_conv
+from auth import require, generate_kasir_token, list_kasir_for_owner, deactivate_user, get_store_name
 from database import SessionLocal, BotUser, Tenant
 
 # ── Try to import config ───────────────────────────────────────────────────────
@@ -41,16 +40,9 @@ logger = logging.getLogger(__name__)
 # ENTRY POINT
 # ==============================================================================
 
+@require("panel:manage")
 async def panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """/panel — entry point for owner management."""
-    user = update.effective_user
-
-    if not is_owner(user.id):
-        await update.message.reply_text(
-            "⛔ Akses ditolak. Command ini hanya untuk pemilik toko (owner)."
-        )
-        return ConversationHandler.END
-
     return await _show_owner_menu(update, context)
 
 
@@ -63,21 +55,20 @@ async def _show_owner_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     store_name = get_store_name(user_id) or "Toko Kamu"
 
-    # Mini App URL
-    mini_app_url = f"{API_BASE_URL.rstrip('/')}/miniapp/"
+    # Mini App URLs
+    dashboard_url = f"{API_BASE_URL.rstrip('/')}/miniapp/dashboard.html"
+    store_url = f"{API_BASE_URL.rstrip('/')}/miniapp/index.html"
 
-    keyboard = []
-    if mini_app_url.startswith("https://"):
-        keyboard.append([InlineKeyboardButton("📊 Buka Dashboard", web_app=WebAppInfo(url=mini_app_url))])
-    else:
-        keyboard.append([InlineKeyboardButton("📊 Buka Dashboard (Lokal)", callback_data="own_dashboard_info")])
-    
-    keyboard.extend([
+    keyboard = [
+        [
+            InlineKeyboardButton("📊 Dashboard POS", web_app=WebAppInfo(url=dashboard_url)),
+            InlineKeyboardButton("🛍️ Buka Toko", web_app=WebAppInfo(url=store_url))
+        ],
         [InlineKeyboardButton("🔑 Generate Token Kasir", callback_data="own_gen_token")],
         [InlineKeyboardButton("👥 Lihat Daftar Kasir",   callback_data="own_list_kasir")],
         [InlineKeyboardButton("❌ Nonaktifkan Kasir",     callback_data="own_deact_kasir")],
         [InlineKeyboardButton("🏪 Info Toko",             callback_data="own_info")],
-    ])
+    ]
 
     text = f"🏪 *Panel Owner — {store_name}*\n\nPilih aksi:"
 
@@ -212,7 +203,8 @@ async def handle_deact_confirm(update: Update, context: ContextTypes.DEFAULT_TYP
     await query.answer()
 
     target_id = int(query.data.split("_")[-1])
-    success, msg = deactivate_user(target_id)
+    owner_id = update.effective_user.id
+    success, msg = deactivate_user(target_id, owner_telegram_id=owner_id)
 
     back_kb = InlineKeyboardMarkup([
         [InlineKeyboardButton("🔙 Kembali ke Panel", callback_data="own_back")]
@@ -271,21 +263,6 @@ async def handle_store_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return OWNER_MENU
 
 
-async def handle_dashboard_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Show info for local dashboard URL."""
-    query = update.callback_query
-    await query.answer()
-    mini_app_url = f"{API_BASE_URL.rstrip('/')}/miniapp/"
-    text = (
-        f"📊 *Dashboard Mini App (Dev Mode)*\n\n"
-        f"Gunakan URL berikut di browser Anda:\n`{mini_app_url}`\n\n"
-        f"💡 _Telegram mewajibkan HTTPS untuk membuka Mini App langsung di dalam aplikasi Telegram._"
-    )
-    keyboard = [[InlineKeyboardButton("🔙 Kembali", callback_data="own_back")]]
-    await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-    return OWNER_MENU
-
-
 # ==============================================================================
 # CONVERSATION HANDLER BUILDER
 # ==============================================================================
@@ -299,7 +276,6 @@ def get_owner_handler() -> ConversationHandler:
         ],
         states={
             OWNER_MENU: [
-                CallbackQueryHandler(handle_dashboard_info, pattern="^own_dashboard_info$"),
                 CallbackQueryHandler(handle_gen_token,      pattern="^own_gen_token$"),
                 CallbackQueryHandler(handle_list_kasir,     pattern="^own_list_kasir$"),
                 CallbackQueryHandler(handle_deact_kasir_menu, pattern="^own_deact_kasir$"),
@@ -312,14 +288,7 @@ def get_owner_handler() -> ConversationHandler:
             ],
         },
         fallbacks=[
-            CallbackQueryHandler(
-                fallback_main_transaksi_end_conv, pattern="^main_transaksi$"
-            ),
             CommandHandler("cancel", lambda u, c: ConversationHandler.END),
-            CommandHandler("panel", panel_command),
         ],
-        allow_reentry=True,
-        per_user=True,
-        per_chat=True,
         per_message=False,
     )

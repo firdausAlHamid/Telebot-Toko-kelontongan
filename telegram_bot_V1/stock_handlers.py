@@ -1,6 +1,6 @@
 """
 stock_handlers.py — Inline-button stock management for the POS Telegram Bot.
-=============================================================================
+============================================================================
 Features:
   📥 Barang Masuk    — record incoming stock
   📤 Barang Keluar   — record outgoing stock (non-sale)
@@ -19,9 +19,9 @@ from telegram.ext import (
     CallbackQueryHandler, MessageHandler, filters
 )
 
-from database import SessionLocal, Product, StockMovement
-from auth import is_kasir, is_owner, get_tenant_id
-from menu_callbacks import fallback_main_transaksi_end_conv
+from database import SessionLocal, Product, StockMovement, Category
+from auth import get_tenant_id, can, require
+from menu_helpers import show_main_menu
 
 logger = logging.getLogger(__name__)
 
@@ -35,24 +35,31 @@ logger = logging.getLogger(__name__)
     STOCK_OUT_PRODUCT,
     STOCK_OUT_QTY,
     STOCK_VIEW_CAT,     # viewing stock per category
+    STOCK_VIEW_PROD,    # viewing product detail
     CONSIGN_CAT,        # picking category for consignment toggle
     CONSIGN_PRODUCT,    # picking product for consignment toggle
     CONSIGN_SUPPLIER,   # typing supplier name
-) = range(11)
+) = range(12)
 
 PER_PAGE = 8
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# UTILITY — build keyboards
-# ══════════════════════════════════════════════════════════════════════════════
-
-def _categories_keyboard(prefix: str, page: int = 1):
+def _categories_keyboard(prefix: str, tenant_id=None, page: int = 1):
     """Build a paginated category keyboard with callback prefix."""
     db = SessionLocal()
-    cats = db.query(Product.category).distinct().order_by(Product.category).all()
+    cat_names = []
+    db_cats = db.query(Category.name).filter(Category.tenant_id == tenant_id).order_by(Category.id).all()
+    for c in db_cats:
+        if c[0] and c[0] not in cat_names:
+            cat_names.append(c[0])
+    prod_cats = db.query(Product.category).filter(
+        Product.tenant_id == tenant_id
+    ).distinct().order_by(Product.category).all()
+    for c in prod_cats:
+        if c[0] and c[0] not in cat_names:
+            cat_names.append(c[0])
     db.close()
-    cats = [c[0] for c in cats if c[0]]
+    cats = cat_names
 
     total_pages = max(1, math.ceil(len(cats) / PER_PAGE))
     page = min(page, total_pages)
@@ -72,9 +79,9 @@ def _categories_keyboard(prefix: str, page: int = 1):
 
     nav = []
     if page > 1:
-        nav.append(InlineKeyboardButton("⬅️", callback_data=f"{prefix}_page_{page - 1}"))
+        nav.append(InlineKeyboardButton("⬅️ Prev", callback_data=f"{prefix}_page_{page - 1}"))
     if page < total_pages:
-        nav.append(InlineKeyboardButton("➡️", callback_data=f"{prefix}_page_{page + 1}"))
+        nav.append(InlineKeyboardButton("Next ➡️", callback_data=f"{prefix}_page_{page + 1}"))
     if nav:
         keyboard.append(nav)
 
@@ -82,15 +89,19 @@ def _categories_keyboard(prefix: str, page: int = 1):
     return InlineKeyboardMarkup(keyboard)
 
 
-def _products_keyboard(prefix: str, category_short: str, page: int = 1, show_stock: bool = True):
+def _products_keyboard(prefix: str, category_short: str, tenant_id=None, page: int = 1, show_stock: bool = True):
     """Build a paginated product keyboard for a category."""
     db = SessionLocal()
     category = db.query(Product.category).filter(
-        Product.category.like(f"{category_short}%")
+        Product.category.like(f"{category_short}%"),
+        Product.tenant_id == tenant_id
     ).first()
     full_cat = category[0] if category else category_short
 
-    q = db.query(Product).filter(Product.category == full_cat).order_by(Product.item_name)
+    q = db.query(Product).filter(
+        Product.category == full_cat,
+        Product.tenant_id == tenant_id
+    ).order_by(Product.item_name)
     total = q.count()
     total_pages = max(1, math.ceil(total / PER_PAGE))
     page = min(page, total_pages)
@@ -108,9 +119,9 @@ def _products_keyboard(prefix: str, category_short: str, page: int = 1, show_sto
 
     nav = []
     if page > 1:
-        nav.append(InlineKeyboardButton("⬅️", callback_data=f"{prefix}_{category_short}_pg_{page - 1}"))
+        nav.append(InlineKeyboardButton("⬅️ Prev", callback_data=f"{prefix}_{category_short}_pg_{page - 1}"))
     if page < total_pages:
-        nav.append(InlineKeyboardButton("➡️", callback_data=f"{prefix}_{category_short}_pg_{page + 1}"))
+        nav.append(InlineKeyboardButton("Next ➡️", callback_data=f"{prefix}_{category_short}_pg_{page + 1}"))
     if nav:
         keyboard.append(nav)
 
@@ -118,48 +129,49 @@ def _products_keyboard(prefix: str, category_short: str, page: int = 1, show_sto
     return InlineKeyboardMarkup(keyboard), full_cat
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# STOCK MENU — entry point
-# ══════════════════════════════════════════════════════════════════════════════
-
-def _stock_menu_keyboard():
-    return InlineKeyboardMarkup([
+def _stock_menu_keyboard(user_id: int):
+    kb = [
         [InlineKeyboardButton("📥 Barang Masuk", callback_data="stk_in"),
          InlineKeyboardButton("📤 Barang Keluar", callback_data="stk_out")],
         [InlineKeyboardButton("📋 Lihat Stok", callback_data="stk_view"),
          InlineKeyboardButton("⚠️ Stok Rendah", callback_data="stk_low")],
-        [InlineKeyboardButton("🤝 Konsinyasi", callback_data="stk_consign")],
-        [InlineKeyboardButton("🔙 Menu Utama", callback_data="main_menu")],
-    ])
+    ]
+    if can(user_id, "consign:manage"):
+        kb.append([InlineKeyboardButton("🤝 Konsinyasi", callback_data="stk_consign")])
+    kb.append([InlineKeyboardButton("🔙 Menu Utama", callback_data="main_menu")])
+    return InlineKeyboardMarkup(kb)
 
 
+@require("stock:view")
 async def stock_menu_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Entry point — called by main menu inline button."""
     query = update.callback_query
+    user_id = update.effective_user.id
     if query:
         await query.answer()
         await query.edit_message_text(
             "📦 *Manajemen Stok*\n\nPilih menu:",
-            reply_markup=_stock_menu_keyboard(),
+            reply_markup=_stock_menu_keyboard(user_id),
             parse_mode="Markdown"
         )
     else:
         await update.message.reply_text(
             "📦 *Manajemen Stok*\n\nPilih menu:",
-            reply_markup=_stock_menu_keyboard(),
+            reply_markup=_stock_menu_keyboard(user_id),
             parse_mode="Markdown"
         )
     return STOCK_MENU
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 # BARANG MASUK (Stock In)
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 
 async def stock_in_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    kb = _categories_keyboard("sin")
+    tenant_id = get_tenant_id(update.effective_user.id)
+    kb = _categories_keyboard("sin", tenant_id)
     await query.edit_message_text(
         "📥 *Barang Masuk*\n\nPilih kategori produk:",
         reply_markup=kb, parse_mode="Markdown"
@@ -171,16 +183,22 @@ async def stock_in_cat_select(update: Update, context: ContextTypes.DEFAULT_TYPE
     query = update.callback_query
     await query.answer()
     data = query.data
+    tenant_id = get_tenant_id(update.effective_user.id)
+
+    if data == "sin_back":
+        kb = _categories_keyboard("sin", tenant_id)
+        await query.edit_message_text("Pilih kategori:", reply_markup=kb, parse_mode="Markdown")
+        return STOCK_IN_CAT
 
     if data.startswith("sin_page_"):
         page = int(data.split("_")[-1])
-        kb = _categories_keyboard("sin", page)
-        await query.edit_message_text("📥 *Barang Masuk*\n\nPilih kategori:", reply_markup=kb, parse_mode="Markdown")
+        kb = _categories_keyboard("sin", tenant_id, page)
+        await query.edit_message_text("Pilih kategori:", reply_markup=kb, parse_mode="Markdown")
         return STOCK_IN_CAT
 
     cat_short = data[4:]  # strip "sin_"
     context.user_data["stk_cat"] = cat_short
-    kb, full_cat = _products_keyboard("sin", cat_short)
+    kb, full_cat = _products_keyboard("sin", cat_short, tenant_id)
     await query.edit_message_text(
         f"📥 *Barang Masuk — {full_cat}*\n\nPilih produk:",
         reply_markup=kb, parse_mode="Markdown"
@@ -193,16 +211,17 @@ async def stock_in_product_select(update: Update, context: ContextTypes.DEFAULT_
     await query.answer()
     data = query.data
 
+    tenant_id = get_tenant_id(update.effective_user.id)
     if data == "sin_back":
-        kb = _categories_keyboard("sin")
-        await query.edit_message_text("📥 *Barang Masuk*\n\nPilih kategori:", reply_markup=kb, parse_mode="Markdown")
+        kb = _categories_keyboard("sin", tenant_id)
+        await query.edit_message_text("Pilih kategori:", reply_markup=kb, parse_mode="Markdown")
         return STOCK_IN_CAT
 
     if "_pg_" in data:
         parts = data.replace("sin_", "").split("_pg_")
         cat_short = parts[0]
         page = int(parts[1])
-        kb, full_cat = _products_keyboard("sin", cat_short, page)
+        kb, full_cat = _products_keyboard("sin", cat_short, tenant_id, page)
         await query.edit_message_text(
             f"📥 *Barang Masuk — {full_cat}*\n\nPilih produk:",
             reply_markup=kb, parse_mode="Markdown"
@@ -237,6 +256,9 @@ async def stock_in_qty(update: Update, context: ContextTypes.DEFAULT_TYPE):
         qty = int(text)
         if qty <= 0:
             raise ValueError
+        if qty > 5000:
+            await update.message.reply_text("⚠️ Jumlah barang masuk terlalu besar (> 5.000). Cek kembali apakah tertukar dengan harga:")
+            return STOCK_IN_QTY
     except ValueError:
         await update.message.reply_text("⚠️ Masukkan angka positif. Coba lagi:")
         return STOCK_IN_QTY
@@ -277,14 +299,15 @@ async def stock_in_qty(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return STOCK_MENU
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 # BARANG KELUAR (Stock Out) — non-sale deduction
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 
 async def stock_out_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    kb = _categories_keyboard("sout")
+    tenant_id = get_tenant_id(update.effective_user.id)
+    kb = _categories_keyboard("sout", tenant_id)
     await query.edit_message_text(
         "📤 *Barang Keluar*\n\nPilih kategori produk:",
         reply_markup=kb, parse_mode="Markdown"
@@ -296,16 +319,22 @@ async def stock_out_cat_select(update: Update, context: ContextTypes.DEFAULT_TYP
     query = update.callback_query
     await query.answer()
     data = query.data
+    tenant_id = get_tenant_id(update.effective_user.id)
+
+    if data == "sout_back":
+        kb = _categories_keyboard("sout", tenant_id)
+        await query.edit_message_text("Pilih kategori:", reply_markup=kb, parse_mode="Markdown")
+        return STOCK_OUT_CAT
 
     if data.startswith("sout_page_"):
         page = int(data.split("_")[-1])
-        kb = _categories_keyboard("sout", page)
-        await query.edit_message_text("📤 *Barang Keluar*\n\nPilih kategori:", reply_markup=kb, parse_mode="Markdown")
+        kb = _categories_keyboard("sout", tenant_id, page)
+        await query.edit_message_text("Pilih kategori:", reply_markup=kb, parse_mode="Markdown")
         return STOCK_OUT_CAT
 
     cat_short = data[5:]  # strip "sout_"
     context.user_data["stk_cat"] = cat_short
-    kb, full_cat = _products_keyboard("sout", cat_short)
+    kb, full_cat = _products_keyboard("sout", cat_short, tenant_id)
     await query.edit_message_text(
         f"📤 *Barang Keluar — {full_cat}*\n\nPilih produk:",
         reply_markup=kb, parse_mode="Markdown"
@@ -318,16 +347,17 @@ async def stock_out_product_select(update: Update, context: ContextTypes.DEFAULT
     await query.answer()
     data = query.data
 
+    tenant_id = get_tenant_id(update.effective_user.id)
     if data == "sout_back":
-        kb = _categories_keyboard("sout")
-        await query.edit_message_text("📤 *Barang Keluar*\n\nPilih kategori:", reply_markup=kb, parse_mode="Markdown")
+        kb = _categories_keyboard("sout", tenant_id)
+        await query.edit_message_text("Pilih kategori:", reply_markup=kb, parse_mode="Markdown")
         return STOCK_OUT_CAT
 
     if "_pg_" in data:
         parts = data.replace("sout_", "").split("_pg_")
         cat_short = parts[0]
         page = int(parts[1])
-        kb, full_cat = _products_keyboard("sout", cat_short, page)
+        kb, full_cat = _products_keyboard("sout", cat_short, tenant_id, page)
         await query.edit_message_text(
             f"📤 *Barang Keluar — {full_cat}*\n\nPilih produk:",
             reply_markup=kb, parse_mode="Markdown"
@@ -351,7 +381,8 @@ async def stock_out_product_select(update: Update, context: ContextTypes.DEFAULT
         f"Produk: *{name}*\n"
         f"Stok saat ini: *{current_stock}*\n\n"
         f"Ketik jumlah barang yang keluar (angka):",
-        reply_markup=kb, parse_mode="Markdown"
+        reply_markup=kb,
+        parse_mode="Markdown"
     )
     return STOCK_OUT_QTY
 
@@ -406,14 +437,15 @@ async def stock_out_qty(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return STOCK_MENU
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 # LIHAT STOK
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 
 async def stock_view_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    kb = _categories_keyboard("sview")
+    tenant_id = get_tenant_id(update.effective_user.id)
+    kb = _categories_keyboard("sview", tenant_id)
     await query.edit_message_text(
         "📋 *Lihat Stok*\n\nPilih kategori:",
         reply_markup=kb, parse_mode="Markdown"
@@ -425,62 +457,100 @@ async def stock_view_cat_select(update: Update, context: ContextTypes.DEFAULT_TY
     query = update.callback_query
     await query.answer()
     data = query.data
+    tenant_id = get_tenant_id(update.effective_user.id)
+
+    if data == "sview_back":
+        kb = _categories_keyboard("sview", tenant_id)
+        await query.edit_message_text("Pilih kategori:", reply_markup=kb, parse_mode="Markdown")
+        return STOCK_VIEW_CAT
 
     if data.startswith("sview_page_"):
         page = int(data.split("_")[-1])
-        kb = _categories_keyboard("sview", page)
-        await query.edit_message_text("📋 *Lihat Stok*\n\nPilih kategori:", reply_markup=kb, parse_mode="Markdown")
+        kb = _categories_keyboard("sview", tenant_id, page)
+        await query.edit_message_text("Pilih kategori:", reply_markup=kb, parse_mode="Markdown")
         return STOCK_VIEW_CAT
 
-    if data == "stock_menu":
-        await query.edit_message_text(
-            "📦 *Manajemen Stok*\n\nPilih menu:",
-            reply_markup=_stock_menu_keyboard(),
-            parse_mode="Markdown"
-        )
-        return STOCK_MENU
-
     cat_short = data[6:]  # strip "sview_"
+    context.user_data["stk_cat"] = cat_short
+    kb, full_cat = _products_keyboard("sview", cat_short, tenant_id)
+    await query.edit_message_text(
+        f"📋 *Stok — {full_cat}*\n\n",
+        reply_markup=kb, parse_mode="Markdown"
+    )
+    return STOCK_VIEW_PROD
 
+
+async def stock_view_prod(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    data = query.data
+    tenant_id = get_tenant_id(update.effective_user.id)
+
+    if data == "sview_back":
+        kb = _categories_keyboard("sview", tenant_id)
+        await query.edit_message_text("Pilih kategori:", reply_markup=kb, parse_mode="Markdown")
+        return STOCK_VIEW_CAT
+
+    if data == "sview_prod_back":
+        cat_short = context.user_data.get("stk_cat", "")
+        kb, full_cat = _products_keyboard("sview", cat_short, tenant_id)
+        await query.edit_message_text(
+            f"📋 *Stok — {full_cat}*\n\n",
+            reply_markup=kb, parse_mode="Markdown"
+        )
+        return STOCK_VIEW_PROD
+
+    if "_pg_" in data:
+        parts = data.replace("sview_", "").split("_pg_")
+        cat_short = parts[0]
+        page = int(parts[1])
+        kb, full_cat = _products_keyboard("sview", cat_short, tenant_id, page)
+        await query.edit_message_text(
+            f"📋 *Stok — {full_cat}*\n\n",
+            reply_markup=kb, parse_mode="Markdown"
+        )
+        return STOCK_VIEW_PROD
+
+    # Product selected - show details
+    product_id = int(data.split("_p_")[1])
     db = SessionLocal()
-    category = db.query(Product.category).filter(
-        Product.category.like(f"{cat_short}%")
-    ).first()
-    full_cat = category[0] if category else cat_short
-    products = db.query(Product).filter(
-        Product.category == full_cat
-    ).order_by(Product.item_name).all()
+    product = db.query(Product).filter(Product.id == product_id).first()
     db.close()
 
-    text = f"📋 *Stok — {full_cat}*\n\n"
-    for p in products:
-        consign = "🤝" if p.is_consignment else ""
-        low = "⚠️" if p.stock <= p.min_stock and p.min_stock > 0 else ""
-        text += f"▪️ {consign}{p.item_name}: *{p.stock}* {low}\n"
+    if product:
+        await query.edit_message_text(
+            f"📋 *Detail Stok*\n\n"
+            f"📝 Nama: *{product.item_name}*\n"
+            f"🏷️ Kategori: {product.category}\n"
+            f"📂 Sub-kategori: {product.subcategory}\n"
+            f"💰 Harga: Rp{product.price:,}\n"
+            f"📦 Stok: {product.stock}\n"
+            f"⚠️ Minimal Stok: {product.min_stock}\n"
+            f"🆔 ID: #{product.id}",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("🔙 Kembali", callback_data="sview_prod_back")]
+            ]),
+            parse_mode="Markdown"
+        )
+    else:
+        await query.edit_message_text("Produk tidak ditemukan.")
+    return STOCK_VIEW_PROD
 
-    if not products:
-        text += "_Tidak ada produk._"
 
-    kb = InlineKeyboardMarkup([
-        [InlineKeyboardButton("🔙 Pilih Kategori", callback_data="stk_view")],
-        [InlineKeyboardButton("🔙 Menu Stok", callback_data="stock_menu")],
-    ])
-    await query.edit_message_text(text, reply_markup=kb, parse_mode="Markdown")
-    return STOCK_VIEW_CAT
-
-
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 # STOK RENDAH
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 
 async def stock_low_alert(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
+    tenant_id = get_tenant_id(update.effective_user.id)
     db = SessionLocal()
     # Products with stock <= min_stock (and min_stock > 0) OR stock == 0
     low_products = db.query(Product).filter(
-        (Product.stock <= Product.min_stock) | (Product.stock == 0)
+        (Product.stock <= Product.min_stock) | (Product.stock == 0),
+        Product.tenant_id == tenant_id
     ).order_by(Product.category, Product.item_name).all()
     db.close()
 
@@ -502,9 +572,9 @@ async def stock_low_alert(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return STOCK_MENU
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 # KONSINYASI (Consignment Toggle)
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 
 async def consign_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -517,7 +587,8 @@ async def consign_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return STOCK_MENU
 
-    kb = _categories_keyboard("scon")
+    tenant_id = get_tenant_id(update.effective_user.id)
+    kb = _categories_keyboard("scon", tenant_id)
     await query.edit_message_text(
         "🤝 *Konsinyasi / Titipan*\n\nPilih kategori produk:",
         reply_markup=kb, parse_mode="Markdown"
@@ -529,16 +600,22 @@ async def consign_cat_select(update: Update, context: ContextTypes.DEFAULT_TYPE)
     query = update.callback_query
     await query.answer()
     data = query.data
+    tenant_id = get_tenant_id(update.effective_user.id)
+
+    if data == "scon_back":
+        kb = _categories_keyboard("scon", tenant_id)
+        await query.edit_message_text("Pilih kategori:", reply_markup=kb, parse_mode="Markdown")
+        return CONSIGN_CAT
 
     if data.startswith("scon_page_"):
         page = int(data.split("_")[-1])
-        kb = _categories_keyboard("scon", page)
-        await query.edit_message_text("🤝 *Konsinyasi*\n\nPilih kategori:", reply_markup=kb, parse_mode="Markdown")
+        kb = _categories_keyboard("scon", tenant_id, page)
+        await query.edit_message_text("Pilih kategori:", reply_markup=kb, parse_mode="Markdown")
         return CONSIGN_CAT
 
     cat_short = data[5:]  # strip "scon_"
     context.user_data["stk_cat"] = cat_short
-    kb, full_cat = _products_keyboard("scon", cat_short, show_stock=False)
+    kb, full_cat = _products_keyboard("scon", cat_short, tenant_id, show_stock=False)
     await query.edit_message_text(
         f"🤝 *Konsinyasi — {full_cat}*\n\nPilih produk:",
         reply_markup=kb, parse_mode="Markdown"
@@ -550,17 +627,18 @@ async def consign_product_select(update: Update, context: ContextTypes.DEFAULT_T
     query = update.callback_query
     await query.answer()
     data = query.data
+    tenant_id = get_tenant_id(update.effective_user.id)
 
     if data == "scon_back":
-        kb = _categories_keyboard("scon")
-        await query.edit_message_text("🤝 *Konsinyasi*\n\nPilih kategori:", reply_markup=kb, parse_mode="Markdown")
+        kb = _categories_keyboard("scon", tenant_id)
+        await query.edit_message_text("Pilih kategori:", reply_markup=kb, parse_mode="Markdown")
         return CONSIGN_CAT
 
     if "_pg_" in data:
         parts = data.replace("scon_", "").split("_pg_")
         cat_short = parts[0]
         page = int(parts[1])
-        kb, full_cat = _products_keyboard("scon", cat_short, page, show_stock=False)
+        kb, full_cat = _products_keyboard("scon", cat_short, tenant_id, page, show_stock=False)
         await query.edit_message_text(
             f"🤝 *Konsinyasi — {full_cat}*\n\nPilih produk:",
             reply_markup=kb, parse_mode="Markdown"
@@ -665,9 +743,9 @@ async def consign_supplier_input(update: Update, context: ContextTypes.DEFAULT_T
     return STOCK_MENU
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 # CANCEL — shared fallback
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 
 async def stock_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -694,12 +772,10 @@ async def stock_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 async def main_menu_return(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Return to main menu — ends stock conversation."""
-    query = update.callback_query
-    await query.answer()
-    return ConversationHandler.END
+    return await show_main_menu(update, context)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
 # BUILD CONVERSATION HANDLER
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -711,7 +787,6 @@ def get_stock_handler():
     return ConversationHandler(
         entry_points=[
             CallbackQueryHandler(stock_menu_entry, pattern="^stk_menu$"),
-            CommandHandler("stok", stock_menu_entry),
         ],
         states={
             STOCK_MENU: [
@@ -723,10 +798,14 @@ def get_stock_handler():
                 CallbackQueryHandler(main_menu_return, pattern="^main_menu$"),
             ],
             STOCK_IN_CAT: [
+                CallbackQueryHandler(stock_in_cat_select, pattern="^sin_back"),
+                CallbackQueryHandler(stock_in_cat_select, pattern="^sin_page_"),
                 CallbackQueryHandler(stock_in_cat_select, pattern="^sin_"),
                 stock_menu_cb, cancel_cb,
             ],
             STOCK_IN_PRODUCT: [
+                CallbackQueryHandler(stock_in_product_select, pattern="^sin_back"),
+                CallbackQueryHandler(stock_in_product_select, pattern="^sin_.*_pg_"),
                 CallbackQueryHandler(stock_in_product_select, pattern="^sin_"),
                 stock_menu_cb, cancel_cb,
             ],
@@ -735,10 +814,14 @@ def get_stock_handler():
                 cancel_cb,
             ],
             STOCK_OUT_CAT: [
+                CallbackQueryHandler(stock_out_cat_select, pattern="^sout_back"),
+                CallbackQueryHandler(stock_out_cat_select, pattern="^sout_page_"),
                 CallbackQueryHandler(stock_out_cat_select, pattern="^sout_"),
                 stock_menu_cb, cancel_cb,
             ],
             STOCK_OUT_PRODUCT: [
+                CallbackQueryHandler(stock_out_product_select, pattern="^sout_back"),
+                CallbackQueryHandler(stock_out_product_select, pattern="^sout_.*_pg_"),
                 CallbackQueryHandler(stock_out_product_select, pattern="^sout_"),
                 stock_menu_cb, cancel_cb,
             ],
@@ -747,15 +830,28 @@ def get_stock_handler():
                 cancel_cb,
             ],
             STOCK_VIEW_CAT: [
+                CallbackQueryHandler(stock_view_cat_select, pattern="^sview_back"),
+                CallbackQueryHandler(stock_view_cat_select, pattern="^sview_page_"),
                 CallbackQueryHandler(stock_view_cat_select, pattern="^sview_"),
                 CallbackQueryHandler(stock_view_start, pattern="^stk_view$"),
                 stock_menu_cb, cancel_cb,
             ],
+            STOCK_VIEW_PROD: [
+                CallbackQueryHandler(stock_view_prod, pattern="^sview_back"),
+                CallbackQueryHandler(stock_view_prod, pattern="^sview_prod_back"),
+                CallbackQueryHandler(stock_view_prod, pattern="^sview_.*_pg_"),
+                CallbackQueryHandler(stock_view_prod, pattern="^sview_p_"),
+                stock_menu_cb, cancel_cb,
+            ],
             CONSIGN_CAT: [
+                CallbackQueryHandler(consign_cat_select, pattern="^scon_back"),
+                CallbackQueryHandler(consign_cat_select, pattern="^scon_page_"),
                 CallbackQueryHandler(consign_cat_select, pattern="^scon_"),
                 stock_menu_cb, cancel_cb,
             ],
             CONSIGN_PRODUCT: [
+                CallbackQueryHandler(consign_product_select, pattern="^scon_back"),
+                CallbackQueryHandler(consign_product_select, pattern="^scon_.*_pg_"),
                 CallbackQueryHandler(consign_product_select, pattern="^scon_"),
                 CallbackQueryHandler(consign_toggle, pattern="^con_"),
                 stock_menu_cb, cancel_cb,
@@ -766,15 +862,8 @@ def get_stock_handler():
             ],
         },
         fallbacks=[
-            CallbackQueryHandler(
-                fallback_main_transaksi_end_conv, pattern="^main_transaksi$"
-            ),
             CallbackQueryHandler(main_menu_return, pattern="^main_menu$"),
             CommandHandler("cancel", lambda u, c: ConversationHandler.END),
-            CommandHandler("stok", stock_menu_entry),
         ],
-        allow_reentry=True,
-        per_user=True,
-        per_chat=True,
         per_message=False,
     )

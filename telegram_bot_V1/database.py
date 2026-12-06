@@ -1,6 +1,6 @@
 from sqlalchemy import (
     create_engine, Column, Integer, String, BigInteger,
-    Date, DateTime, Boolean, ForeignKey
+    Date, DateTime, Boolean, ForeignKey, Text
 )
 from sqlalchemy.orm import declarative_base, sessionmaker
 from datetime import datetime
@@ -18,12 +18,13 @@ class Tenant(Base):
     """One record per store registered in the system."""
     __tablename__ = "tenants"
 
-    id           = Column(Integer, primary_key=True, autoincrement=True)
-    store_name   = Column(String(255), nullable=False)      # e.g. "Toko Budi"
-    owner_id     = Column(BigInteger, nullable=False)       # telegram_id of the owner
-    is_active    = Column(Boolean, default=True)
-    created_at   = Column(DateTime, default=datetime.now)
-    updated_at   = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    id             = Column(Integer, primary_key=True, autoincrement=True)
+    store_name     = Column(String(255), nullable=False)      # e.g. "Toko Budi"
+    qris_image_url = Column(String(500), nullable=True)       # Foto QRIS Statis Toko
+    owner_id       = Column(BigInteger, nullable=False)       # telegram_id of the owner
+    is_active      = Column(Boolean, default=True)
+    created_at     = Column(DateTime, default=datetime.now)
+    updated_at     = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
 
 class BotUser(Base):
@@ -76,22 +77,40 @@ class CartItem(Base):
     __tablename__ = "cart_items"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger)
+    user_id = Column(BigInteger, index=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
     product_id = Column(Integer)
     quantity = Column(Integer, default=1)
+
+
+class Category(Base):
+    """
+    Kategori produk toko per tenant.
+    Memungkinkan penambahan kategori bahkan saat belum ada produknya.
+    """
+    __tablename__ = "categories"
+
+    id         = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id  = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    name       = Column(String(100), nullable=False)
+    icon       = Column(String(20), nullable=True, default="📦")
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
 
 class Product(Base):
     __tablename__ = "products"
 
     id = Column(Integer, primary_key=True)
+    sku = Column(String(64), unique=True, nullable=True, index=True)
     category = Column(String(100))
     subcategory = Column(String(100))
     item_name = Column(String(255))
     price = Column(Integer)
+    cost_price = Column(Integer, default=0)                       # harga beli / modal / setor supplier
 
     # --- Multi-Tenant Support ---
-    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, default=1)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)  # NULL = global/demo, otherwise tenant-scoped
 
     # --- Stock Management ---
     stock = Column(Integer, default=0)                            # current stock count
@@ -100,7 +119,7 @@ class Product(Base):
     # --- Consignment (Titipan) ---
     is_consignment = Column(Boolean, default=False)               # produk titipan/konsinyasi
     consignment_supplier = Column(String(255), nullable=True)     # nama supplier
-
+    image_url = Column(String(500), nullable=True)                # product photo or illustration URL
 
 
 class StockMovement(Base):
@@ -131,6 +150,7 @@ class Transaction(Base):
     user_id = Column(BigInteger)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True)  # NEW: store context
     payment_method = Column(String(50))
+    is_itemized = Column(Boolean, default=True)            # False for Quick Sales (unitemized)
 
     # --- Amount breakdown ---
     total_amount = Column(Integer, nullable=True)          # LEGACY — kept for old data
@@ -171,6 +191,7 @@ class Promotion(Base):
     __tablename__ = "promotions"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True)
     product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
     target_category = Column(String(100), nullable=True)   # category to recommend TO
     discount_type = Column(String(20), nullable=False)      # "percentage" or "fixed_amount"
@@ -187,20 +208,97 @@ class StoreSchedule(Base):
     __tablename__ = "store_schedules"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True)
     start_date = Column(Date, nullable=False)
     end_date = Column(Date, nullable=False)
     status = Column(String(20), nullable=False)        # "Buka" or "Tutup"
     operating_hours = Column(String(50), nullable=True)  # e.g., "08:00 - 17:00"
     reason = Column(String(255), nullable=True)          # e.g., "Libur Lebaran"
     is_active = Column(Boolean, default=True)
+
+class SeasonalPeriod(Base):
+    __tablename__ = "seasonal_periods"
+
+    id                   = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id            = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    name                 = Column(String(100), nullable=False)
+    phase_type           = Column(String(50), nullable=False)  # active, short_break, long_break
+    start_date           = Column(Date, nullable=False)
+    end_date             = Column(Date, nullable=False)
+    target_daily_revenue = Column(Integer, default=8500000)
+    notes                = Column(String(255), nullable=True)
+    is_active            = Column(Boolean, default=True)
+    created_at           = Column(DateTime, default=datetime.now)
+    updated_at           = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+class QrisTransaction(Base):
+    """Catatan transaksi QRIS Sandbox via KlikQRIS."""
+    __tablename__ = "qris_transactions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    order_id = Column(String(100), unique=True, nullable=False, index=True)
+    invoice_no = Column(String(100), nullable=True, index=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True)
+    amount = Column(Integer, nullable=False)           # Nominal pokok
+    amount_uniq = Column(Integer, default=0)          # Kode unik nominal
+    total_amount = Column(Integer, nullable=False)     # Total yang harus dibayar
+    status = Column(String(50), default="PENDING")    # PENDING, PAID, SUCCESS, EXPIRED
+    signature = Column(String(255), nullable=True)
+    qris_url = Column(String(500), nullable=True)
+    qris_image = Column(Text, nullable=True)          # Base64 string qris_image
+    expired_at = Column(String(50), nullable=True)
+    paid_at = Column(String(50), nullable=True)
+    keterangan = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
 
+class CustomerChatSession(Base):
+    """Active Telegram chat-relay session between a customer and a store's cashiers."""
+    __tablename__ = "customer_chat_sessions"
+
+    id                   = Column(Integer, primary_key=True, autoincrement=True)
+    customer_telegram_id = Column(BigInteger, unique=True, nullable=False, index=True)
+    tenant_id            = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    is_active            = Column(Boolean, default=True)
+    updated_at           = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+class ChatRelayMessage(Base):
+    """Maps forwarded Telegram message IDs between customers and store staff for Reply routing."""
+    __tablename__ = "chat_relay_messages"
+
+    id                   = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id            = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    customer_telegram_id = Column(BigInteger, nullable=False, index=True)
+    customer_name        = Column(String(255), nullable=True)
+    customer_username    = Column(String(100), nullable=True)
+    sender_role          = Column(String(20), nullable=False)  # "customer" or "staff"
+    staff_telegram_id    = Column(BigInteger, nullable=True)
+    target_chat_id       = Column(BigInteger, nullable=False, index=True)
+    telegram_message_id  = Column(BigInteger, nullable=False, index=True)
+    message_text         = Column(Text, nullable=True)
+    is_read              = Column(Boolean, default=False)
+    created_at           = Column(DateTime, default=datetime.now)
+
+
 # --- Engine & Session ---
 
-engine = create_engine(
+import os as _os
+
+try:
+    from config import DATABASE_URL as _CFG_DB_URL
+except ImportError:
+    _CFG_DB_URL = ""
+
+_DB_URL = _CFG_DB_URL or _os.getenv(
+    "DATABASE_URL",
     "mysql+pymysql://root@localhost/toko_kelontong?charset=utf8mb4",
+)
+
+engine = create_engine(
+    _DB_URL,
     pool_recycle=3600,
     pool_pre_ping=True,
 )
@@ -208,3 +306,39 @@ SessionLocal = sessionmaker(bind=engine)
 
 # Create the table schema if it doesn't exist yet
 Base.metadata.create_all(engine)
+
+# Auto-migration for schema upgrades
+def _run_migrations(eng):
+    try:
+        from sqlalchemy import text
+        with eng.connect() as conn:
+            res = conn.execute(text("SHOW COLUMNS FROM cart_items LIKE 'tenant_id'")).fetchone()
+            if not res:
+                conn.execute(text("ALTER TABLE cart_items ADD COLUMN tenant_id INT NULL, ADD INDEX idx_cart_tenant (tenant_id)"))
+                conn.commit()
+
+            res_itemized = conn.execute(text("SHOW COLUMNS FROM transactions LIKE 'is_itemized'")).fetchone()
+            if not res_itemized:
+                conn.execute(text("ALTER TABLE transactions ADD COLUMN is_itemized TINYINT(1) NOT NULL DEFAULT 1"))
+                conn.commit()
+
+            res_sku = conn.execute(text("SHOW COLUMNS FROM products LIKE 'sku'")).fetchone()
+            if not res_sku:
+                conn.execute(text("ALTER TABLE products ADD COLUMN sku VARCHAR(64) NULL, ADD UNIQUE INDEX idx_products_sku (sku)"))
+                conn.commit()
+
+            res_cost = conn.execute(text("SHOW COLUMNS FROM products LIKE 'cost_price'")).fetchone()
+            if not res_cost:
+                conn.execute(text("ALTER TABLE products ADD COLUMN cost_price INT NOT NULL DEFAULT 0"))
+                conn.commit()
+
+            res_chat_read = conn.execute(text("SHOW COLUMNS FROM chat_relay_messages LIKE 'is_read'")).fetchone()
+            if not res_chat_read:
+                conn.execute(text("ALTER TABLE chat_relay_messages ADD COLUMN is_read TINYINT(1) NOT NULL DEFAULT 0"))
+                conn.commit()
+    except Exception:
+        pass
+
+_run_migrations(engine)
+
+# https://api.atria-asi.ai/v1

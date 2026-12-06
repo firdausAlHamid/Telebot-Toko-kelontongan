@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Kelola Stok — Toko Kelontong</title>
+  <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --bg: #111b27; --card: #1c2738; --surface2: #243247; --border: rgba(255,255,255,0.08);
+      --text: #ffffff; --sub: #94a3b8; --dim: #64748b; --green: #22c55e; --green-dark: #16a34a;
+      --amber: #f59e0b; --red: #ef4444;
+    }
+    body.light-mode {
+      --bg: #f1f5f9; --card: #ffffff; --surface2: #f8fafc; --border: rgba(15,23,42,0.1);
+      --text: #0f172a; --sub: #475569; --dim: #64748b;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+    body { font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 30px; }
+    .app { max-width: 640px; margin: 0 auto; }
+    .hdr { background: var(--card); border-bottom: 1px solid var(--border); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 30; }
+    .hdr-title { font-size: 15px; font-weight: 800; }
+    .hdr-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
+    .btn-full { padding: 7px 12px; border-radius: 9999px; border: 1px solid rgba(34,197,94,0.35); background: rgba(34,197,94,0.14); color: #4ade80; font-size: 11.5px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+    body.light-mode .btn-full { background: #dcfce7; color: #15803d; border-color: #86efac; }
+    .wrap { padding: 12px 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 12px; }
+    .card-title { font-size: 13.5px; font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 7px; }
+    .inp { width: 100%; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: inherit; font-size: 13px; margin-bottom: 8px; outline: none; }
+    .btn { border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: inherit; font-size: 12px; font-weight: 700; padding: 7px 11px; border-radius: 9px; cursor: pointer; }
+    .btn-green { background: var(--green-dark); border-color: var(--green-dark); color: #ffffff; }
+    .btn-blue { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+    .badge-crit { font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 9999px; background: rgba(239,68,68,0.15); color: #f87171; }
+    .badge-ok { font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 9999px; background: rgba(34,197,94,0.15); color: #4ade80; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
+    .modal-bg.active { display: flex; }
+    .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; width: 100%; max-width: 380px; }
+    .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; border: 1px solid rgba(255,255,255,0.15); padding: 9px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; z-index: 90; display: none; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+  <div class="app">
+    <header class="hdr">
+      <div>
+        <div class="hdr-title" id="page-title">Kelola Stok Barang</div>
+        <div class="hdr-sub" id="store-sub">Memuat toko...</div>
+      </div>
+      <a href="dashboard.html" class="btn-full">Aplikasi Utuh ↗</a>
+    </header>
+
+    <main class="wrap">
+      <!-- Panel OCR Khusus (?action=ocr) -->
+      <section id="sec-ocr" class="card" style="display:none;">
+        <div class="card-title"><span>Tambah Produk via Foto Catatan</span></div>
+        <p style="font-size:12px; color:var(--sub); margin-bottom:10px; line-height:1.45;">Pilih foto catatan kertas berisi daftar barang, harga, dan stok untuk dibaca otomatis.</p>
+        <input type="file" id="ocr-file" accept="image/*" style="display:none;" onchange="handleOcrUpload(event)" />
+        <button type="button" class="btn btn-blue" style="width:100%; height:42px;" onclick="document.getElementById('ocr-file').click()">Pilih Foto Catatan</button>
+        <div id="ocr-status" style="font-size:11.5px; color:var(--sub); margin-top:8px;"></div>
+        <div id="ocr-items" style="margin-top:10px;"></div>
+        <button type="button" id="btn-save-ocr" class="btn btn-green" style="width:100%; height:40px; margin-top:8px; display:none;" onclick="saveOcrBatch()">Simpan</button>
+      </section>
+
+      <!-- Panel Spreadsheet Excel Khusus (?action=excel) -->
+      <section id="sec-excel" class="card" style="display:none;">
+        <div class="card-title"><span>Kelola Stok via Spreadsheet Excel</span></div>
+        <a id="btn-dl-excel" href="#" class="btn btn-green" style="display:block; text-align:center; text-decoration:none; margin-bottom:10px; padding:10px;">Unduh Data Stok (.xlsx)</a>
+        <div style="font-size:12px; color:var(--sub); margin-bottom:8px;">Unggah ulang file Excel / CSV yang sudah diedit:</div>
+        <select id="excel-mode" class="inp">
+          <option value="update">Tambah & Perbarui Produk yang Ada</option>
+          <option value="replace">Timpa Seluruh Data Stok</option>
+        </select>
+        <input type="file" id="excel-file" accept=".xlsx,.csv" class="inp" style="padding-top:8px;" />
+        <button type="button" class="btn btn-blue" style="width:100%; height:40px;" onclick="uploadExcel()">Unggah & Simpan</button>
+      </section>
+
+      <!-- Panel Stok Default -->
+      <section id="sec-stock-main">
+        <div class="card">
+          <div class="card-title">
+            <span>Perlu Tambah Stok</span>
+            <span id="crit-count" style="font-size:11.5px; color:var(--red);">0 barang</span>
+          </div>
+          <div id="crit-list" style="font-size:12px; color:var(--sub);">Memuat stok kritis...</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Daftar Produk & Stok</span>
+            <button type="button" class="btn btn-green" style="padding:5px 10px; font-size:11px;" onclick="openProdModal(null)">+ Tambah Barang</button>
+          </div>
+          <input type="text" id="search-inp" class="inp" placeholder="Cari nama produk..." oninput="renderProducts()" />
+          <div id="prod-list" style="font-size:12px; color:var(--sub);">Memuat daftar produk...</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Edit / Tambah Produk -->
+  <div class="modal-bg" id="prod-modal" onclick="if(event.target===this)closeProdModal()">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <b id="modal-title" style="font-size:14.5px;">Edit Produk</b>
+        <button class="btn" onclick="closeProdModal()">Tutup</button>
+      </div>
+      <input type="hidden" id="m-id" />
+      <label style="font-size:11px; color:var(--sub); display:block; margin-bottom:4px;">Nama Produk</label>
+      <input type="text" id="m-name" class="inp" />
+      <label style="font-size:11px; color:var(--sub); display:block; margin-bottom:4px;">Kategori</label>
+      <input type="text" id="m-cat" class="inp" value="Sembako" />
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div>
+          <label style="font-size:11px; color:var(--sub); display:block; margin-bottom:4px;">Harga (Rp)</label>
+          <input type="number" id="m-price" class="inp" />
+        </div>
+        <div>
+          <label style="font-size:11px; color:var(--sub); display:block; margin-bottom:4px;">Stok</label>
+          <input type="number" id="m-stock" class="inp" />
+        </div>
+      </div>
+      <button type="button" class="btn btn-green" style="width:100%; height:42px; margin-top:6px;" onclick="saveProd()">Simpan</button>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Tambah Stok -->
+  <div class="modal-bg" id="confirm-modal">
+    <div class="modal-box" style="max-width:340px; text-align:center;">
+      <div id="confirm-msg" style="font-size:13px; line-height:1.5; margin-bottom:14px;"></div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" style="flex:1;" onclick="resolveConfirm(false)">Batal</button>
+        <button class="btn btn-green" style="flex:1;" onclick="resolveConfirm(true)">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if (localStorage.getItem('theme_mode') === 'light') document.body.classList.add('light-mode');
+    let tg = null;
+    const API_BASE = window.location.origin;
+    const activeTenantId = (localStorage.getItem('pos_data_mode') === 'asli') ? 3 : 2;
+    const currentRole = localStorage.getItem('active_role') || 'owner';
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-Telegram-Init-Data': 'role=' + currentRole,
+      'X-Dev-Role': currentRole,
+      'X-Tenant-Id': String(activeTenantId),
+      'ngrok-skip-browser-warning': 'true'
+    };
+    const authOnlyHeaders = {
+      'X-Telegram-Init-Data': 'role=' + currentRole,
+      'X-Dev-Role': currentRole,
+      'X-Tenant-Id': String(activeTenantId),
+      'ngrok-skip-browser-warning': 'true'
+    };
+
+    document.addEventListener('wheel', () => {
+      if (document.activeElement?.tagName === 'INPUT' && document.activeElement.type === 'number') {
+        document.activeElement.blur();
+      }
+    }, { passive: true });
+
+    let products = [];
+    let ocrItems = [];
+    let confirmCb = null;
+
+    function askConfirm(msg) {
+      return new Promise(res => {
+        confirmCb = res;
+        document.getElementById('confirm-msg').textContent = msg;
+        document.getElementById('confirm-modal').classList.add('active');
+      });
+    }
+    function resolveConfirm(val) {
+      document.getElementById('confirm-modal').classList.remove('active');
+      if (confirmCb) { confirmCb(val); confirmCb = null; }
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.style.display = 'block';
+      clearTimeout(window._tt); window._tt = setTimeout(() => el.style.display = 'none', 2800);
+    }
+    function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function fmtRp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
+
+    async function loadStockData() {
+      try {
+        const [rDash, rCat] = await Promise.all([
+          fetch(`${API_BASE}/api/mini/dashboard?tenant_id=${activeTenantId}`, { headers }),
+          fetch(`${API_BASE}/api/mini/catalog?tenant_id=${activeTenantId}`, { headers })
+        ]);
+        const dDash = await rDash.json();
+        const dCat = await rCat.json();
+        if (dDash.store_name) document.getElementById('store-sub').textContent = dDash.store_name;
+        products = dCat.products || [];
+        const crit = (dDash.stock_health?.critical_items) || products.filter(p => Number(p.stock || 0) <= 5);
+        document.getElementById('crit-count').textContent = `${crit.length} barang`;
+        document.getElementById('crit-list').innerHTML = crit.length
+          ? crit.slice(0, 15).map(it => {
+              const id = it.id || it.product_id;
+              const name = it.item_name || it.name;
+              const st = Number(it.stock ?? 0);
+              return `
+                <div class="row">
+                  <div style="min-width:0;">
+                    <div style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(name)}</div>
+                    <span class="badge-crit">${st <= 0 ? 'Habis (0)' : `Kritis (${st})`}</span>
+                  </div>
+                  <div style="display:flex; gap:5px; flex-shrink:0;">
+                    <button class="btn" onclick="quickAdd(${id}, '${esc(name)}', 5)">+5</button>
+                    <button class="btn" onclick="quickAdd(${id}, '${esc(name)}', 10)">+10</button>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : '<div style="color:var(--green); font-weight:700;">Semua stok barang aman.</div>';
+        renderProducts();
+      } catch (e) { showToast('Gagal memuat stok.'); }
+    }
+
+    function renderProducts() {
+      const q = (document.getElementById('search-inp').value || '').trim().toLowerCase();
+      const list = products.filter(p => !q || (p.item_name || '').toLowerCase().includes(q));
+      const box = document.getElementById('prod-list');
+      if (!list.length) { box.innerHTML = 'Tidak ada produk.'; return; }
+      box.innerHTML = list.slice(0, 80).map(p => `
+        <div class="row">
+          <div style="min-width:0;">
+            <div style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(p.item_name)}</div>
+            <div style="font-size:11px; color:var(--sub);">${fmtRp(p.price)} • Stok: <b>${p.stock ?? 0}</b></div>
+          </div>
+          <button class="btn" onclick="openProdModal(${p.id})">Edit</button>
+        </div>
+      `).join('');
+    }
+
+    async function quickAdd(id, name, qty) {
+      const ok = await askConfirm(`Tambah +${qty} stok ke "${name}"?`);
+      if (!ok) return;
+      const res = await fetch(`${API_BASE}/api/mini/stock/quick-add`, {
+        method: 'POST', headers, body: JSON.stringify({ product_id: id, add_qty: qty, tenant_id: activeTenantId })
+      });
+      if (res.ok) { showToast(`Stok "${name}" +${qty}`); loadStockData(); }
+      else showToast('Gagal menambah stok.');
+    }
+
+    function openProdModal(id) {
+      const p = id ? products.find(x => x.id === id) : null;
+      document.getElementById('modal-title').textContent = p ? 'Edit Produk' : 'Tambah Produk Baru';
+      document.getElementById('m-id').value = p ? p.id : '';
+      document.getElementById('m-name').value = p ? (p.item_name || '') : '';
+      document.getElementById('m-cat').value = p ? (p.category || 'Sembako') : 'Sembako';
+      document.getElementById('m-price').value = p ? (p.price || 0) : '';
+      document.getElementById('m-stock').value = p ? (p.stock ?? 0) : '';
+      document.getElementById('prod-modal').classList.add('active');
+    }
+    function closeProdModal() { document.getElementById('prod-modal').classList.remove('active'); }
+
+    async function saveProd() {
+      const id = document.getElementById('m-id').value;
+      const payload = {
+        item_name: document.getElementById('m-name').value.trim(),
+        category: document.getElementById('m-cat').value.trim() || 'Sembako',
+        price: parseInt(document.getElementById('m-price').value) || 0,
+        stock: Math.max(0, parseInt(document.getElementById('m-stock').value) || 0),
+        tenant_id: activeTenantId,
+        allow_duplicate: false
+      };
+      if (!payload.item_name || payload.price <= 0) return showToast('Nama dan harga wajib diisi.');
+      const url = id ? `${API_BASE}/api/mini/product/${id}` : `${API_BASE}/api/mini/product`;
+      const method = id ? 'PUT' : 'POST';
+      const res = await fetch(url, { method, headers, body: JSON.stringify(payload) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        showToast('Produk tersimpan!');
+        closeProdModal();
+        loadStockData();
+      } else {
+        const msg = typeof data?.detail === 'string' ? data.detail : (data?.detail?.message || 'Nama produk harus unik / gagal menyimpan.');
+        showToast(msg);
+      }
+    }
+
+    async function handleOcrUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      document.getElementById('ocr-status').textContent = 'Membaca foto catatan...';
+      const fd = new FormData(); fd.append('file', file);
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/stock/ocr-photo`, { method: 'POST', headers: authOnlyHeaders, body: fd });
+        const d = await res.json();
+        ocrItems = d.items || [];
+        document.getElementById('ocr-status').textContent = `${ocrItems.length} produk terdeteksi:`;
+        document.getElementById('ocr-items').innerHTML = ocrItems.map((it, i) => `
+          <div class="row">
+            <span>${esc(it.name)} (Stok: ${it.stock})</span>
+            <b>${fmtRp(it.price)}</b>
+          </div>
+        `).join('');
+        document.getElementById('btn-save-ocr').style.display = ocrItems.length ? 'block' : 'none';
+      } catch (err) { document.getElementById('ocr-status').textContent = 'Gagal memproses foto.'; }
+    }
+
+    async function saveOcrBatch() {
+      const res = await fetch(`${API_BASE}/api/mini/stock/save-batch`, {
+        method: 'POST', headers, body: JSON.stringify({ tenant_id: activeTenantId, items: ocrItems })
+      });
+      if (res.ok) { showToast('Produk hasil foto disimpan!'); ocrItems = []; document.getElementById('ocr-items').innerHTML = ''; document.getElementById('btn-save-ocr').style.display = 'none'; }
+      else showToast('Gagal menyimpan batch OCR.');
+    }
+
+    async function uploadExcel() {
+      const file = document.getElementById('excel-file').files?.[0];
+      if (!file) return showToast('Pilih file Excel/CSV dulu.');
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('mode', document.getElementById('excel-mode').value);
+      fd.append('tenant_id', String(activeTenantId));
+      const res = await fetch(`${API_BASE}/api/mini/stock/import-excel`, { method: 'POST', headers: authOnlyHeaders, body: fd });
+      if (res.ok) showToast('Spreadsheet berhasil diimpor!');
+      else showToast('Gagal mengimpor file.');
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      tg = window.Telegram?.WebApp;
+      if (tg) {
+        tg.ready(); tg.expand();
+        if (tg.initData) {
+          headers['X-Telegram-Init-Data'] = tg.initData;
+          authOnlyHeaders['X-Telegram-Init-Data'] = tg.initData;
+          delete headers['X-Dev-Role'];
+          delete authOnlyHeaders['X-Dev-Role'];
+        }
+      }
+      try {
+        const whoRes = await fetch(`${API_BASE}/api/mini/whoami`, { headers });
+        const who = await whoRes.json().catch(() => ({ authenticated: false }));
+        if (!who.authenticated) {
+          document.body.innerHTML = `<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;"><div style="max-width:360px;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:22px;"><h3 style="margin-bottom:8px;">Akses Khusus Kasir &amp; Owner</h3><p style="font-size:12.5px;color:var(--sub);line-height:1.5;margin-bottom:14px;">Kirim /start di Bot Telegram untuk aktivasi token Kasir atau daftar Owner.</p><a href="index.html" class="btn-full" style="display:inline-block;">Buka Toko Pembeli</a></div></div>`;
+          return;
+        }
+      } catch (e) {}
+      const act = new URLSearchParams(window.location.search).get('action');
+      if (act === 'ocr') {
+        document.getElementById('page-title').textContent = 'Tambah via Foto (AI OCR)';
+        document.getElementById('store-sub').textContent = 'Scan Catatan Kertas';
+        document.getElementById('sec-ocr').style.display = 'block';
+        document.getElementById('sec-stock-main').style.display = 'none';
+      } else if (act === 'excel') {
+        document.getElementById('page-title').textContent = 'Spreadsheet Excel Stok';
+        document.getElementById('store-sub').textContent = 'Impor / Ekspor Data Stok';
+        document.getElementById('sec-excel').style.display = 'block';
+        document.getElementById('sec-stock-main').style.display = 'none';
+        document.getElementById('btn-dl-excel').href = `${API_BASE}/api/mini/stock/export-excel?tenant_id=${activeTenantId}`;
+      } else {
+        loadStockData();
+      }
+    });
+  </script>
+</body>
+</html>

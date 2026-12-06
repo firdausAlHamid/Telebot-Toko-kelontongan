@@ -12,8 +12,7 @@ from telegram.ext import (
     MessageHandler, ConversationHandler, filters
 )
 
-from auth import is_kasir as _is_kasir
-from menu_callbacks import fallback_main_transaksi_end_conv
+from auth import require, get_tenant_id
 from schedule_service import (
     create_schedule, list_schedules, delete_schedule, update_schedule
 )
@@ -31,9 +30,7 @@ logger = logging.getLogger(__name__)
 # HELPERS
 # =============================================================================
 
-def is_admin(update: Update) -> bool:
-    """Check if the user has admin-level access (kasir, vendor, or developer)."""
-    return _is_kasir(update.effective_user.id)
+# No longer needed, using RBAC require
 
 
 # =============================================================================
@@ -41,21 +38,25 @@ def is_admin(update: Update) -> bool:
 # =============================================================================
 
 async def sched_menu_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Entry point: /jadwal command — shows admin schedule menu."""
-    if not is_admin(update):
-        if update.message:
-            await update.message.reply_text("⛔ Akses ditolak. Hanya admin yang bisa mengelola jadwal.")
-        return ConversationHandler.END
+    """Entry point: /jadwal command — shows admin schedule menu or customer schedule."""
+    user_id = update.effective_user.id
+    from auth import can
 
-    keyboard = [
-        [InlineKeyboardButton("➕ Tambah Jadwal / Libur", callback_data="as_add")],
-        [InlineKeyboardButton("📋 Daftar Jadwal Aktif", callback_data="as_list")],
-        [InlineKeyboardButton("🗑 Hapus Jadwal", callback_data="as_del")],
-    ]
-
-    text = "🗓️ *Menu Jadwal Operasional*\n\nPilih aksi di bawah:"
+    if can(user_id, "schedule:manage"):
+        keyboard = [
+            [InlineKeyboardButton("➕ Tambah Jadwal / Libur", callback_data="as_add")],
+            [InlineKeyboardButton("📋 Daftar Jadwal Aktif", callback_data="as_list")],
+            [InlineKeyboardButton("🗑 Hapus Jadwal", callback_data="as_del")],
+        ]
+        text = "🗓️ *Menu Jadwal Operasional*\n\nPilih aksi di bawah:"
+    else:
+        keyboard = [
+            [InlineKeyboardButton("📋 Lihat Jadwal Toko", callback_data="as_list")]
+        ]
+        text = "🗓️ *Jadwal Toko*\n\nSilakan cek jadwal operasional kami:"
 
     if update.callback_query:
+        await update.callback_query.answer()
         await update.callback_query.edit_message_text(
             text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown"
         )
@@ -430,14 +431,9 @@ def get_admin_schedule_handler():
             ],
         },
         fallbacks=[
-            CallbackQueryHandler(
-                fallback_main_transaksi_end_conv, pattern="^main_transaksi$"
-            ),
             CommandHandler("cancel", cancel_command),
             CommandHandler("jadwal", sched_menu_command),
         ],
-        allow_reentry=True,
         per_user=True,
         per_chat=True,
-        per_message=False,
     )

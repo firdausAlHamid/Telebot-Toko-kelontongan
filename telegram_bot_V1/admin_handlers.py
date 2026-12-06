@@ -13,9 +13,9 @@ from telegram.ext import (
     MessageHandler, ConversationHandler, filters
 )
 
-from auth import is_kasir as _is_kasir
-from menu_callbacks import fallback_main_transaksi_end_conv
-from database import SessionLocal, Product
+from auth import require, get_tenant_id, get_store_name
+from receipt_generator import generate_promo_brochure_image
+from database import SessionLocal, Product, Promotion
 from promotion_service import (
     create_promotion, list_promotions, delete_promotion,
     update_promotion, format_date_indo
@@ -34,15 +34,13 @@ logger = logging.getLogger(__name__)
 # HELPERS
 # =============================================================================
 
-def is_admin(update: Update) -> bool:
-    """Check if the user has admin-level access (kasir, vendor, or developer)."""
-    return _is_kasir(update.effective_user.id)
+# No longer needed, using RBAC require
 
 
-def get_categories():
+def get_categories(tenant_id=None):
     """Get list of product categories from database."""
     db = SessionLocal()
-    cats = db.query(Product.category).distinct().order_by(Product.category).all()
+    cats = db.query(Product.category).filter(Product.tenant_id == tenant_id).distinct().order_by(Product.category).all()
     db.close()
     return [c[0] for c in cats]
 
@@ -51,23 +49,30 @@ def get_categories():
 # MAIN MENU
 # =============================================================================
 
+@require("promo:view")
 async def promo_menu_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Entry point: /promo command — shows admin promotion menu."""
-    if not is_admin(update):
-        if update.message:
-            await update.message.reply_text("⛔ Akses ditolak. Hanya admin yang bisa mengelola promosi.")
-        return ConversationHandler.END
-
-    keyboard = [
-        [InlineKeyboardButton("➕ Tambah Promosi", callback_data="ap_add")],
-        [InlineKeyboardButton("✏️ Edit Promosi", callback_data="ap_edit")],
-        [InlineKeyboardButton("📋 Daftar Promosi", callback_data="ap_list")],
-        [InlineKeyboardButton("🗑 Hapus Promosi", callback_data="ap_del")],
-    ]
-
-    text = "🏷️ *Menu Promosi*\n\nPilih aksi di bawah:"
+    user_id = update.effective_user.id
+    from auth import can
+    
+    keyboard = []
+    
+    if can(user_id, "promo:manage"):
+        keyboard = [
+            [InlineKeyboardButton("➕ Tambah Promosi", callback_data="ap_add")],
+            [InlineKeyboardButton("✏️ Edit Promosi", callback_data="ap_edit")],
+            [InlineKeyboardButton("📋 Daftar Promosi", callback_data="ap_list")],
+            [InlineKeyboardButton("🗑 Hapus Promosi", callback_data="ap_del")],
+        ]
+        text = "🏷️ *Menu Promosi*\n\nPilih aksi di bawah:"
+    else:
+        keyboard = [
+            [InlineKeyboardButton("📋 Daftar Promosi Aktif", callback_data="ap_list")]
+        ]
+        text = "🏷️ *Promo Spesial Untukmu!*\n\nCek daftar promo yang sedang berlangsung:"
 
     if update.callback_query:
+        await update.callback_query.answer()
         await update.callback_query.edit_message_text(
             text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown"
         )
@@ -105,7 +110,8 @@ async def handle_promo_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def show_add_categories(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Show product categories for browsing."""
-    categories = get_categories()
+    tenant_id = get_tenant_id(update.effective_user.id)
+    categories = get_categories(tenant_id)
     context.user_data["promo_categories"] = categories
 
     keyboard = []
@@ -159,13 +165,15 @@ async def handle_add_category(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 async def show_add_products(update: Update, context: ContextTypes.DEFAULT_TYPE, category, page=1):
     """Show products in a category for selection (paginated)."""
+    tenant_id = get_tenant_id(update.effective_user.id)
     db = SessionLocal()
     per_page = 5
-    total = db.query(Product).filter(Product.category == category).count()
+    total = db.query(Product).filter(Product.category == category, Product.tenant_id == tenant_id).count()
     total_pages = math.ceil(total / per_page)
     offset = (page - 1) * per_page
     products = db.query(Product).filter(
-        Product.category == category
+        Product.category == category,
+        Product.tenant_id == tenant_id
     ).offset(offset).limit(per_page).all()
     db.close()
 
@@ -383,7 +391,8 @@ async def handle_add_end_date(update: Update, context: ContextTypes.DEFAULT_TYPE
     add_data["end_date"] = end_date
 
     # Show target category selection
-    categories = get_categories()
+    tenant_id = get_tenant_id(update.effective_user.id)
+    categories = get_categories(tenant_id)
     context.user_data["promo_categories"] = categories
 
     keyboard = []
@@ -499,31 +508,39 @@ async def handle_add_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE)
 # =============================================================================
 
 async def show_promo_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Show all active promotions as a formatted list."""
-    promos = list_promotions(active_only=True)
-
-    if not promos:
-        text = "📋 *Daftar Promosi*\n\n_Belum ada promosi aktif._"
-    else:
-        text = f"📋 *Daftar Promosi Aktif* ({len(promos)})\n\n"
-        for p in promos:
-            text += (
-                f"*#{p['id']}* — {p['product_name']}\n"
-                f"   🏷️ Diskon: {p['discount_text']}\n"
-                f"   📅 {p['start_date_str']} — {p['end_date_str']}\n"
-                f"   🎯 Target: {p['target_category']}\n"
-                f"   {p['status']}\n\n"
-            )
-
+    """Show all active promotions as a receipt-style brochure."""
+    user_id = update.effective_user.id
+    tenant_id = get_tenant_id(user_id)
+    promos = list_promotions(active_only=True, tenant_id=tenant_id)
+    store_name = get_store_name(user_id) or "TOKO KELONTONG"
+    join_link = f"https://t.me/{context.bot.username}?start=toko_{tenant_id}"
+    
+    # Generate image
+    image_io = generate_promo_brochure_image(promos, store_name, join_link=join_link)
+    
     keyboard = [[InlineKeyboardButton("🔙 Menu Promosi", callback_data="ap_menu")]]
+    reply_markup = InlineKeyboardMarkup(keyboard)
 
     if update.callback_query:
-        await update.callback_query.edit_message_text(
-            text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown"
+        # We can't edit a text message into an image easily without deleting
+        # Just delete and send new
+        try:
+            await update.callback_query.message.delete()
+        except:
+            pass
+        await context.bot.send_photo(
+            chat_id=update.effective_chat.id,
+            photo=image_io,
+            caption="🏷️ *Brosur Promo Aktif*",
+            reply_markup=reply_markup,
+            parse_mode="Markdown"
         )
     else:
-        await update.message.reply_text(
-            text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown"
+        await update.message.reply_photo(
+            photo=image_io,
+            caption="🏷️ *Brosur Promo Aktif*",
+            reply_markup=reply_markup,
+            parse_mode="Markdown"
         )
 
     return PROMO_MENU
@@ -748,7 +765,8 @@ async def handle_edit_field(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     elif data == "ap_ef_tc":
         context.user_data["editing_field"] = "target_category"
-        categories = get_categories()
+        tenant_id = get_tenant_id(query.effective_user.id)
+        categories = get_categories(tenant_id)
         context.user_data["promo_categories"] = categories
 
         keyboard = []
@@ -928,14 +946,9 @@ def get_admin_conv_handler():
             ],
         },
         fallbacks=[
-            CallbackQueryHandler(
-                fallback_main_transaksi_end_conv, pattern="^main_transaksi$"
-            ),
             CommandHandler("cancel", cancel_command),
             CommandHandler("promo", promo_menu_command),
         ],
-        allow_reentry=True,
         per_user=True,
         per_chat=True,
-        per_message=False,
     )

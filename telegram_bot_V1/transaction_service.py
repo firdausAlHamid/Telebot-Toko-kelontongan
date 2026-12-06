@@ -6,9 +6,13 @@ Separated from Telegram handlers following Single Responsibility Principle.
 import logging
 from datetime import datetime, timedelta, date
 from sqlalchemy import func, desc, case, extract
-from database import SessionLocal, Transaction, TransactionItem, Product
+from database import SessionLocal, Transaction, TransactionItem, Product, StockMovement, QrisTransaction
 
 logger = logging.getLogger(__name__)
+
+VOID_STATUSES = ("voided", "void", "cancelled")
+QRIS_PAID_STATUSES = ("PAID", "SUCCESS")
+QRIS_DEAD_STATUSES = ("EXPIRED", "FAILED", "CANCELLED", "CANCEL")
 
 # --- Indonesian locale helpers ---
 
@@ -42,11 +46,325 @@ def format_date_indo(d):
     return f"{d.day} {BULAN_INDO[d.month]} {d.year}"
 
 
+def generate_invoice_no(db, created_at: datetime | None = None) -> str:
+    """Generate uniform invoice code `TRX-YYYYMMDD-XXXX` (displayed as `#DDMM-XXXX`)."""
+    dt = created_at or datetime.now()
+    prefix = f"TRX-{dt.strftime('%Y%m%d')}-"
+    existing = (
+        db.query(Transaction.invoice_no)
+        .filter(Transaction.invoice_no.like(f"{prefix}%"))
+        .all()
+    )
+    max_seq = 1000
+    for (inv,) in existing:
+        if not inv:
+            continue
+        suffix = inv[len(prefix):]
+        if suffix.isdigit():
+            max_seq = max(max_seq, int(suffix))
+    next_seq = max_seq + 1
+    candidate = f"{prefix}{next_seq:04d}"
+    while db.query(Transaction.id).filter(Transaction.invoice_no == candidate).first():
+        next_seq += 1
+        candidate = f"{prefix}{next_seq:04d}"
+    return candidate
+
+
+# Batas wajar stok satu produk (mencegah anomali stok ribuan/puluhan ribu).
+MAX_PRODUCT_STOCK = 99999
+# Batas wajar jumlah yang diinput dalam SATU kali input (OCR / batch / excel / barang masuk).
+# Angka di atas ini hampir pasti salah ketik / tertukar dengan harga.
+MAX_STOCK_PER_INPUT = 1000
+# Pesanan QRIS yang tidak dibayar lebih lama dari ini dianggap kedaluwarsa, stok dilepas lagi.
+QRIS_RESERVATION_MINUTES = 30
+
+
+class InsufficientStockError(Exception):
+    """Raised when a sale would make stock negative. Caller MUST rollback the session."""
+
+    def __init__(self, missing):
+        self.missing = missing
+        super().__init__(format_stock_error(missing))
+
+
+def aggregate_qty(pairs):
+    """Sum quantities per product id: [(pid, qty), ...] -> {pid: total_qty}."""
+    totals = {}
+    for pid, qty in pairs:
+        totals[pid] = totals.get(pid, 0) + int(qty or 0)
+    return totals
+
+
+def find_insufficient_stock(db, product_qty: dict):
+    """Return list of {product_id, name, need, stock} when qty exceeds available stock or stock is depleted."""
+    missing = []
+    for pid, qty in product_qty.items():
+        prod = db.query(Product).filter(Product.id == pid).first()
+        stock = (prod.stock or 0) if prod else 0
+        name = prod.item_name if prod else f"Produk #{pid}"
+        if not prod or stock <= 0 or stock < qty:
+            missing.append({"product_id": pid, "name": name, "need": qty, "stock": stock})
+    return missing
+
+
+def format_stock_error(missing):
+    if not missing:
+        return "Stok produk tidak mencukupi."
+    lines = ["Stok produk tidak mencukupi:"]
+    for m in missing:
+        if m['stock'] <= 0:
+            lines.append(f"- {m['name']}: STOK HABIS (0 pcs)")
+        else:
+            lines.append(f"- {m['name']}: butuh {m['need']} pcs, sisa {m['stock']} pcs")
+    return "\n".join(lines)
+
+
+def save_line_items(db, trx, calc_items):
+    """Persist cart calc items as TransactionItem rows."""
+    for item in calc_items:
+        db.add(TransactionItem(
+            transaction_id=trx.id,
+            product_id=item["product_id"],
+            product_name=item["item_name"],
+            unit_price=item["price"],
+            quantity=item["qty"],
+            discount_type=item.get("discount_type"),
+            discount_value=item.get("discount_value") or 0,
+            discount_amount=item.get("discount_amount") or 0,
+            subtotal=item.get("final_subtotal", item.get("subtotal", 0)),
+        ))
+
+
+def _has_open_stock_out(db, invoice_no):
+    """True if stock is currently deducted for this invoice (out after the last void)."""
+    last_void = (
+        db.query(StockMovement)
+        .filter(StockMovement.reference == f"VOID-{invoice_no}")
+        .order_by(StockMovement.id.desc())
+        .first()
+    )
+    out_q = db.query(StockMovement).filter(
+        StockMovement.movement_type == "out",
+        StockMovement.reference.in_([invoice_no, f"RESTORE-{invoice_no}"]),
+    )
+    if last_void:
+        out_q = out_q.filter(StockMovement.id > last_void.id)
+    return out_q.first() is not None
+
+
+def _refresh_product(db, pid):
+    """Reload a product instance (if it lives in this session) after a bulk UPDATE."""
+    prod = db.get(Product, pid)
+    if prod is not None:
+        db.refresh(prod)
+    return prod
+
+
+def apply_sale_stock(db, trx, notes="Sale", created_by=None, strict=True):
+    """
+    Deduct stock for a sale. Idempotent if stock is already deducted after the last void.
+
+    The deduction is an atomic conditional UPDATE (``stock = stock - qty WHERE stock >= qty``),
+    so two cashiers selling the last item at the same time cannot both succeed.
+
+    strict=True  -> raise InsufficientStockError when any product does not have enough stock
+                    (nothing is persisted; caller must rollback).
+    strict=False -> used only when money was already received (e.g. QRIS paid late): deduct
+                    what is available (never below 0) and log a warning.
+    """
+    invoice_no = trx.invoice_no or f"INV-{trx.id:06d}"
+    if _has_open_stock_out(db, invoice_no):
+        return False
+
+    had_void = (
+        db.query(StockMovement)
+        .filter(StockMovement.reference == f"VOID-{invoice_no}")
+        .first()
+    )
+    ref = f"RESTORE-{invoice_no}" if had_void else invoice_no
+    items = db.query(TransactionItem).filter(TransactionItem.transaction_id == trx.id).all()
+    totals = aggregate_qty((it.product_id, it.quantity) for it in items)
+
+    missing = []
+    deducted = []
+    for pid, qty in totals.items():
+        if qty <= 0:
+            continue
+        updated = (
+            db.query(Product)
+            .filter(Product.id == pid, Product.stock >= qty)
+            .update({Product.stock: Product.stock - qty}, synchronize_session=False)
+        )
+        prod = _refresh_product(db, pid)
+        if not prod:
+            continue
+        if not updated:
+            if strict:
+                missing.append({"product_id": pid, "name": prod.item_name, "need": qty, "stock": prod.stock or 0})
+                continue
+            # Non-strict: take whatever is left, never go negative.
+            available = max(0, prod.stock or 0)
+            logger.warning(
+                "Oversell on %s: product #%s need %s but only %s left (non-strict).",
+                invoice_no, pid, qty, available,
+            )
+            db.query(Product).filter(Product.id == pid).update(
+                {Product.stock: 0}, synchronize_session=False
+            )
+            _refresh_product(db, pid)
+            qty = available
+        deducted.append((pid, qty))
+
+    if missing:
+        raise InsufficientStockError(missing)
+
+    for pid, qty in deducted:
+        db.add(StockMovement(
+            product_id=pid,
+            tenant_id=trx.tenant_id,
+            movement_type="out",
+            quantity=-qty,
+            reference=ref,
+            notes=notes,
+            created_by=created_by if created_by is not None else trx.user_id,
+        ))
+    return True
+
+
+def restore_sale_stock(db, trx, notes="Void", created_by=None):
+    """Return stock for a voided sale. No-op if stock was never deducted (e.g. unpaid QRIS)."""
+    invoice_no = trx.invoice_no or f"INV-{trx.id:06d}"
+    if not _has_open_stock_out(db, invoice_no):
+        return False
+
+    # Restore exactly what was taken out for this invoice (since the last void),
+    # not the line-item qty — they can differ if a non-strict deduction clamped at 0.
+    last_void = (
+        db.query(StockMovement)
+        .filter(StockMovement.reference == f"VOID-{invoice_no}")
+        .order_by(StockMovement.id.desc())
+        .first()
+    )
+    out_q = db.query(StockMovement).filter(
+        StockMovement.movement_type == "out",
+        StockMovement.reference.in_([invoice_no, f"RESTORE-{invoice_no}"]),
+    )
+    if last_void:
+        out_q = out_q.filter(StockMovement.id > last_void.id)
+    totals = aggregate_qty((m.product_id, -(m.quantity or 0)) for m in out_q.all())
+
+    for pid, qty in totals.items():
+        if not pid or qty <= 0:
+            continue
+        updated = (
+            db.query(Product)
+            .filter(Product.id == pid)
+            .update({Product.stock: func.coalesce(Product.stock, 0) + qty}, synchronize_session=False)
+        )
+        if not updated:
+            continue
+        _refresh_product(db, pid)
+        db.add(StockMovement(
+            product_id=pid,
+            tenant_id=trx.tenant_id,
+            movement_type="in",
+            quantity=qty,
+            reference=f"VOID-{invoice_no}",
+            notes=notes,
+            created_by=created_by if created_by is not None else trx.user_id,
+        ))
+    return True
+
+
+def is_customer_pickup_transaction(trx) -> bool:
+    """True for Mini App customer orders awaiting physical pickup (stock cut on cashier confirmation)."""
+    pm = (getattr(trx, "payment_method", None) or "").lower()
+    return ("ambil mandiri" in pm) or ("delivery" in pm) or ("online" in pm)
+
+
+def settle_qris_paid(order_id, paid_at=None):
+    """
+    Mark a QRIS order paid.
+    Direct POS sales are completed and deduct stock immediately.
+    Customer online pickup orders move to 'diproses' without cutting stock until cashier confirms pickup.
+    Idempotent. Returns a result dict.
+    """
+    db = SessionLocal()
+    try:
+        qris_trx = db.query(QrisTransaction).filter(QrisTransaction.order_id == order_id).first()
+        if not qris_trx:
+            return {"ok": False, "reason": "not_found"}
+
+        already = (qris_trx.status or "").upper() in QRIS_PAID_STATUSES
+        qris_trx.status = "PAID"
+        qris_trx.paid_at = paid_at or datetime.now().isoformat()
+
+        trx = None
+        if qris_trx.invoice_no:
+            trx = db.query(Transaction).filter(Transaction.invoice_no == qris_trx.invoice_no).first()
+            if trx and (trx.status or "") not in VOID_STATUSES:
+                if is_customer_pickup_transaction(trx):
+                    if (trx.status or "").lower() == "pending":
+                        trx.status = "diproses"
+                else:
+                    trx.status = "completed"
+                    apply_sale_stock(db, trx, notes="Sale (QRIS paid)", created_by=trx.user_id, strict=False)
+
+        db.commit()
+        return {
+            "ok": True,
+            "already": already,
+            "trx_id": trx.id if trx else None,
+            "invoice_no": (trx.invoice_no if trx else qris_trx.invoice_no),
+            "grand_total": (trx.grand_total if trx else qris_trx.total_amount) or 0,
+            "user_id": trx.user_id if trx else None,
+        }
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to settle QRIS order %s", order_id)
+        return {"ok": False, "reason": "error"}
+    finally:
+        db.close()
+
+
+def mark_qris_terminal(order_id, status="EXPIRED"):
+    """Expire/cancel an unpaid QRIS order without counting it as revenue."""
+    status = (status or "EXPIRED").upper()
+    db = SessionLocal()
+    try:
+        qris_trx = db.query(QrisTransaction).filter(QrisTransaction.order_id == order_id).first()
+        if not qris_trx:
+            return {"ok": False, "reason": "not_found"}
+        if (qris_trx.status or "").upper() in QRIS_PAID_STATUSES:
+            return {"ok": False, "reason": "already_paid"}
+
+        qris_trx.status = status
+        trx = None
+        if qris_trx.invoice_no:
+            trx = db.query(Transaction).filter(Transaction.invoice_no == qris_trx.invoice_no).first()
+            if trx and (trx.status or "") not in VOID_STATUSES:
+                if (trx.status or "") == "pending":
+                    restore_sale_stock(db, trx, notes=f"QRIS {status}", created_by=trx.user_id)
+                    trx.status = "cancelled"
+        db.commit()
+        return {
+            "ok": True,
+            "invoice_no": qris_trx.invoice_no,
+            "user_id": trx.user_id if trx else None,
+        }
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to mark QRIS terminal %s", order_id)
+        return {"ok": False, "reason": "error"}
+    finally:
+        db.close()
+
+
 # =============================================================================
 # TRANSACTION HISTORY
 # =============================================================================
 
-def get_transaction_history(user_id=None, limit=10, offset=0, status="completed"):
+def get_transaction_history(user_id=None, limit=10, offset=0, status="completed", tenant_id=None):
     """
     Get transaction history, optionally filtered by user_id.
 
@@ -67,7 +385,13 @@ def get_transaction_history(user_id=None, limit=10, offset=0, status="completed"
         query = query.filter(Transaction.user_id == user_id)
 
     if status != "all":
-        query = query.filter(Transaction.status == status)
+        if status in VOID_STATUSES:
+            query = query.filter(Transaction.status.in_(VOID_STATUSES))
+        else:
+            query = query.filter(Transaction.status == status)
+
+    if tenant_id:
+        query = query.filter(Transaction.tenant_id == tenant_id)
 
     total_count = query.count()
 
@@ -151,10 +475,10 @@ def get_transaction_detail(transaction_id):
 # VOID TRANSACTION
 # =============================================================================
 
-def void_transaction(transaction_id, reason="Dibatalkan oleh admin"):
+def void_transaction(transaction_id, reason="Dibatalkan oleh admin", tenant_id=None):
     """
-    Void (soft-cancel) a transaction.
-    Only today's completed transactions can be voided.
+    Void (soft-cancel) a transaction and restore stock if it was deducted.
+    Only today's transactions can be voided.
 
     Returns:
         (success: bool, message: str)
@@ -166,7 +490,11 @@ def void_transaction(transaction_id, reason="Dibatalkan oleh admin"):
         db.close()
         return False, "Transaksi tidak ditemukan."
 
-    if trx.status == "voided":
+    if tenant_id and trx.tenant_id != tenant_id:
+        db.close()
+        return False, "Transaksi bukan dari toko ini."
+
+    if (trx.status or "") in VOID_STATUSES:
         db.close()
         return False, "Transaksi ini sudah di-void sebelumnya."
 
@@ -176,22 +504,24 @@ def void_transaction(transaction_id, reason="Dibatalkan oleh admin"):
         db.close()
         return False, "Hanya transaksi hari ini yang bisa di-void."
 
+    restore_sale_stock(db, trx, notes=f"Void: {reason}", created_by=trx.user_id)
     trx.status = "voided"
     trx.voided_at = datetime.now()
     trx.void_reason = reason
 
+    invoice_no = trx.invoice_no or f"INV-{trx.id:06d}"
     db.commit()
     db.close()
 
     logger.info(f"Voided transaction #{transaction_id}: {reason}")
-    return True, f"Transaksi {trx.invoice_no or f'INV-{trx.id:06d}'} berhasil di-void."
+    return True, f"Transaksi {invoice_no} berhasil di-void."
 
 
 # =============================================================================
 # SALES REPORTS
 # =============================================================================
 
-def get_daily_summary(target_date=None):
+def get_daily_summary(target_date=None, tenant_id=None):
     """
     Get sales summary for a specific date.
 
@@ -208,12 +538,14 @@ def get_daily_summary(target_date=None):
     start_dt = datetime.combine(target_date, datetime.min.time())
     end_dt = start_dt + timedelta(days=1)
 
-    # Completed transactions
-    completed = db.query(Transaction).filter(
+    query = db.query(Transaction).filter(
         Transaction.created_at >= start_dt,
         Transaction.created_at < end_dt,
         Transaction.status == "completed"
-    ).all()
+    )
+    if tenant_id:
+        query = query.filter(Transaction.tenant_id == tenant_id)
+    completed = query.all()
 
     total_transactions = len(completed)
     total_revenue = sum(t.grand_total or t.total_amount or 0 for t in completed)
@@ -230,11 +562,14 @@ def get_daily_summary(target_date=None):
         payment_breakdown[method]["amount"] += t.grand_total or t.total_amount or 0
 
     # Voided transactions
-    voided = db.query(Transaction).filter(
+    v_query = db.query(Transaction).filter(
         Transaction.created_at >= start_dt,
         Transaction.created_at < end_dt,
-        Transaction.status == "voided"
-    ).all()
+        Transaction.status.in_(VOID_STATUSES)
+    )
+    if tenant_id:
+        v_query = v_query.filter(Transaction.tenant_id == tenant_id)
+    voided = v_query.all()
 
     voided_count = len(voided)
     voided_amount = sum(t.grand_total or t.total_amount or 0 for t in voided)
@@ -254,7 +589,7 @@ def get_daily_summary(target_date=None):
     }
 
 
-def get_period_summary(start_date, end_date):
+def get_period_summary(start_date, end_date, tenant_id=None):
     """
     Get sales summary for a date range.
     Useful for weekly/monthly reports.
@@ -267,11 +602,14 @@ def get_period_summary(start_date, end_date):
     start_dt = datetime.combine(start_date, datetime.min.time())
     end_dt = datetime.combine(end_date, datetime.min.time()) + timedelta(days=1)
 
-    completed = db.query(Transaction).filter(
+    query = db.query(Transaction).filter(
         Transaction.created_at >= start_dt,
         Transaction.created_at < end_dt,
         Transaction.status == "completed"
-    ).all()
+    )
+    if tenant_id:
+        query = query.filter(Transaction.tenant_id == tenant_id)
+    completed = query.all()
 
     total_transactions = len(completed)
     total_revenue = sum(t.grand_total or t.total_amount or 0 for t in completed)
@@ -286,11 +624,14 @@ def get_period_summary(start_date, end_date):
         payment_breakdown[method]["count"] += 1
         payment_breakdown[method]["amount"] += t.grand_total or t.total_amount or 0
 
-    voided = db.query(Transaction).filter(
+    v_query = db.query(Transaction).filter(
         Transaction.created_at >= start_dt,
         Transaction.created_at < end_dt,
-        Transaction.status == "voided"
-    ).all()
+        Transaction.status.in_(VOID_STATUSES)
+    )
+    if tenant_id:
+        v_query = v_query.filter(Transaction.tenant_id == tenant_id)
+    voided = v_query.all()
 
     db.close()
 
@@ -309,7 +650,7 @@ def get_period_summary(start_date, end_date):
     }
 
 
-def get_top_products(start_date=None, end_date=None, limit=10):
+def get_top_products(start_date=None, end_date=None, limit=10, tenant_id=None):
     """
     Get best-selling products by quantity for a period.
 
@@ -326,7 +667,7 @@ def get_top_products(start_date=None, end_date=None, limit=10):
 
     db = SessionLocal()
 
-    results = db.query(
+    query = db.query(
         TransactionItem.product_name,
         func.sum(TransactionItem.quantity).label("total_qty"),
         func.sum(TransactionItem.subtotal).label("total_revenue")
@@ -336,7 +677,12 @@ def get_top_products(start_date=None, end_date=None, limit=10):
         Transaction.created_at >= start_dt,
         Transaction.created_at < end_dt,
         Transaction.status == "completed"
-    ).group_by(
+    )
+    
+    if tenant_id:
+        query = query.filter(Transaction.tenant_id == tenant_id)
+        
+    results = query.group_by(
         TransactionItem.product_name
     ).order_by(
         desc("total_qty")
