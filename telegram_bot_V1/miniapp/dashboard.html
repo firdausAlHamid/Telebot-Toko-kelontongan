@@ -13939,8 +13939,35 @@
       document.getElementById('ocr-photo-modal').classList.remove('active');
     }
 
+    async function compressImageForOcr(file, maxDim = 1600, quality = 0.85) {
+      try {
+        const bitmap = await new Promise((resolve, reject) => {
+          const img = new Image();
+          const url = URL.createObjectURL(file);
+          img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+          img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+          img.src = url;
+        });
+        let { width, height } = bitmap;
+        if (!width || !height) return file;
+        if (width <= maxDim && height <= maxDim && file.size <= 900 * 1024) return file;
+        const scale = Math.min(1, maxDim / Math.max(width, height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+        if (!blob) return file;
+        return new File([blob], (file.name || 'catatan').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+      } catch (_) {
+        return file;
+      }
+    }
+
     async function handleOcrFileSelected(e) {
-      const file = e.target.files && e.target.files[0];
+      const inputEl = e.target;
+      const file = inputEl.files && inputEl.files[0];
       if (!file) return;
 
       const hint = document.getElementById('ocr-filename-hint');
@@ -13948,33 +13975,38 @@
       const resultBox = document.getElementById('ocr-result-container');
       const saveBtn = document.getElementById('btn-save-ocr-batch');
 
-      if (hint) hint.textContent = `File: ${file.name} (Memproses...)`;
+      if (hint) hint.textContent = `File: ${file.name} (Mengompres & memproses...)`;
       if (loading) loading.style.display = 'block';
       if (resultBox) resultBox.style.display = 'none';
       if (saveBtn) saveBtn.style.display = 'none';
 
-      const formData = new FormData();
-      formData.append('file', file);
-
       try {
+        const uploadFile = await compressImageForOcr(file);
+        const formData = new FormData();
+        formData.append('file', uploadFile);
+        formData.append('tenant_id', String(activeTenantId));
+
         const res = await fetch(`${API_BASE}/api/mini/stock/ocr-photo`, {
           method: 'POST',
           body: formData
         });
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = {};
+        try { data = JSON.parse(rawText); } catch (_) {}
         if (res.ok && data.success) {
           currentOcrItems = data.items || [];
           renderOcrItems();
           if (hint) hint.textContent = `Berhasil membaca: ${file.name}`;
         } else {
-          alert(data.detail || data.message || 'Gagal membaca gambar catatan.');
-          if (hint) hint.textContent = 'Gagal memproses gambar.';
+          alert(data.detail || data.message || `Gagal membaca gambar catatan (HTTP ${res.status}).`);
+          if (hint) hint.textContent = `Gagal memproses gambar (HTTP ${res.status}).`;
         }
       } catch (err) {
-        alert('Terjadi kesalahan koneksi saat memproses gambar.');
+        alert(`Terjadi kesalahan koneksi saat memproses gambar: ${err?.message || 'timeout/jaringan'}`);
         if (hint) hint.textContent = 'Koneksi error.';
       } finally {
         if (loading) loading.style.display = 'none';
+        try { inputEl.value = ''; } catch (_) {}
       }
     }
 

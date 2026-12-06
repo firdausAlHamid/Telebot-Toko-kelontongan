@@ -23,7 +23,7 @@ def get_chat_client_and_model() -> tuple[AsyncOpenAI, str]:
     if gemini_key or _is_google_key(api_key):
         model = configured_model.replace("google/", "").replace(":free", "")
         if not model.startswith("gemini") or model == "gemini-2.5-flash":
-            model = "gemini-flash-latest"
+            model = "gemini-flash-lite-latest"
         client = AsyncOpenAI(
             base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
             api_key=api_key,
