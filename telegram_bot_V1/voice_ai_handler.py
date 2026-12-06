@@ -51,15 +51,13 @@ _openrouter_client = None
 _groq_client = None
 
 
+from ai_client import get_chat_client_and_model
+
+
 def _get_openrouter_client():
     global _openrouter_client
     if _openrouter_client is None:
-        if not OPENROUTER_API_KEY:
-            raise RuntimeError("OPENROUTER_API_KEY not configured")
-        _openrouter_client = AsyncOpenAI(
-            base_url="https://openrouter.ai/api/v1",
-            api_key=OPENROUTER_API_KEY,
-        )
+        _openrouter_client, _ = get_chat_client_and_model()
     return _openrouter_client
 
 
@@ -173,8 +171,9 @@ async def _parse_intent(text: str, tenant_id=None) -> dict:
     """
     system_prompt = get_system_prompt(tenant_id)
 
-    response = await _get_openrouter_client().chat.completions.create(
-        model=OPENROUTER_CHAT_MODEL,
+    client, chat_model = get_chat_client_and_model()
+    response = await client.chat.completions.create(
+        model=chat_model,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": text},

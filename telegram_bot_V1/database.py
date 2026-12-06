@@ -107,6 +107,7 @@ class Product(Base):
     subcategory = Column(String(100))
     item_name = Column(String(255))
     price = Column(Integer)
+    cost_price = Column(Integer, default=0)                       # harga beli / modal / setor supplier
 
     # --- Multi-Tenant Support ---
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)  # NULL = global/demo, otherwise tenant-scoped
@@ -312,6 +313,11 @@ def _run_migrations(eng):
             res_sku = conn.execute(text("SHOW COLUMNS FROM products LIKE 'sku'")).fetchone()
             if not res_sku:
                 conn.execute(text("ALTER TABLE products ADD COLUMN sku VARCHAR(64) NULL, ADD UNIQUE INDEX idx_products_sku (sku)"))
+                conn.commit()
+
+            res_cost = conn.execute(text("SHOW COLUMNS FROM products LIKE 'cost_price'")).fetchone()
+            if not res_cost:
+                conn.execute(text("ALTER TABLE products ADD COLUMN cost_price INT NOT NULL DEFAULT 0"))
                 conn.commit()
 
             res_chat_read = conn.execute(text("SHOW COLUMNS FROM chat_relay_messages LIKE 'is_read'")).fetchone()

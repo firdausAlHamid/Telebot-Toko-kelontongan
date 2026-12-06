@@ -2274,7 +2274,7 @@
     let cart = {}; // { productId: { item, qty } }
     let selectedPayment = 'qris';
     let currentDataMode = localStorage.getItem('pos_data_mode') || 'simulasi';
-    let activeTenantId = (currentDataMode === 'asli') ? 3 : 2;
+    let activeTenantId = (currentDataMode === 'asli') ? 1 : 6;
     let storeQrisImageUrl = null;
     let storeBotUsername = null;
     let currentQrisViewMode = 'store';
@@ -2287,7 +2287,7 @@
       if (currentDataMode === mode) return;
       currentDataMode = mode;
       localStorage.setItem('pos_data_mode', mode);
-      activeTenantId = (mode === 'asli') ? 3 : 2;
+      activeTenantId = (mode === 'asli') ? 1 : 6;
 
       // Reset keranjang belanja pembeli saat ganti mode
       cart = {};
@@ -2483,11 +2483,11 @@
       const urlParams = new URLSearchParams(window.location.search);
       const paramTenantId = urlParams.get('tenant_id') || urlParams.get('toko');
       if (paramTenantId) {
-        activeTenantId = parseInt(paramTenantId) || 2;
-        currentDataMode = (activeTenantId === 3) ? 'asli' : 'simulasi';
+        activeTenantId = parseInt(paramTenantId) || 1;
+        currentDataMode = (activeTenantId === 1) ? 'asli' : 'simulasi';
       } else {
         currentDataMode = localStorage.getItem('pos_data_mode') || 'simulasi';
-        activeTenantId = (currentDataMode === 'asli') ? 3 : 2;
+        activeTenantId = (currentDataMode === 'asli') ? 1 : 6;
       }
       updateDataModeUI();
 
@@ -3704,6 +3704,33 @@
         if (btn) btn.disabled = false;
       }
     }
+
+    // ── Mobile UX: Telegram BackButton untuk tutup modal / sheet di iPhone & Android ──
+    function syncCustomerBackButton() {
+      try {
+        if (!tg || !tg.BackButton) return;
+        const anyOpen =
+          document.getElementById('receipt-modal-screen')?.classList.contains('active') ||
+          document.getElementById('qris-modal-screen')?.classList.contains('active') ||
+          document.getElementById('store-qris-lightbox')?.style.display === 'flex' ||
+          document.getElementById('checkout-bottom-sheet')?.classList.contains('active') ||
+          document.getElementById('history-bottom-sheet')?.classList.contains('active');
+        if (anyOpen) tg.BackButton.show();
+        else tg.BackButton.hide();
+      } catch (e) {}
+    }
+    try {
+      if (tg && tg.BackButton) {
+        tg.BackButton.onClick(() => {
+          if (document.getElementById('receipt-modal-screen')?.classList.contains('active')) { closeReceiptModal(); return; }
+          if (document.getElementById('store-qris-lightbox')?.style.display === 'flex') { closeStoreQrisLightbox(); return; }
+          if (document.getElementById('qris-modal-screen')?.classList.contains('active')) { closeQrisModal(); return; }
+          if (document.getElementById('checkout-bottom-sheet')?.classList.contains('active')) { closeCheckoutModal(); return; }
+          if (document.getElementById('history-bottom-sheet')?.classList.contains('active')) { closeOrderHistoryModal(); return; }
+        });
+        new MutationObserver(syncCustomerBackButton).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+      }
+    } catch (e) {}
   </script>
 </body>
 </html>

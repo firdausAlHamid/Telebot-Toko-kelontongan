@@ -52,8 +52,8 @@ if (-not $NGROK) {
     exit 1
 }
 
-# 4b. ngrok (coba domain tetap dulu; kalau bukan akun pemilik domain, otomatis fallback ke dynamic URL)
-$DOMAIN = "finally-matching-upstage.ngrok-free.dev"
+# 4b. ngrok (kosongkan $DOMAIN jika memakai tunnel dinamis akun gratis)
+$DOMAIN = ""
 $url = $null
 
 # Coba dengan domain jika didefinisikan

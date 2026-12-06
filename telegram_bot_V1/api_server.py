@@ -166,11 +166,14 @@ class ProductManageRequest(BaseModel):
     category: str
     subcategory: str | None = None
     price: int
+    cost_price: int = 0
     stock: int = 0
     image_url: str | None = None
     tenant_id: int | None = None
     sku: str | None = None
     allow_duplicate: bool = True
+    is_consignment: bool = False
+    consignment_supplier: str | None = None
 
 
 class PosCheckoutRequest(BaseModel):
@@ -3447,9 +3450,11 @@ async def mini_catalog(tenant_id: int | None = None, category: str | None = None
             "category": p.category,
             "subcategory": p.subcategory,
             "price": p.price,
+            "cost_price": p.cost_price or 0,
             "stock": p.stock,
             "image_url": p.image_url,
-            "is_consignment": p.is_consignment,
+            "is_consignment": bool(p.is_consignment),
+            "consignment_supplier": p.consignment_supplier or "",
             "has_promo": bool(promo),
             "discount_label": discount_label,
             "discount_price": discount_price if promo else p.price,
@@ -4752,6 +4757,16 @@ async def mini_create_product(
     max_id = db.query(func.max(Product.id)).scalar() or 0
     new_id = max_id + 1
 
+    clean_cost = max(0, int(req.cost_price or 0))
+    clean_consign = bool(req.is_consignment)
+    clean_supplier = (req.consignment_supplier or "").strip() if clean_consign else None
+    if clean_consign and not clean_supplier:
+        db.close()
+        raise HTTPException(status_code=400, detail="Nama supplier konsinyasi wajib diisi jika produk ditandai konsinyasi.")
+    if clean_price <= 0:
+        db.close()
+        raise HTTPException(status_code=400, detail="Harga jual harus berupa angka positif lebih dari 0.")
+
     new_prod = Product(
         id=new_id,
         sku=sku_val,
@@ -4759,11 +4774,22 @@ async def mini_create_product(
         subcategory=req.subcategory or clean_cat,
         item_name=clean_name,
         price=clean_price,
+        cost_price=clean_cost,
         stock=clean_stock,
         image_url=req.image_url,
-        tenant_id=tid
+        tenant_id=tid,
+        is_consignment=clean_consign,
+        consignment_supplier=clean_supplier,
     )
     db.add(new_prod)
+    if clean_stock > 0:
+        db.add(StockMovement(
+            product_id=new_id,
+            tenant_id=tid,
+            movement_type="in",
+            quantity=clean_stock,
+            created_by=current_user.telegram_id,
+        ))
     db.commit()
     db.refresh(new_prod)
     db.close()
@@ -4779,8 +4805,11 @@ async def mini_create_product(
             "item_name": new_prod.item_name,
             "category": new_prod.category,
             "price": new_prod.price,
+            "cost_price": new_prod.cost_price or 0,
             "stock": new_prod.stock,
-            "image_url": new_prod.image_url
+            "image_url": new_prod.image_url,
+            "is_consignment": bool(new_prod.is_consignment),
+            "consignment_supplier": new_prod.consignment_supplier or "",
         }
     }
 
@@ -4858,17 +4887,38 @@ async def mini_update_product(
         if not cat_exists:
             db.add(Category(tenant_id=tid, name=clean_cat, icon="📦"))
 
+    clean_cost = max(0, int(req.cost_price or 0))
+    clean_consign = bool(req.is_consignment)
+    clean_supplier = (req.consignment_supplier or "").strip() if clean_consign else None
+    if clean_consign and not clean_supplier:
+        db.close()
+        raise HTTPException(status_code=400, detail="Nama supplier konsinyasi wajib diisi jika produk ditandai konsinyasi.")
+
+    old_stock = prod.stock or 0
     prod.item_name = clean_name
     prod.category = clean_cat
     if req.subcategory:
         prod.subcategory = req.subcategory
     prod.price = clean_price
+    prod.cost_price = clean_cost
+    prod.is_consignment = clean_consign
+    prod.consignment_supplier = clean_supplier
     prod.stock = clean_stock
     if req.image_url == "" or req.image_url is None:
         if req.image_url == "":
             prod.image_url = None
     else:
         prod.image_url = req.image_url
+
+    diff_stock = clean_stock - old_stock
+    if diff_stock != 0:
+        db.add(StockMovement(
+            product_id=prod.id,
+            tenant_id=tid,
+            movement_type="in" if diff_stock > 0 else "out",
+            quantity=diff_stock,
+            created_by=current_user.telegram_id,
+        ))
 
     db.commit()
     db.refresh(prod)
@@ -4885,8 +4935,11 @@ async def mini_update_product(
             "item_name": prod.item_name,
             "category": prod.category,
             "price": prod.price,
+            "cost_price": prod.cost_price or 0,
             "stock": prod.stock,
-            "image_url": prod.image_url
+            "image_url": prod.image_url,
+            "is_consignment": bool(prod.is_consignment),
+            "consignment_supplier": prod.consignment_supplier or "",
         }
     }
 
@@ -4904,6 +4957,7 @@ async def mini_delete_product(
         raise HTTPException(status_code=404, detail="Produk tidak ditemukan.")
 
     name = prod.item_name
+    db.query(StockMovement).filter(StockMovement.product_id == product_id).delete(synchronize_session=False)
     db.delete(prod)
     db.commit()
     db.close()
@@ -5174,7 +5228,13 @@ class BatchProductItem(BaseModel):
     name: str
     category: str | None = "Sembako"
     price: int = 0
+    cost_price: int = 0
     stock: int = 100
+    sku: str | None = None
+    target_product_id: int | None = None
+    create_new: bool = False
+    is_consignment: bool = False
+    consignment_supplier: str | None = None
 
 class BatchProductRequest(BaseModel):
     tenant_id: int | None = 1
@@ -5184,6 +5244,7 @@ class BatchProductRequest(BaseModel):
 @app.post("/api/mini/stock/ocr-photo")
 async def mini_stock_ocr_photo(
     file: UploadFile = File(...),
+    tenant_id: int | None = Form(None),
     current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
 ):
     """Membaca catatan stok / bon / tulisan tangan di kertas menggunakan AI Vision."""
@@ -5209,23 +5270,24 @@ PENTING TENTANG STOK DAN HARGA (HINDARI ANOMALI):
 Untuk setiap produk yang ditemukan, berikan field:
 - name: nama produk yang jelas dan rapi (misal: "Beras Rojolele 5kg", "Telur Ayam Negeri 1kg", "Indomie Goreng", "Sabun Lifebuoy")
 - category: pilih salah satu kategori yang paling cocok dari: "Sembako", "Makanan", "Minuman", "Kebersihan", "Obat & Mandi", atau "Lainnya"
-- price: harga jual dalam angka integer bulat (jika tidak tertera atau tidak jelas di kertas, berikan 0 atau perkiraan wajar)
+- cost_price: harga beli / modal / setor ke supplier dalam integer bulat (0 jika tidak tertera di catatan)
+- price: harga jual dalam angka integer bulat (jika tidak tertera, 0 atau perkiraan wajar)
 - stock: jumlah stok/kuantitas dalam angka integer (default 10 jika tidak tertera)
+- is_consignment: true jika catatan menyebut titipan/konsinyasi, selain itu false
+- consignment_supplier: nama supplier/penitip jika ada di catatan (string kosong "" jika tidak ada)
 
 Jawab HANYA dalam format JSON array valid, contoh:
 [
-  {"name": "Beras Rojolele 5kg", "category": "Sembako", "price": 75000, "stock": 10},
-  {"name": "Minyak Goreng 2L", "category": "Sembako", "price": 35000, "stock": 5}
+  {"name": "Beras Rojolele 5kg", "category": "Sembako", "cost_price": 68000, "price": 75000, "stock": 10, "is_consignment": false, "consignment_supplier": ""},
+  {"name": "Risoles Bu Sari", "category": "Makanan", "cost_price": 2000, "price": 3000, "stock": 15, "is_consignment": true, "consignment_supplier": "Bu Sari"}
 ]
 Jangan tambahkan teks pembuka atau markdown lain, hanya JSON array.
 """
     try:
-        client = AsyncOpenAI(
-            base_url="https://openrouter.ai/api/v1",
-            api_key=OPENROUTER_API_KEY
-        )
+        from ai_client import get_chat_client_and_model
+        client, chat_model = get_chat_client_and_model()
         res = await client.chat.completions.create(
-            model=OPENROUTER_CHAT_MODEL,
+            model=chat_model,
             max_tokens=2500,
             messages=[{
                 "role": "user",
@@ -5247,10 +5309,53 @@ Jangan tambahkan teks pembuka atau markdown lain, hanya JSON array.
         parsed = json.loads(raw_text)
         if not isinstance(parsed, list):
             parsed = [parsed]
+
+        tid = tenant_id or current_user.tenant_id or 1
+        db = SessionLocal()
+        try:
+            enriched = []
+            for item in parsed:
+                if not isinstance(item, dict):
+                    continue
+                item_name = str(item.get("name") or "").strip()
+                item_cat = str(item.get("category") or "Sembako").strip()
+                similar = find_similar_products(db, item_name, tenant_id=tid, threshold=0.68, limit=3) if item_name else []
+                proposed_sku = generate_unique_sku(db, item_name or "Produk", item_cat, tid)
+
+                matched_product = None
+                match_status = "new"
+                if similar:
+                    top = similar[0]
+                    prod_obj = db.query(Product).filter(Product.id == top["id"]).first()
+                    if prod_obj:
+                        matched_product = {
+                            "id": prod_obj.id,
+                            "sku": prod_obj.sku,
+                            "item_name": prod_obj.item_name,
+                            "category": prod_obj.category,
+                            "price": prod_obj.price,
+                            "stock": prod_obj.stock or 0,
+                        }
+                        match_status = "exact" if top["match_type"] == "exact" else "similar"
+
+                item["match_status"] = match_status
+                item["matched_product"] = matched_product
+                item["similar_products"] = similar
+                item["proposed_sku"] = proposed_sku
+                item["target_product_id"] = matched_product["id"] if (matched_product and match_status == "exact") else None
+                item["create_new"] = False if (matched_product and match_status == "exact") else True
+                item["sku"] = matched_product["sku"] if (matched_product and match_status == "exact") else proposed_sku
+                item["cost_price"] = int(item.get("cost_price") or (prod_obj.cost_price if (matched_product and match_status == "exact" and prod_obj) else 0) or 0)
+                item["is_consignment"] = bool(item.get("is_consignment") or (prod_obj.is_consignment if (matched_product and match_status == "exact" and prod_obj) else False))
+                item["consignment_supplier"] = str(item.get("consignment_supplier") or (prod_obj.consignment_supplier if (matched_product and match_status == "exact" and prod_obj) else "") or "").strip()
+                enriched.append(item)
+        finally:
+            db.close()
+
         return {
             "success": True,
-            "items": parsed,
-            "count": len(parsed)
+            "items": enriched,
+            "count": len(enriched)
         }
     except Exception as e:
         logger.error(f"Error OCR photo: {e}")
@@ -5267,14 +5372,23 @@ async def mini_stock_save_batch(
     tid = req.tenant_id or current_user.tenant_id or 1
     added_count = 0
     updated_count = 0
-    
+    created_skus = []
+    updated_skus = []
+    next_id = (db.query(func.max(Product.id)).scalar() or 0) + 1
+
     for it in req.items:
         clean_name = it.name.strip()
         if not clean_name:
             continue
 
         clean_price = max(0, int(it.price or 0))
+        clean_cost = max(0, int(it.cost_price or 0))
         clean_stock = max(0, int(it.stock or 0))
+        clean_consign = bool(it.is_consignment)
+        clean_supplier = (it.consignment_supplier or "").strip() if clean_consign else None
+        if clean_consign and not clean_supplier:
+            db.close()
+            raise HTTPException(status_code=400, detail=f"Nama supplier konsinyasi wajib diisi untuk '{clean_name}'.")
 
         # Pencegahan anomali stok: jika stok terisi angka ribuan dan harga kosong/0
         if clean_stock >= 1000 and clean_price == 0:
@@ -5292,37 +5406,397 @@ async def mini_stock_save_batch(
             if not cat_exists:
                 db.add(Category(tenant_id=tid, name=cat_name, icon="📦"))
 
-        existing = db.query(Product).filter(
-            Product.tenant_id == tid,
-            Product.item_name.ilike(clean_name)
-        ).first()
+        existing = None
+        if not it.create_new:
+            if it.target_product_id:
+                existing = db.query(Product).filter(
+                    Product.id == it.target_product_id,
+                    (Product.tenant_id == tid) | (Product.tenant_id == None)
+                ).first()
+                if existing:
+                    import difflib
+                    n_in = " ".join(clean_name.lower().split())
+                    n_ex = " ".join((existing.item_name or "").lower().split())
+                    sim = 1.0 if n_in == n_ex else difflib.SequenceMatcher(None, n_in, n_ex).ratio()
+                    is_sub = (len(n_in) >= 4 and len(n_ex) >= 4 and (n_in in n_ex or n_ex in n_in))
+                    if sim < 0.45 and not is_sub:
+                        db.close()
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Exception SKU Belum Sesuai: '{clean_name}' tidak sesuai dengan SKU '{existing.sku or '-'}' milik '{existing.item_name}'."
+                        )
+            if not existing:
+                existing = db.query(Product).filter(
+                    (Product.tenant_id == tid) | (Product.tenant_id == None),
+                    Product.item_name.ilike(clean_name)
+                ).first()
+        else:
+            dup_exact = db.query(Product).filter(
+                (Product.tenant_id == tid) | (Product.tenant_id == None),
+                func.lower(Product.item_name) == clean_name.lower()
+            ).first()
+            if dup_exact:
+                db.close()
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Exception SKU Belum Sesuai: Produk '{dup_exact.item_name}' sudah ada dengan SKU '{dup_exact.sku or '-'}'. Pilih SKU tersebut untuk menambah stok."
+                )
+
         if existing:
+            if not existing.sku:
+                existing.sku = generate_unique_sku(db, existing.item_name or clean_name, existing.category or cat_name, tid)
             if clean_price > 0:
                 existing.price = clean_price
+            if clean_cost > 0:
+                existing.cost_price = clean_cost
+            if clean_consign:
+                existing.is_consignment = True
+                existing.consignment_supplier = clean_supplier
             existing.stock = min(99999, (existing.stock or 0) + clean_stock)
             if cat_name:
                 existing.category = cat_name
+            if clean_stock > 0:
+                db.add(StockMovement(
+                    product_id=existing.id,
+                    tenant_id=tid,
+                    movement_type="in",
+                    quantity=clean_stock,
+                    created_by=current_user.telegram_id,
+                ))
             updated_count += 1
+            updated_skus.append({"item_name": existing.item_name, "sku": existing.sku, "stock": existing.stock})
         else:
+            custom_sku = (it.sku or "").strip().upper()
+            if custom_sku:
+                sku_taken = db.query(Product.id).filter(Product.sku == custom_sku).first()
+                if sku_taken:
+                    db.close()
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"SKU '{custom_sku}' sudah digunakan produk lain. Gunakan SKU unik atau kosongkan untuk otomatis."
+                    )
+                sku_val = custom_sku
+            else:
+                sku_val = generate_unique_sku(db, clean_name, cat_name, tid)
+
             new_p = Product(
+                id=next_id,
+                sku=sku_val,
                 item_name=clean_name,
                 category=cat_name,
                 price=clean_price,
+                cost_price=clean_cost,
                 stock=clean_stock,
                 tenant_id=tid,
-                is_consignment=False
+                is_consignment=clean_consign,
+                consignment_supplier=clean_supplier,
             )
             db.add(new_p)
+            db.flush()
+            if clean_stock > 0:
+                db.add(StockMovement(
+                    product_id=new_p.id,
+                    tenant_id=tid,
+                    movement_type="in",
+                    quantity=clean_stock,
+                    created_by=current_user.telegram_id,
+                ))
+            next_id += 1
             added_count += 1
-    
+            created_skus.append({"item_name": new_p.item_name, "sku": new_p.sku, "stock": new_p.stock})
+
     db.commit()
     db.close()
     return {
         "success": True,
         "message": f"Berhasil menyimpan {added_count} produk baru dan memperbarui {updated_count} produk!",
         "added": added_count,
-        "updated": updated_count
+        "updated": updated_count,
+        "created_skus": created_skus,
+        "updated_skus": updated_skus,
     }
+
+
+@app.get("/api/mini/consignment-report")
+async def mini_consignment_report(
+    tenant_id: int | None = None,
+    current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
+):
+    """Laporan total omzet, modal/setor, dan untung (keseluruhan + per supplier konsinyasi)."""
+    db = SessionLocal()
+    tid = tenant_id or current_user.tenant_id or 1
+
+    # Sales per product_id for this tenant
+    sales_rows = (
+        db.query(
+            TransactionItem.product_id,
+            func.sum(TransactionItem.quantity).label("qty_sold"),
+            func.sum(TransactionItem.unit_price * TransactionItem.quantity).label("revenue"),
+        )
+        .join(Transaction, TransactionItem.transaction_id == Transaction.id)
+        .filter(
+            Transaction.tenant_id == tid,
+            Transaction.status == "completed",
+        )
+        .group_by(TransactionItem.product_id)
+        .all()
+    )
+    sales_map = {
+        r.product_id: {"qty_sold": int(r.qty_sold or 0), "revenue": int(r.revenue or 0)}
+        for r in sales_rows
+    }
+
+    products = db.query(Product).filter(
+        (Product.tenant_id == tid) | (Product.tenant_id == None)
+    ).all()
+
+    overall_rev = 0
+    overall_cost = 0
+    supplier_map: dict[str, dict] = {}
+
+    for p in products:
+        s = sales_map.get(p.id, {"qty_sold": 0, "revenue": 0})
+        qty_sold = s["qty_sold"]
+        rev = s["revenue"]
+        unit_cost = int(p.cost_price or 0)
+        cost_total = unit_cost * qty_sold
+        profit = rev - cost_total
+
+        overall_rev += rev
+        overall_cost += cost_total
+
+        if p.is_consignment:
+            sup_name = (p.consignment_supplier or "Tanpa Nama Supplier").strip()
+            if sup_name not in supplier_map:
+                supplier_map[sup_name] = {
+                    "supplier_name": sup_name,
+                    "product_count": 0,
+                    "total_stock": 0,
+                    "total_qty_sold": 0,
+                    "total_revenue": 0,
+                    "total_supplier_due": 0,
+                    "total_profit": 0,
+                    "products": [],
+                }
+            bucket = supplier_map[sup_name]
+            bucket["product_count"] += 1
+            bucket["total_stock"] += int(p.stock or 0)
+            bucket["total_qty_sold"] += qty_sold
+            bucket["total_revenue"] += rev
+            bucket["total_supplier_due"] += cost_total
+            bucket["total_profit"] += profit
+            bucket["products"].append({
+                "id": p.id,
+                "sku": p.sku or "-",
+                "item_name": p.item_name,
+                "stock": int(p.stock or 0),
+                "cost_price": unit_cost,
+                "price": int(p.price or 0),
+                "qty_sold": qty_sold,
+                "revenue": rev,
+                "supplier_due": cost_total,
+                "profit": profit,
+            })
+
+    suppliers = sorted(
+        supplier_map.values(),
+        key=lambda x: (x["total_revenue"], x["product_count"]),
+        reverse=True,
+    )
+    db.close()
+
+    return {
+        "overall": {
+            "total_revenue": overall_rev,
+            "total_cost": overall_cost,
+            "total_profit": overall_rev - overall_cost,
+        },
+        "suppliers": suppliers,
+    }
+
+
+@app.get("/api/mini/consignment-supplier/{supplier_name}")
+async def mini_consignment_supplier_detail(
+    supplier_name: str,
+    tenant_id: int | None = None,
+    current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
+):
+    """Rincian lengkap 1 supplier konsinyasi: daftar produk titipan + logs masuk/pengambilan barang."""
+    from urllib.parse import unquote
+    sup_clean = unquote(supplier_name).strip()
+    db = SessionLocal()
+    tid = tenant_id or current_user.tenant_id or 1
+
+    products = db.query(Product).filter(
+        (Product.tenant_id == tid) | (Product.tenant_id == None),
+        Product.is_consignment == True,
+        func.lower(Product.consignment_supplier) == sup_clean.lower(),
+    ).order_by(Product.item_name).all()
+
+    prod_ids = [p.id for p in products]
+    prod_map = {p.id: p for p in products}
+
+    sales_rows = []
+    mov_rows = []
+    if prod_ids:
+        sales_rows = (
+            db.query(TransactionItem, Transaction)
+            .join(Transaction, TransactionItem.transaction_id == Transaction.id)
+            .filter(
+                TransactionItem.product_id.in_(prod_ids),
+                Transaction.tenant_id == tid,
+                Transaction.status == "completed",
+            )
+            .order_by(desc(Transaction.created_at))
+            .all()
+        )
+        mov_rows = (
+            db.query(StockMovement, BotUser)
+            .outerjoin(BotUser, StockMovement.created_by == BotUser.telegram_id)
+            .filter(
+                StockMovement.product_id.in_(prod_ids),
+                (StockMovement.tenant_id == tid) | (StockMovement.tenant_id == None),
+            )
+            .order_by(desc(StockMovement.created_at), desc(StockMovement.id))
+            .limit(150)
+            .all()
+        )
+
+    sold_by_pid: dict[int, dict] = {}
+    logs = []
+    for ti, trx in sales_rows:
+        entry = sold_by_pid.setdefault(ti.product_id, {"qty": 0, "rev": 0})
+        qty = int(ti.quantity or 0)
+        rev = int(ti.unit_price or 0) * qty
+        entry["qty"] += qty
+        entry["rev"] += rev
+        p = prod_map.get(ti.product_id)
+        logs.append({
+            "sort_ts": trx.created_at.isoformat() if trx.created_at else "",
+            "timestamp": trx.created_at.strftime("%d/%m/%Y %H:%M:%S") if trx.created_at else "-",
+            "type": "out",
+            "activity": "Pengambilan / Terjual",
+            "sku": p.sku if p else "-",
+            "item_name": ti.product_name or (p.item_name if p else "-"),
+            "quantity": -qty,
+            "actor": trx.invoice_no or f"INV-{trx.id}",
+        })
+
+    for mov, usr in mov_rows:
+        p = prod_map.get(mov.product_id)
+        if usr:
+            actor = usr.full_name or (f"@{usr.telegram_username}" if usr.telegram_username else str(usr.telegram_id))
+        elif mov.created_by:
+            actor = f"User #{mov.created_by}"
+        else:
+            actor = "Sistem"
+        is_in = (mov.quantity or 0) >= 0
+        logs.append({
+            "sort_ts": mov.created_at.isoformat() if mov.created_at else "",
+            "timestamp": mov.created_at.strftime("%d/%m/%Y %H:%M:%S") if mov.created_at else "-",
+            "type": "in" if is_in else "adj",
+            "activity": "Input / Barang Masuk" if is_in else "Pengambilan / Keluar",
+            "sku": p.sku if p else "-",
+            "item_name": p.item_name if p else "-",
+            "quantity": int(mov.quantity or 0),
+            "actor": actor,
+        })
+
+    logs.sort(key=lambda x: x["sort_ts"], reverse=True)
+
+    prod_list = []
+    tot_stock = tot_qty_sold = tot_rev = tot_due = tot_profit = 0
+    for p in products:
+        s = sold_by_pid.get(p.id, {"qty": 0, "rev": 0})
+        cost = int(p.cost_price or 0)
+        price = int(p.price or 0)
+        qty_sold = s["qty"]
+        rev = s["rev"]
+        due = cost * qty_sold
+        profit = rev - due
+        tot_stock += int(p.stock or 0)
+        tot_qty_sold += qty_sold
+        tot_rev += rev
+        tot_due += due
+        tot_profit += profit
+        prod_list.append({
+            "id": p.id,
+            "sku": p.sku or "-",
+            "item_name": p.item_name,
+            "category": p.category or "-",
+            "cost_price": cost,
+            "price": price,
+            "unit_profit": price - cost,
+            "stock": int(p.stock or 0),
+            "qty_sold": qty_sold,
+            "revenue": rev,
+            "supplier_due": due,
+            "profit": profit,
+        })
+
+    db.close()
+    return {
+        "supplier_name": sup_clean,
+        "summary": {
+            "product_count": len(prod_list),
+            "total_stock": tot_stock,
+            "total_qty_sold": tot_qty_sold,
+            "total_revenue": tot_rev,
+            "total_supplier_due": tot_due,
+            "total_profit": tot_profit,
+        },
+        "products": prod_list,
+        "logs": logs[:150],
+    }
+
+
+@app.get("/api/mini/stock/logs")
+async def mini_stock_logs(
+    tenant_id: int | None = None,
+    limit: int = 100,
+    current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
+):
+    """Log barang masuk: siapa user, barang apa, SKU, jumlah, dan jam detail."""
+    db = SessionLocal()
+    tid = tenant_id or current_user.tenant_id or 1
+    rows = (
+        db.query(StockMovement, Product, BotUser)
+        .join(Product, StockMovement.product_id == Product.id)
+        .outerjoin(BotUser, StockMovement.created_by == BotUser.telegram_id)
+        .filter(
+            (StockMovement.tenant_id == tid) | (StockMovement.tenant_id == None),
+            StockMovement.quantity > 0,
+        )
+        .order_by(desc(StockMovement.created_at), desc(StockMovement.id))
+        .limit(max(1, min(limit, 300)))
+        .all()
+    )
+
+    logs = []
+    for mov, prod, usr in rows:
+        if usr:
+            u_name = usr.full_name or (f"@{usr.telegram_username}" if usr.telegram_username else str(usr.telegram_id))
+            u_role = usr.role or "-"
+        elif mov.created_by:
+            u_name = f"User #{mov.created_by}"
+            u_role = "staff"
+        else:
+            u_name = "Sistem"
+            u_role = "-"
+
+        logs.append({
+            "id": mov.id,
+            "timestamp": mov.created_at.strftime("%d/%m/%Y %H:%M:%S") if mov.created_at else "-",
+            "iso_time": mov.created_at.isoformat() if mov.created_at else None,
+            "user_name": u_name,
+            "user_role": u_role,
+            "sku": prod.sku or "-",
+            "item_name": prod.item_name,
+            "quantity": mov.quantity,
+        })
+
+    db.close()
+    return {"logs": logs, "total": len(logs)}
 
 
 @app.get("/api/mini/stock/export-excel")
@@ -5337,25 +5811,39 @@ async def mini_stock_export_excel(tenant_id: int | None = 1):
     data = []
     if products:
         for p in products:
+            cost_p = int(p.cost_price or 0)
+            sell_p = int(p.price or 0)
+            profit_rp = max(0, sell_p - cost_p) if cost_p > 0 else 0
+            profit_pct = round((profit_rp / cost_p) * 100, 1) if cost_p > 0 else 0
             data.append({
+                "SKU": p.sku or "",
                 "Nama Produk": p.item_name,
                 "Kategori": p.category or "Umum",
-                "Harga Jual": p.price or 0,
-                "Stok": p.stock or 0
+                "Harga Beli": cost_p,
+                "Untung (Rp)": profit_rp,
+                "Untung (%)": profit_pct,
+                "Harga Jual": sell_p,
+                "Stok": p.stock or 0,
+                "Konsinyasi": "Ya" if p.is_consignment else "Tidak",
+                "Supplier": p.consignment_supplier or "",
             })
     else:
         data = [
-            {"Nama Produk": "Beras Rojolele 5kg", "Kategori": "Sembako", "Harga Jual": 75000, "Stok": 20},
-            {"Nama Produk": "Minyak Goreng 2L", "Kategori": "Sembako", "Harga Jual": 36000, "Stok": 50},
-            {"Nama Produk": "Indomie Goreng", "Kategori": "Makanan", "Harga Jual": 3500, "Stok": 100},
-            {"Nama Produk": "Sabun Lifebuoy", "Kategori": "Kebersihan", "Harga Jual": 4500, "Stok": 40}
+            {"SKU": "", "Nama Produk": "Beras Rojolele 5kg", "Kategori": "Sembako", "Harga Beli": 68000, "Untung (Rp)": 7000, "Untung (%)": 10.3, "Harga Jual": 75000, "Stok": 20, "Konsinyasi": "Tidak", "Supplier": ""},
+            {"SKU": "", "Nama Produk": "Risoles Bu Sari", "Kategori": "Makanan", "Harga Beli": 2000, "Untung (Rp)": 1000, "Untung (%)": 50.0, "Harga Jual": 3000, "Stok": 25, "Konsinyasi": "Ya", "Supplier": "Bu Sari"},
         ]
     db.close()
     
-    df = pd.DataFrame(data)
+    import openpyxl
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Daftar Stok"
+    headers_list = list(data[0].keys())
+    ws.append(headers_list)
+    for row_dict in data:
+        ws.append([row_dict[h] for h in headers_list])
     buf = io.BytesIO()
-    with pd.ExcelWriter(buf, engine='openpyxl') as writer:
-        df.to_excel(writer, index=False, sheet_name="Daftar Stok")
+    wb.save(buf)
     buf.seek(0)
     
     filename = f"stok_toko_ciamis.xlsx"
@@ -5396,32 +5884,56 @@ async def mini_stock_import_excel(
     filename = file.filename or ""
     
     try:
-        if filename.endswith(".csv"):
-            df = pd.read_csv(io.BytesIO(contents))
+        if filename.lower().endswith(".csv"):
+            import csv
+            text_stream = io.StringIO(contents.decode("utf-8-sig"))
+            reader = csv.DictReader(text_stream)
+            columns = list(reader.fieldnames or [])
+            rows_list = list(reader)
         else:
-            df = pd.read_excel(io.BytesIO(contents))
+            import openpyxl
+            wb = openpyxl.load_workbook(io.BytesIO(contents), data_only=True)
+            ws = wb.active
+            all_rows = list(ws.iter_rows(values_only=True))
+            if not all_rows:
+                raise ValueError("File spreadsheet kosong.")
+            columns = [str(c).strip() if c is not None else f"Col_{i}" for i, c in enumerate(all_rows[0])]
+            rows_list = []
+            for r_vals in all_rows[1:]:
+                if all(v is None or str(v).strip() == "" for v in r_vals):
+                    continue
+                row_d = {columns[i]: (r_vals[i] if i < len(r_vals) else None) for i in range(len(columns))}
+                rows_list.append(row_d)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Gagal membaca file spreadsheet: {str(e)}")
     
     col_map = {}
-    for col in df.columns:
+    for col in columns:
         c_low = str(col).strip().lower()
-        if any(k in c_low for k in ["nama barang", "nama produk", "nama item", "nama", "item", "produk", "product"]):
-            if "name" not in col_map:
-                col_map["name"] = col
+        if c_low == "sku" or "kode sku" in c_low:
+            col_map.setdefault("sku", col)
+        elif any(k in c_low for k in ["nama barang", "nama produk", "nama item", "nama", "item", "produk", "product"]):
+            col_map.setdefault("name", col)
         elif any(k in c_low for k in ["kategori", "category"]):
-            if "category" not in col_map:
-                col_map["category"] = col
+            col_map.setdefault("category", col)
+        elif any(k in c_low for k in ["harga beli", "modal", "cost", "setor", "beli"]):
+            col_map.setdefault("cost_price", col)
+        elif "untung (%)" in c_low or "margin (%)" in c_low or "persen" in c_low:
+            col_map.setdefault("margin_pct", col)
+        elif any(k in c_low for k in ["untung", "laba", "margin"]):
+            col_map.setdefault("margin_rp", col)
         elif any(k in c_low for k in ["harga jual", "harga satuan", "harga", "price", "unit price", "jual"]):
-            if "price" not in col_map:
-                col_map["price"] = col
+            col_map.setdefault("price", col)
         elif any(k in c_low for k in ["stok fisik", "sisa stok", "stok", "stock", "kuantitas", "qty", "banyaknya"]):
-            if "stock" not in col_map:
-                col_map["stock"] = col
+            col_map.setdefault("stock", col)
+        elif any(k in c_low for k in ["konsinyasi", "titipan", "consign"]):
+            col_map.setdefault("is_consignment", col)
+        elif any(k in c_low for k in ["supplier", "penitip", "pemasok"]):
+            col_map.setdefault("consignment_supplier", col)
 
     # Fallback stok jika kolom bernama 'jumlah' murni (bukan jumlah harga/rupiah/bayar)
     if "stock" not in col_map:
-        for col in df.columns:
+        for col in columns:
             c_low = str(col).strip().lower()
             if "jumlah" in c_low and not any(k in c_low for k in ["harga", "rp", "total", "bayar", "biaya"]):
                 col_map["stock"] = col
@@ -5439,19 +5951,39 @@ async def mini_stock_import_excel(
         
     added = 0
     updated = 0
-    
-    for _, row in df.iterrows():
-        raw_name = str(row[col_map["name"]]).strip()
+    next_id = (db.query(func.max(Product.id)).scalar() or 0) + 1
+
+    def _is_empty_cell(val):
+        if val is None:
+            return True
+        s = str(val).strip().lower()
+        return s in ("", "nan", "none", "null")
+
+    def _parse_strict_num(row_obj, key, prod_name, is_float=False):
+        if key not in col_map or _is_empty_cell(row_obj.get(col_map[key])):
+            return None
+        raw_val = str(row_obj.get(col_map[key])).strip()
+        try:
+            num = float(raw_val)
+            return num if is_float else int(num)
+        except Exception:
+            db.close()
+            raise HTTPException(
+                status_code=400,
+                detail=f"Exception Spreadsheet pada '{prod_name}': nilai '{raw_val}' pada kolom '{col_map[key]}' harus berupa angka (tidak boleh huruf)."
+            )
+
+    for row in rows_list:
+        raw_name = str(row.get(col_map["name"]) or "").strip()
         if not raw_name or raw_name.lower() in ["nan", "none", "null"]:
             continue
-            
+
         cat = None
-        if "category" in col_map and pd.notna(row[col_map["category"]]):
-            cat = str(row[col_map["category"]]).strip()
+        if "category" in col_map and not _is_empty_cell(row.get(col_map["category"])):
+            cat = str(row.get(col_map["category"])).strip()
         if not cat or cat.lower() in ["nan", "none", "null", ""]:
             cat = _infer_smart_category(raw_name)
 
-        # Pastikan kategori tersimpan di database
         if cat:
             cat_exists = db.query(Category).filter(
                 Category.tenant_id == tid,
@@ -5459,38 +5991,68 @@ async def mini_stock_import_excel(
             ).first()
             if not cat_exists:
                 db.add(Category(tenant_id=tid, name=cat, icon="📦"))
-            
-        price = 0
-        if "price" in col_map and pd.notna(row[col_map["price"]]):
-            try:
-                price = max(0, int(float(row[col_map["price"]])))
-            except Exception:
-                price = 0
-                
-        stock = 0
-        if "stock" in col_map and pd.notna(row[col_map["stock"]]):
-            try:
-                raw_stock = float(row[col_map["stock"]])
-                stock = max(0, int(raw_stock))
-                # Deteksi anomali: tertukar harga vs stok
-                if stock >= 1000 and price == 0:
-                    price = stock
-                    stock = 10
-                elif stock > 5000:
-                    stock = min(stock, 9999)
-            except Exception:
-                stock = 0
-                
+
+        cost_price = max(0, _parse_strict_num(row, "cost_price", raw_name) or 0)
+        margin_pct = _parse_strict_num(row, "margin_pct", raw_name, is_float=True) or 0.0
+        margin_rp = max(0, _parse_strict_num(row, "margin_rp", raw_name) or 0)
+        price = max(0, _parse_strict_num(row, "price", raw_name) or 0)
+        if price == 0 and cost_price > 0:
+            if margin_pct > 0:
+                price = round(cost_price * (1 + margin_pct / 100.0))
+            elif margin_rp > 0:
+                price = cost_price + margin_rp
+
+        raw_stock_val = _parse_strict_num(row, "stock", raw_name)
+        stock = max(0, raw_stock_val or 0)
+        if stock >= 1000 and price == 0 and raw_stock_val is not None:
+            price = stock
+            stock = 10
+        elif stock > 5000:
+            stock = min(stock, 9999)
+
+        is_consign = False
+        if "is_consignment" in col_map and not _is_empty_cell(row.get(col_map["is_consignment"])):
+            c_txt = str(row.get(col_map["is_consignment"])).strip().lower()
+            is_consign = c_txt in ("ya", "yes", "true", "1", "konsinyasi", "titipan")
+        consign_sup = None
+        if "consignment_supplier" in col_map and not _is_empty_cell(row.get(col_map["consignment_supplier"])):
+            s_txt = str(row.get(col_map["consignment_supplier"])).strip()
+            if s_txt.lower() not in ("nan", "none", "null", ""):
+                consign_sup = s_txt
+        if consign_sup and "is_consignment" not in col_map:
+            is_consign = True
+        if is_consign and not consign_sup:
+            db.close()
+            raise HTTPException(
+                status_code=400,
+                detail=f"Exception Spreadsheet pada '{raw_name}': nama Supplier wajib diisi untuk produk konsinyasi."
+            )
+
+        raw_sku = None
+        if "sku" in col_map and not _is_empty_cell(row.get(col_map["sku"])):
+            s_sku = str(row.get(col_map["sku"])).strip().upper()
+            if s_sku and s_sku not in ("NAN", "NONE", "NULL"):
+                raw_sku = s_sku
+
         if mode == "replace":
+            sku_val = raw_sku or generate_unique_sku(db, raw_name, cat, tid)
             new_p = Product(
+                id=next_id,
+                sku=sku_val,
                 item_name=raw_name,
                 category=cat,
                 price=price,
+                cost_price=cost_price,
                 stock=stock,
                 tenant_id=tid,
-                is_consignment=False
+                is_consignment=is_consign,
+                consignment_supplier=consign_sup if is_consign else None,
             )
             db.add(new_p)
+            db.flush()
+            if stock > 0:
+                db.add(StockMovement(product_id=new_p.id, tenant_id=tid, movement_type="in", quantity=stock, created_by=current_user.telegram_id))
+            next_id += 1
             added += 1
         else:
             existing = db.query(Product).filter(
@@ -5498,22 +6060,41 @@ async def mini_stock_import_excel(
                 Product.item_name.ilike(raw_name)
             ).first()
             if existing:
+                old_s = existing.stock or 0
+                if not existing.sku:
+                    existing.sku = raw_sku or generate_unique_sku(db, raw_name, cat, tid)
                 if price > 0:
                     existing.price = price
+                if cost_price > 0:
+                    existing.cost_price = cost_price
+                if is_consign:
+                    existing.is_consignment = True
+                    existing.consignment_supplier = consign_sup
                 existing.stock = stock
                 if cat:
                     existing.category = cat
+                if stock > old_s:
+                    db.add(StockMovement(product_id=existing.id, tenant_id=tid, movement_type="in", quantity=stock - old_s, created_by=current_user.telegram_id))
                 updated += 1
             else:
+                sku_val = raw_sku or generate_unique_sku(db, raw_name, cat, tid)
                 new_p = Product(
+                    id=next_id,
+                    sku=sku_val,
                     item_name=raw_name,
                     category=cat,
                     price=price,
+                    cost_price=cost_price,
                     stock=stock,
                     tenant_id=tid,
-                    is_consignment=False
+                    is_consignment=is_consign,
+                    consignment_supplier=consign_sup if is_consign else None,
                 )
                 db.add(new_p)
+                db.flush()
+                if stock > 0:
+                    db.add(StockMovement(product_id=new_p.id, tenant_id=tid, movement_type="in", quantity=stock, created_by=current_user.telegram_id))
+                next_id += 1
                 added += 1
                 
     db.commit()
@@ -5526,7 +6107,7 @@ async def mini_stock_import_excel(
         "message": f"Import Excel berhasil [{mode_text}]! Ditambahkan: {added}, Diperbarui: {updated}",
         "added": added,
         "updated": updated,
-        "total_processed": len(df)
+        "total_processed": len(rows_list)
     }
 
 
