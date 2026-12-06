@@ -285,8 +285,20 @@ class ChatRelayMessage(Base):
 
 # --- Engine & Session ---
 
-engine = create_engine(
+import os as _os
+
+try:
+    from config import DATABASE_URL as _CFG_DB_URL
+except ImportError:
+    _CFG_DB_URL = ""
+
+_DB_URL = _CFG_DB_URL or _os.getenv(
+    "DATABASE_URL",
     "mysql+pymysql://root@localhost/toko_kelontong?charset=utf8mb4",
+)
+
+engine = create_engine(
+    _DB_URL,
     pool_recycle=3600,
     pool_pre_ping=True,
 )

@@ -2274,7 +2274,7 @@
     let cart = {}; // { productId: { item, qty } }
     let selectedPayment = 'qris';
     let currentDataMode = localStorage.getItem('pos_data_mode') || 'simulasi';
-    let activeTenantId = (currentDataMode === 'asli') ? 1 : 6;
+    let activeTenantId = (currentDataMode === 'asli') ? 3 : 2;
     let storeQrisImageUrl = null;
     let storeBotUsername = null;
     let currentQrisViewMode = 'store';
@@ -2287,7 +2287,7 @@
       if (currentDataMode === mode) return;
       currentDataMode = mode;
       localStorage.setItem('pos_data_mode', mode);
-      activeTenantId = (mode === 'asli') ? 1 : 6;
+      activeTenantId = (mode === 'asli') ? 3 : 2;
 
       // Reset keranjang belanja pembeli saat ganti mode
       cart = {};
@@ -2483,11 +2483,11 @@
       const urlParams = new URLSearchParams(window.location.search);
       const paramTenantId = urlParams.get('tenant_id') || urlParams.get('toko');
       if (paramTenantId) {
-        activeTenantId = parseInt(paramTenantId) || 1;
-        currentDataMode = (activeTenantId === 1) ? 'asli' : 'simulasi';
+        activeTenantId = parseInt(paramTenantId) || 2;
+        currentDataMode = (activeTenantId === 3) ? 'asli' : 'simulasi';
       } else {
         currentDataMode = localStorage.getItem('pos_data_mode') || 'simulasi';
-        activeTenantId = (currentDataMode === 'asli') ? 1 : 6;
+        activeTenantId = (currentDataMode === 'asli') ? 3 : 2;
       }
       updateDataModeUI();
 
@@ -2502,9 +2502,6 @@
         });
         if (roleRes.ok) {
           const roleData = await roleRes.json();
-          if (roleData.tenant_id && !paramTenantId && !localStorage.getItem('pos_data_mode')) {
-            activeTenantId = roleData.tenant_id;
-          }
           if (roleData.role === 'kasir' || roleData.role === 'owner') {
             if (!isCustomerModeRequested) {
               window.location.replace('dashboard.html');
@@ -3507,7 +3504,7 @@
         const guestId = getChatGuestId();
         const q = guestId ? `&guest_id=${guestId}` : '';
         const res = await fetch(`${API_BASE}/api/mini/chat-history?tenant_id=${activeTenantId}${q}&mark_read=0`, {
-          headers: { 'X-Telegram-Init-Data': tg?.initData || '' }
+          headers: { 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
         });
         if (!res.ok) return;
         const data = await res.json();
@@ -3598,7 +3595,7 @@
         const guestId = getChatGuestId();
         const q = guestId ? `&guest_id=${guestId}` : '';
         const res = await fetch(`${API_BASE}/api/mini/chat-history?tenant_id=${activeTenantId}${q}&mark_read=1`, {
-          headers: { 'X-Telegram-Init-Data': tg?.initData || '' }
+          headers: { 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
         });
         if (!res.ok) return;
         const data = await res.json();
@@ -3675,7 +3672,8 @@
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-Telegram-Init-Data': tg?.initData || ''
+            'X-Telegram-Init-Data': tg?.initData || '',
+            'ngrok-skip-browser-warning': 'true'
           },
           body: JSON.stringify({
             tenant_id: activeTenantId,
@@ -3696,7 +3694,7 @@
           }
           inputEl?.focus();
         } else {
-          alert(data.detail || data.message || 'Gagal mengirim pesan ke kasir.');
+          alert(data.detail || data.message || `Gagal mengirim pesan ke kasir (HTTP ${res.status}).`);
         }
       } catch (e) {
         alert('Gagal terhubung ke server.');
