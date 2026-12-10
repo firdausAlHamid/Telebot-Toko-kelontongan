@@ -419,10 +419,129 @@
       color: #0284c7;
     }
 
-    /* ── Empty State Cards ── */
+    /* ── Empty State Cards & Shared Action Buttons ── */
     .pos-empty-state-card,
     .orders-empty-state-card {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 30px 20px 26px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0.005) 100%), var(--surface-card);
+      border: 1px solid var(--border-card);
+      border-radius: 16px;
+      margin: 6px 0;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
       transition: all 0.2s ease;
+    }
+
+    .empty-state-icon-box {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      margin: 0 auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.22);
+      color: #4ade80;
+    }
+
+    .empty-state-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--text-white);
+      margin-bottom: 6px;
+    }
+
+    .empty-state-desc {
+      font-size: 12.5px;
+      color: var(--text-sub);
+      max-width: 300px;
+      margin: 0 auto 18px;
+      line-height: 1.5;
+    }
+
+    .empty-state-actions {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 10px;
+      font-family: var(--font-main);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--brand-green);
+      color: #052e16;
+      border: none;
+      font-weight: 800;
+      box-shadow: 0 4px 12px rgba(34, 197, 94, 0.2);
+    }
+
+    .btn-primary:hover {
+      background: var(--brand-green-hover);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-white);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .btn-primary:active,
+    .btn-secondary:active {
+      transform: scale(0.97);
+    }
+
+    body.light-mode .pos-empty-state-card,
+    body.light-mode .orders-empty-state-card {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    body.light-mode .empty-state-icon-box {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: #16a34a;
+    }
+
+    body.light-mode .btn-primary {
+      background: #16a34a;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.2);
+    }
+
+    body.light-mode .btn-secondary {
+      background: #f8fafc;
+      color: #0f172a;
+      border-color: #e2e8f0;
+    }
+
+    body.light-mode .btn-secondary:hover {
+      background: #f1f5f9;
     }
 
     /* ── TAB 2: PESANAN ONLINE (Toolbar Switcher & Grid/List) ── */
@@ -10070,18 +10189,32 @@
       if (!filtered.length) {
         if (!allCatalogProducts.length) {
           grid.innerHTML = `
-            <div class="pos-empty-state-card" style="grid-column: 1 / -1; text-align:center; padding:38px 20px; background:var(--surface2); border:1px dashed var(--border-card); border-radius:var(--radius-lg); margin:8px 0;">
-              <div style="font-size:36px; margin-bottom:10px;">🏪</div>
-              <div style="font-size:15px; font-weight:700; color:var(--text); margin-bottom:6px;">Katalog Toko Masih Kosong</div>
-              <div style="font-size:12.5px; color:var(--text-dim); max-width:320px; margin:0 auto 18px; line-height:1.5;">
-                Toko siap digunakan. Mulai masukkan barang jualan Anda atau import sekaligus dari file spreadsheet Excel.
+            <div class="pos-empty-state-card">
+              <div class="empty-state-icon-box">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                  <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                </svg>
               </div>
-              <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
-                <button type="button" class="btn-primary" style="padding:9px 18px; font-size:12.5px; border-radius:var(--radius-md); cursor:pointer;" onclick="openAddProductModal()">
-                  + Tambah Produk
+              <div class="empty-state-title">Katalog Toko Masih Kosong</div>
+              <div class="empty-state-desc">
+                Tambahkan barang jualan pertama Anda atau import sekaligus dari file Excel.
+              </div>
+              <div class="empty-state-actions">
+                <button type="button" class="btn-primary" onclick="openAddProductModal()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span>Tambah Produk</span>
                 </button>
-                <button type="button" class="btn-secondary" style="padding:9px 18px; font-size:12.5px; border-radius:var(--radius-md); cursor:pointer;" onclick="openSpreadsheetModal()">
-                  📥 Import Excel
+                <button type="button" class="btn-secondary" onclick="openSpreadsheetModal()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  <span>Import Excel</span>
                 </button>
               </div>
             </div>
@@ -10090,18 +10223,30 @@
         } else {
           const isCatEmpty = activePosCat !== 'Semua';
           grid.innerHTML = `
-            <div style="grid-column:1/-1; text-align:center; padding:32px 16px; background:var(--surface2); border:1px dashed var(--border-card); border-radius:var(--radius-lg); margin:8px 0;">
-              <div style="font-size:32px; margin-bottom:8px;">📦</div>
-              <div style="font-size:14px; font-weight:700; color:var(--text); margin-bottom:4px;">
-                ${isCatEmpty ? `Belum Ada Produk di Kategori "${escHtml(activePosCat)}"` : 'Tidak Ada Produk yang Cocok'}
+            <div class="pos-empty-state-card">
+              <div class="empty-state-icon-box">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                  <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                </svg>
               </div>
-              <div style="font-size:12px; color:var(--text-dim); max-width:320px; margin:0 auto 14px;">
-                ${isCatEmpty ? `Kategori ini sudah tersimpan di database. Anda bisa langsung menambahkan produk pertama ke kategori ini.` : 'Coba ubah kata kunci pencarian Anda.'}
+              <div class="empty-state-title">
+                ${isCatEmpty ? `Belum Ada Produk di "${escHtml(activePosCat)}"` : 'Tidak Ada Produk yang Cocok'}
+              </div>
+              <div class="empty-state-desc" style="${isCatEmpty ? '' : 'margin-bottom:0;'}">
+                ${isCatEmpty ? 'Kategori sudah siap. Tambahkan produk pertama ke kategori ini.' : 'Coba ubah kata kunci pencarian atau pilih kategori lain.'}
               </div>
               ${isCatEmpty ? `
-                <button type="button" class="btn-primary" style="padding:8px 16px; font-size:12px; border-radius:var(--radius-md); cursor:pointer;" onclick="openAddProductModalForCat('${escHtml(activePosCat)}')">
-                  + Tambah Produk ke ${escHtml(activePosCat)}
-                </button>
+                <div class="empty-state-actions">
+                  <button type="button" class="btn-primary" onclick="openAddProductModalForCat('${escHtml(activePosCat)}')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="12" y1="5" x2="12" y2="19"></line>
+                      <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    <span>Tambah ke ${escHtml(activePosCat)}</span>
+                  </button>
+                </div>
               ` : ''}
             </div>
           `;
@@ -10622,9 +10767,17 @@
           ? 'Transaksi langsung dari menu Kasir POS akan tercatat di sini.'
           : 'Pesanan dari pelanggan akan otomatis tampil sesuai kategori di atas.';
         container.innerHTML = `
-          <div class="orders-empty-state-card" style="grid-column: 1 / -1; text-align:center; padding:38px 20px; background:var(--surface2); border:1px dashed var(--border-card); border-radius:var(--radius-lg); margin:10px 0;">
-            <div style="font-size:15px; font-weight:700; color:var(--text); margin-bottom:6px;">${emptyTitle}</div>
-            <div style="font-size:12.5px; color:var(--text-dim); max-width:320px; margin:0 auto; line-height:1.5;">
+          <div class="orders-empty-state-card" style="margin:10px 0;">
+            <div class="empty-state-icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+            </div>
+            <div class="empty-state-title">${emptyTitle}</div>
+            <div class="empty-state-desc" style="margin-bottom:0;">
               ${emptyDesc}
             </div>
           </div>
@@ -11117,9 +11270,10 @@
       }
 
       const scrollY = window.scrollY || document.documentElement.scrollTop;
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
       const recentSection = document.getElementById('pos-recent-transactions-section');
 
-      if (scrollY < 130) {
+      if (!allCatalogProducts.length || maxScroll < 220 || scrollY < 130) {
         jumpBtn.classList.remove('visible');
         return;
       }
