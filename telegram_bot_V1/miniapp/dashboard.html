@@ -3986,6 +3986,452 @@
       border-color: #cbd5e1;
     }
 
+    /* ── Akun Owner & Keamanan (Grouped Settings Card) ── */
+    .owner-sec-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-card);
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 16px;
+    }
+
+    .owner-sec-head {
+      margin-bottom: 12px;
+    }
+
+    .owner-sec-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--text-white);
+      margin-bottom: 3px;
+    }
+
+    .owner-sec-sub {
+      font-size: 12px;
+      color: var(--text-sub);
+      line-height: 1.45;
+    }
+
+    .owner-preview-banner {
+      display: none;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #fbbf24;
+    }
+
+    .owner-sec-list {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-card);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .owner-sec-row {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 12px 13px;
+    }
+
+    .owner-sec-row-divider {
+      border-top: 1px solid var(--border-card);
+    }
+
+    .owner-sec-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .owner-sec-icon.is-sky {
+      background: rgba(148, 163, 184, 0.1);
+      color: #cbd5e1;
+    }
+
+    .owner-sec-icon.is-danger {
+      background: rgba(148, 163, 184, 0.1);
+      color: #cbd5e1;
+    }
+
+    .owner-sec-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .owner-sec-row-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-white);
+      line-height: 1.3;
+    }
+
+    .owner-sec-row-desc {
+      font-size: 11.5px;
+      color: var(--text-sub);
+      margin-top: 2px;
+      line-height: 1.4;
+    }
+
+    .owner-sec-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 8px;
+      font-family: var(--font-main);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+
+    .owner-sec-btn:active {
+      transform: scale(0.97);
+    }
+
+    .owner-sec-btn.is-sky {
+      background: var(--surface2);
+      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .owner-sec-btn.is-sky:hover {
+      background: #2c3d55;
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .owner-sec-btn.is-danger {
+      background: rgba(255, 255, 255, 0.03);
+      color: #dca5a5;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .owner-sec-btn.is-danger:hover {
+      background: rgba(185, 28, 28, 0.16);
+      color: #fca5a5;
+      border-color: rgba(220, 38, 38, 0.28);
+    }
+
+    .owner-recovery-strip {
+      display: none;
+      border-top: 1px solid var(--border-card);
+      background: rgba(255, 255, 255, 0.03);
+      padding: 10px 13px;
+    }
+
+    body.light-mode .owner-sec-card {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    body.light-mode .owner-sec-list {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+    }
+
+    body.light-mode .owner-sec-row-divider,
+    body.light-mode .owner-recovery-strip {
+      border-top-color: #e2e8f0;
+    }
+
+    body.light-mode .owner-sec-icon.is-sky,
+    body.light-mode .owner-sec-icon.is-danger {
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    body.light-mode .owner-sec-btn.is-sky {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+
+    body.light-mode .owner-sec-btn.is-danger {
+      background: #ffffff;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+
+    body.light-mode .owner-preview-banner {
+      background: #fffbeb;
+      border-color: #fde68a;
+      color: #b45309;
+    }
+
+    /* ── Panduan Alur Setup Toko Asli (Non-Neon Matte Quest Checklist) ── */
+    .asli-guide-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-card);
+      border-radius: 14px;
+      padding: 13px 14px;
+      margin-bottom: 4px;
+    }
+
+    .asli-guide-mini-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-card);
+      border: 1px solid var(--border-card);
+      border-radius: 12px;
+      padding: 9px 12px;
+      margin-bottom: 4px;
+    }
+
+    .asli-guide-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .asli-guide-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .asli-guide-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-white);
+      letter-spacing: -0.01em;
+    }
+
+    .asli-guide-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background: var(--surface2);
+      color: var(--text-sub);
+      border: 1px solid var(--border-card);
+      white-space: nowrap;
+    }
+
+    .asli-guide-pill.is-done {
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.25);
+    }
+
+    .asli-guide-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .asli-guide-text-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-sub);
+      font-family: var(--font-main);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .asli-guide-text-btn:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-white);
+    }
+
+    .asli-guide-progress-track {
+      height: 3px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.07);
+      margin-top: 10px;
+      overflow: hidden;
+    }
+
+    .asli-guide-progress-fill {
+      height: 100%;
+      background: #16a34a;
+      border-radius: 9999px;
+      transition: width 0.25s ease;
+    }
+
+    .asli-guide-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 11px;
+    }
+
+    .asli-guide-step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.015);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .asli-guide-step.is-current {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: rgba(255, 255, 255, 0.13);
+    }
+
+    .asli-guide-step.is-done {
+      opacity: 0.68;
+    }
+
+    .asli-guide-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      background: var(--surface2);
+      color: var(--text-sub);
+      border: 1px solid var(--border-card);
+    }
+
+    .asli-guide-step.is-current .asli-guide-num {
+      background: var(--brand-green);
+      color: #052e16;
+      border-color: transparent;
+    }
+
+    .asli-guide-step.is-done .asli-guide-num {
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.28);
+    }
+
+    .asli-guide-step-body {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .asli-guide-step-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-white);
+      line-height: 1.3;
+    }
+
+    .asli-guide-step.is-done .asli-guide-step-title {
+      text-decoration: line-through;
+      color: var(--text-sub);
+    }
+
+    .asli-guide-step-desc {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-top: 1px;
+      line-height: 1.35;
+    }
+
+    .asli-guide-step-btn {
+      height: 29px;
+      padding: 0 11px;
+      border-radius: 8px;
+      font-family: var(--font-main);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: var(--surface2);
+      color: var(--text-white);
+    }
+
+    .asli-guide-step-btn.is-primary-step,
+    .asli-guide-step.is-current .asli-guide-step-btn:first-child {
+      background: var(--brand-green);
+      color: #052e16;
+      border-color: transparent;
+      font-weight: 800;
+    }
+
+    .asli-guide-multi-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    body.light-mode .asli-guide-card,
+    body.light-mode .asli-guide-mini-bar {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    body.light-mode .asli-guide-pill {
+      background: #f1f5f9;
+      color: #475569;
+      border-color: #e2e8f0;
+    }
+
+    body.light-mode .asli-guide-pill.is-done {
+      background: #dcfce7;
+      color: #15803d;
+      border-color: #86efac;
+    }
+
+    body.light-mode .asli-guide-text-btn:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+
+    body.light-mode .asli-guide-progress-track {
+      background: #e2e8f0;
+    }
+
+    body.light-mode .asli-guide-step {
+      background: #f8fafc;
+    }
+
+    body.light-mode .asli-guide-step.is-current {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    body.light-mode .asli-guide-step.is-current .asli-guide-num,
+    body.light-mode .asli-guide-step.is-current .asli-guide-step-btn:first-child {
+      background: #16a34a;
+      color: #ffffff;
+    }
+
+    body.light-mode .asli-guide-step.is-done .asli-guide-num {
+      background: #dcfce7;
+      color: #15803d;
+      border-color: #86efac;
+    }
+
+    body.light-mode .asli-guide-step-btn {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+
     /* ── Modern QRIS Management Card ── */
     .qris-panel-card {
       background: var(--surface-card);
@@ -6172,6 +6618,54 @@
       color: #f87171;
     }
 
+    @keyframes refreshSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .refresh-icon-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: var(--text-sub);
+      border-radius: 8px;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+    }
+
+    .refresh-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: var(--text-white);
+    }
+
+    .refresh-icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .refresh-icon-btn svg {
+      transition: transform 0.25s ease;
+      flex-shrink: 0;
+    }
+
+    .refresh-icon-btn:hover svg {
+      transform: rotate(30deg);
+    }
+
+    .refresh-icon-btn.is-refreshing svg {
+      animation: refreshSpin 0.65s linear infinite;
+    }
+
+    body.light-mode .refresh-icon-btn {
+      background: #f8fafc;
+      border-color: rgba(15, 23, 42, 0.1);
+      color: #64748b;
+    }
+
+    body.light-mode .refresh-icon-btn:hover {
+      background: #f1f5f9;
+      border-color: rgba(15, 23, 42, 0.2);
+      color: #0f172a;
+    }
+
     body.light-mode .sku-modern-card {
       background: #f8fafc;
       border-color: rgba(15, 23, 42, 0.08);
@@ -6391,6 +6885,9 @@
     <!-- ════ TAB 1: KASIR POS LANGSUNG ════ -->
     <div class="tab-content active" id="tab-pos">
       <div class="pos-layout">
+        <!-- Panduan Alur Setup Khusus Mode Toko Asli -->
+        <div id="asli-setup-guide" style="display:none;"></div>
+
         <div class="pos-search-wrap">
           <span class="pos-search-icon">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -6648,8 +7145,15 @@
         <div class="ledger-section" id="consignment-report-card" style="margin-top:12px;">
           <div class="ledger-section-title" style="margin-bottom:8px;">
             <span>Konsinyasi &amp; Modal Supplier</span>
-            <button type="button" class="sku-act-btn" onclick="loadConsignmentReport()"
-              style="padding:3px 9px; font-size:10.5px;">🔄</button>
+            <button type="button" class="sku-act-btn icon-only refresh-icon-btn" id="btn-refresh-consignment"
+              onclick="loadConsignmentReport(this)" title="Muat ulang data konsinyasi"
+              aria-label="Muat ulang data konsinyasi">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
+                <path d="M21 3v5h-5"></path>
+              </svg>
+            </button>
           </div>
           <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:10px;">
             <div class="stat-card" style="padding:9px 10px;">
@@ -6885,8 +7389,17 @@
       <div class="stat-card" id="stock-logs-card" style="padding:16px 18px; margin-top:12px; text-align:left;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
           <div class="cat-stock-card-title" style="margin-bottom:0;">Log Barang Masuk</div>
-          <button type="button" class="sku-act-btn" onclick="loadStockLogs()"
-            style="padding:4px 10px; font-size:11px;">🔄 Refresh</button>
+          <button type="button" class="sku-act-btn refresh-icon-btn" id="btn-refresh-stock-logs"
+            onclick="loadStockLogs(this)" title="Muat ulang log barang masuk"
+            aria-label="Muat ulang log barang masuk"
+            style="height:30px; padding:0 10px; font-size:11.5px; gap:5px;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
+              <path d="M21 3v5h-5"></path>
+            </svg>
+            <span>Refresh</span>
+          </button>
         </div>
         <div class="ledger-table-wrap" style="max-height:280px; overflow-y:auto;">
           <table class="ledger-table">
@@ -7032,45 +7545,67 @@
       <div id="kasir-members-list">Memuat daftar kasir...</div>
 
       <!-- Panel Akun Owner: Pemulihan Darurat & Pindah Perangkat -->
-      <div class="kasir-hero-card" style="margin-top:16px;">
-        <div class="kasir-hero-title">Akun Owner &amp; Pindah Perangkat</div>
-        <div class="kasir-hero-sub" style="line-height:1.5;">
-          <b>1. Antisipasi HP Hilang:</b> Buat <b>Kode Pemulihan Darurat</b> lalu simpan di luar HP ini (misalnya
-          catatan/email). Jika HP hilang, kirim kode tersebut di Bot Telegram akun baru Anda untuk memulihkan akses
-          Owner.<br>
-          <b>2. Pindah HP:</b> Hapus role Owner dari akun ini untuk mendapatkan token pemindahan ke perangkat baru.
+      <div class="owner-sec-card">
+        <div class="owner-sec-head">
+          <div class="owner-sec-title">Akun &amp; Keamanan Owner</div>
+          <div class="owner-sec-sub">Cadangan akses darurat jika HP hilang atau pemindahan perangkat.</div>
         </div>
 
-        <div id="owner-preview-lock-note"
-          style="display:none; margin-top:8px; padding:8px 10px; border-radius:8px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.3); font-size:11.5px; color:#fbbf24;">
-          🔒 Anda sedang dalam <b>Mode Uji Coba Owner</b>. Pembuatan kode pemulihan &amp; penghapusan role Owner hanya
-          bisa dilakukan oleh akun Owner asli.
+        <div id="owner-preview-lock-note" class="owner-preview-banner">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>Anda sedang dalam <b>Mode Uji Coba Owner</b>. Pengaturan ini hanya aktif untuk akun Owner asli.</span>
         </div>
 
-        <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
-          <button type="button" class="btn-pos-submit" id="btn-gen-owner-recovery"
-            onclick="generateOwnerRecoveryToken()"
-            style="background:rgba(56,189,248,0.16); color:#38bdf8; border:1px solid rgba(56,189,248,0.35); height:40px; font-size:12.5px;">
-            🔑 Buat Kode Pemulihan Darurat (Jika HP Hilang)
-          </button>
-
-          <div id="owner-recovery-box"
-            style="display:none; background:var(--surface2); border:1px solid rgba(56,189,248,0.3); border-radius:10px; padding:10px 12px; font-size:12px;">
-            <div style="color:var(--text-sub); margin-bottom:4px;">Simpan kode ini di luar Telegram (berlaku 1 tahun):
+        <div class="owner-sec-list">
+          <div class="owner-sec-row">
+            <div class="owner-sec-icon is-sky">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+              </svg>
             </div>
+            <div class="owner-sec-info">
+              <div class="owner-sec-row-title">Kode Pemulihan Darurat</div>
+              <div class="owner-sec-row-desc">Simpan di luar HP untuk pulihkan akses di akun baru</div>
+            </div>
+            <button type="button" class="owner-sec-btn is-sky" id="btn-gen-owner-recovery"
+              onclick="generateOwnerRecoveryToken()">
+              Buat Kode
+            </button>
+          </div>
+
+          <div id="owner-recovery-box" class="owner-recovery-strip">
+            <div style="font-size:11px; color:var(--text-sub); margin-bottom:4px;">Simpan kode ini di luar Telegram (berlaku 1 tahun):</div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <code id="owner-recovery-code-text" style="font-size:13px; font-weight:800; color:#38bdf8;">-</code>
+              <code id="owner-recovery-code-text" style="font-size:13px; font-weight:800; color:var(--text-white); letter-spacing:0.03em;">-</code>
               <button type="button"
                 onclick="copyTextValue(document.getElementById('owner-recovery-code-text').textContent)"
                 style="padding:4px 10px; border-radius:6px; border:1px solid var(--border-card); background:var(--surface-card); color:var(--text-white); font-size:11px; font-weight:700; cursor:pointer;">Salin</button>
             </div>
           </div>
 
-          <button type="button" class="btn-pos-submit" id="btn-open-owner-self-remove"
-            onclick="openOwnerSelfRemoveModal()"
-            style="background:rgba(239,68,68,0.14); color:#f87171; border:1px solid rgba(239,68,68,0.35); height:40px; font-size:12.5px;">
-            🚪 Hapus Role Owner Saya (Pindah Perangkat)
-          </button>
+          <div class="owner-sec-row owner-sec-row-divider">
+            <div class="owner-sec-icon is-danger">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+              </svg>
+            </div>
+            <div class="owner-sec-info">
+              <div class="owner-sec-row-title">Pindahkan ke HP Lain</div>
+              <div class="owner-sec-row-desc">Cabut role Owner ini &amp; buat token transfer</div>
+            </div>
+            <button type="button" class="owner-sec-btn is-danger" id="btn-open-owner-self-remove"
+              onclick="openOwnerSelfRemoveModal()">
+              Pindahkan
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -7079,7 +7614,15 @@
     <div class="modal-overlay" id="owner-self-remove-modal" style="z-index:1300;">
       <div class="modal-card" style="text-align:left; max-width:380px; padding:18px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <h3 style="font-size:15px; font-weight:800; color:#f87171; margin:0;">⚠️ Hapus Role Owner</h3>
+          <h3 style="font-size:15px; font-weight:800; color:#f87171; margin:0; display:flex; align-items:center; gap:7px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span>Hapus Role Owner</span>
+          </h3>
           <button class="btn-close-x" onclick="closeOwnerSelfRemoveModal()">✕</button>
         </div>
 
@@ -7523,7 +8066,6 @@
           Kategori Baru</span>
 
         <div style="margin-bottom:8px;">
-          <input type="hidden" id="new-cat-icon-val" value="" />
           <input type="text" id="new-cat-name-input" class="custom-input" placeholder="Nama Kategori..."
             style="margin-bottom:0; height:42px;" />
         </div>
@@ -7564,7 +8106,6 @@
       <label style="font-size:11px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:6px;">Nama
         Kategori:</label>
       <div style="margin-bottom:14px;">
-        <input type="hidden" id="edit-cat-icon-val" value="" />
         <input type="text" id="edit-cat-name-input" class="custom-input" placeholder="Nama Kategori..."
           style="margin-bottom:0; height:42px;" />
       </div>
@@ -7755,7 +8296,7 @@
               style="font-size:10.5px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Harga
               Beli (Rp)</label>
             <input type="text" inputmode="numeric" id="edit-prod-cost" class="custom-input" style="margin-bottom:0;"
-              value="0" oninput="onMarginInputChange('edit','cost')" />
+              placeholder="0" value="0" oninput="onMarginInputChange('edit','cost')" />
           </div>
           <div id="edit-margin-pct-wrap">
             <label
@@ -7776,7 +8317,7 @@
               style="font-size:10.5px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Untung
               (Rp)</label>
             <input type="text" inputmode="numeric" id="edit-prod-margin-rp" class="custom-input"
-              style="margin-bottom:0;" value="0" oninput="onMarginInputChange('edit','rp')" />
+              style="margin-bottom:0;" placeholder="0" value="0" oninput="onMarginInputChange('edit','rp')" />
           </div>
         </div>
         <div>
@@ -8428,6 +8969,10 @@
 
       // Reset cart & active selections
       posCart = {};
+      allCatalogProducts = [];
+      window._recentPosTxCount = 0;
+      window._kasirActiveCount = 0;
+      window._hasStoreQris = false;
       renderPosCart();
 
       updateDataModeUI();
@@ -8446,6 +8991,9 @@
 
       if (excelDownloadBtn) {
         excelDownloadBtn.href = `${API_BASE}/api/mini/stock/export-excel?tenant_id=${activeTenantId}`;
+      }
+      if (typeof renderAsliSetupGuide === 'function') {
+        renderAsliSetupGuide();
       }
     }
 
@@ -8474,6 +9022,161 @@
       }
     }
     let allCatalogProducts = [];
+    let isAsliGuideCollapsed = localStorage.getItem('pos_asli_guide_collapsed') === '1';
+    let isAsliGuideDismissed = localStorage.getItem('pos_asli_guide_dismissed') === '1';
+    window._recentPosTxCount = 0;
+    window._kasirActiveCount = 0;
+    window._hasStoreQris = false;
+
+    function toggleAsliGuideCollapsed() {
+      isAsliGuideCollapsed = !isAsliGuideCollapsed;
+      localStorage.setItem('pos_asli_guide_collapsed', isAsliGuideCollapsed ? '1' : '0');
+      renderAsliSetupGuide();
+    }
+
+    function setAsliGuideDismissed(dismissed) {
+      isAsliGuideDismissed = !!dismissed;
+      localStorage.setItem('pos_asli_guide_dismissed', isAsliGuideDismissed ? '1' : '0');
+      renderAsliSetupGuide();
+    }
+
+    function runAsliGuideAction(actionKey) {
+      if (actionKey === 'add_manual') {
+        openAddProductModal();
+      } else if (actionKey === 'add_excel') {
+        openSpreadsheetModal();
+      } else if (actionKey === 'add_ocr') {
+        openOcrPhotoModal();
+      } else if (actionKey === 'open_qris') {
+        document.querySelector('.tab-btn[data-tab="qris"]')?.click();
+      } else if (actionKey === 'open_kasir') {
+        document.querySelector('.tab-btn[data-tab="kasir"]')?.click();
+      } else if (actionKey === 'focus_catalog') {
+        document.getElementById('pos-prod-grid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function renderAsliSetupGuide() {
+      const el = document.getElementById('asli-setup-guide');
+      if (!el) return;
+      if (currentDataMode !== 'asli') {
+        el.style.display = 'none';
+        el.innerHTML = '';
+        return;
+      }
+
+      const kasirTabBtn = document.querySelector('.tab-btn[data-tab="kasir"]');
+      const showKasirStep = Boolean(kasirTabBtn && kasirTabBtn.style.display !== 'none');
+
+      const steps = [
+        {
+          id: 'catalog',
+          title: 'Tambah Produk ke Katalog',
+          desc: 'Pilih cara input barang jualan yang paling praktis:',
+          done: allCatalogProducts.length > 0,
+          choices: [
+            { label: '+ Manual', action: 'add_manual', primary: true },
+            { label: 'Import Excel', action: 'add_excel' },
+            { label: 'Scan Foto AI', action: 'add_ocr' }
+          ]
+        },
+        {
+          id: 'qris',
+          title: 'Pasang QRIS Toko',
+          desc: 'Upload foto QRIS agar pembeli & kasir bisa bayar non-tunai.',
+          done: Boolean(window._hasStoreQris),
+          btnLabel: 'Atur QRIS',
+          action: 'open_qris'
+        },
+        ...(showKasirStep ? [{
+          id: 'kasir',
+          title: 'Undang Kasir Toko',
+          desc: 'Buat token undangan 48 jam agar staf bisa login di bot.',
+          done: Number(window._kasirActiveCount || 0) > 0,
+          btnLabel: 'Undang',
+          action: 'open_kasir'
+        }] : []),
+        {
+          id: 'tx',
+          title: 'Catat Transaksi Perdana',
+          desc: 'Pilih produk di bawah lalu tekan Konfirmasi untuk tes kasir.',
+          done: Number(window._recentPosTxCount || 0) > 0,
+          btnLabel: 'Mulai',
+          action: 'focus_catalog'
+        }
+      ];
+
+      const doneCount = steps.filter(s => s.done).length;
+      const totalCount = steps.length;
+      const allDone = doneCount === totalCount;
+      const pct = Math.round((doneCount / totalCount) * 100);
+      const firstPendingIdx = steps.findIndex(s => !s.done);
+
+      el.style.display = 'block';
+
+      if (isAsliGuideDismissed) {
+        el.innerHTML = `
+          <div class="asli-guide-mini-bar">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+              <span class="asli-guide-title" style="font-size:12px; white-space:nowrap;">Panduan Toko Asli</span>
+              <span class="asli-guide-pill ${allDone ? 'is-done' : ''}">${doneCount}/${totalCount}</span>
+            </div>
+            <button type="button" class="asli-guide-step-btn" onclick="setAsliGuideDismissed(false)">Buka</button>
+          </div>
+        `;
+        return;
+      }
+
+      const checkSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+      const stepsHtml = isAsliGuideCollapsed ? '' : `
+        <div class="asli-guide-steps">
+          ${steps.map((st, idx) => {
+            const isCurrent = idx === firstPendingIdx;
+            const cls = st.done ? 'is-done' : (isCurrent ? 'is-current' : '');
+            const hasChoices = Array.isArray(st.choices) && st.choices.length > 0;
+            const choicesHtml = (!st.done && hasChoices) ? `
+              <div class="asli-guide-multi-actions">
+                ${st.choices.map(ch => `<button type="button" class="asli-guide-step-btn ${ch.primary ? 'is-primary-step' : ''}" onclick="runAsliGuideAction('${ch.action}')">${ch.label}</button>`).join('')}
+              </div>
+            ` : '';
+            const rightBtnHtml = (!st.done && !hasChoices)
+              ? `<button type="button" class="asli-guide-step-btn ${isCurrent ? 'is-primary-step' : ''}" onclick="runAsliGuideAction('${st.action}')">${st.btnLabel}</button>`
+              : '';
+            return `
+              <div class="asli-guide-step ${cls}" style="${hasChoices && !st.done ? 'align-items:flex-start;' : ''}">
+                <div class="asli-guide-num" style="${hasChoices && !st.done ? 'margin-top:2px;' : ''}">${st.done ? checkSvg : (idx + 1)}</div>
+                <div class="asli-guide-step-body">
+                  <div class="asli-guide-step-title">${st.title}</div>
+                  ${st.done ? '' : `<div class="asli-guide-step-desc">${st.desc}</div>`}
+                  ${choicesHtml}
+                </div>
+                ${rightBtnHtml}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      el.innerHTML = `
+        <div class="asli-guide-card">
+          <div class="asli-guide-head">
+            <div class="asli-guide-title-wrap">
+              <span class="asli-guide-title" style="white-space:nowrap;">Panduan Toko Asli</span>
+              <span class="asli-guide-pill ${allDone ? 'is-done' : ''}">${allDone ? 'Siap Pakai' : `${doneCount}/${totalCount}`}</span>
+            </div>
+            <div class="asli-guide-head-actions">
+              <button type="button" class="asli-guide-text-btn" onclick="toggleAsliGuideCollapsed()">${isAsliGuideCollapsed ? 'Buka' : 'Lipat'}</button>
+              <button type="button" class="asli-guide-text-btn" onclick="setAsliGuideDismissed(true)">Tutup</button>
+            </div>
+          </div>
+          <div class="asli-guide-progress-track">
+            <div class="asli-guide-progress-fill" style="width:${pct}%;"></div>
+          </div>
+          ${stepsHtml}
+        </div>
+      `;
+    }
     let posCart = {}; // { id: { prod, qty } }
     let posPayMode = 'cash';
     let currentPosQrisOrderId = null;
@@ -9842,17 +10545,6 @@
     let currentDbCategories = [];
     let currentEditingCatId = null;
 
-    const AVAILABLE_ICONS = [
-      '🚬', '🍚', '🍟', '🥤', '🧼',
-      '💊', '☕', '🍬', '🍞', '🥫',
-      '🍫', '🍼', '🍳', '🥩', '🐟',
-      '🥬', '🍎', '🍌', '🍦', '🍩',
-      '🍪', '🧃', '🍺', '🍶', '🧺',
-      '🧴', '🧻', '🧹', '🪥', '🩹',
-      '🔋', '💡', '🧊', '🧂', '🥢',
-      '📦', '🏷️', '✨', '🛒', '🏪'
-    ];
-
     async function loadDbCategories() {
       try {
         const res = await fetch(`${API_BASE}/api/mini/categories?tenant_id=${activeTenantId}`);
@@ -9865,54 +10557,6 @@
         console.error('Error load categories:', err);
       }
     }
-
-    function toggleIconPicker(type) {
-      const picker = document.getElementById(type === 'new' ? 'new-cat-icon-picker' : 'edit-cat-icon-picker');
-      if (!picker) return;
-
-      if (picker.style.display === 'grid') {
-        picker.style.display = 'none';
-        return;
-      }
-
-      const otherPicker = document.getElementById(type === 'new' ? 'edit-cat-icon-picker' : 'new-cat-icon-picker');
-      if (otherPicker) otherPicker.style.display = 'none';
-
-      picker.innerHTML = AVAILABLE_ICONS.map(ic => `
-        <div class="icon-picker-item" onclick="selectCategoryIcon('${type}', '${ic}')">${ic}</div>
-      `).join('');
-      picker.style.display = 'grid';
-    }
-
-    function selectCategoryIcon(type, icon) {
-      if (type === 'new') {
-        const btn = document.getElementById('new-cat-icon-btn');
-        const val = document.getElementById('new-cat-icon-val');
-        const picker = document.getElementById('new-cat-icon-picker');
-        if (btn) btn.textContent = icon;
-        if (val) val.value = icon;
-        if (picker) picker.style.display = 'none';
-      } else {
-        const btn = document.getElementById('edit-cat-icon-btn');
-        const val = document.getElementById('edit-cat-icon-val');
-        const picker = document.getElementById('edit-cat-icon-picker');
-        if (btn) btn.textContent = icon;
-        if (val) val.value = icon;
-        if (picker) picker.style.display = 'none';
-      }
-    }
-
-    // Close icon pickers when clicking outside
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('#new-cat-icon-btn') && !e.target.closest('#new-cat-icon-picker')) {
-        const p1 = document.getElementById('new-cat-icon-picker');
-        if (p1) p1.style.display = 'none';
-      }
-      if (!e.target.closest('#edit-cat-icon-btn') && !e.target.closest('#edit-cat-icon-picker')) {
-        const p2 = document.getElementById('edit-cat-icon-picker');
-        if (p2) p2.style.display = 'none';
-      }
-    });
 
     function renderCategoryChips() {
       const container = document.getElementById('pos-cat-chips-bar');
@@ -9998,9 +10642,7 @@
       container.innerHTML = cats.map(c => `
         <div style="background:var(--surface2); border:1px solid var(--border-card); border-radius:10px; padding:8px 12px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
           <div style="display:flex; align-items:center; gap:8px; flex-grow:1; min-width:0;">
-            <span style="font-size:16px;">${c.icon || '📦'}</span>
             <span style="font-size:13px; font-weight:700; color:var(--text-white); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(c.name)}</span>
-            <span style="font-size:10px; color:var(--text-dim); background:var(--bg-app); padding:2px 6px; border-radius:4px;">ID #${c.id}</span>
           </div>
 
           <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
@@ -10017,9 +10659,7 @@
 
     async function addNewCustomCategory() {
       const nameInput = document.getElementById('new-cat-name-input');
-      const iconVal = document.getElementById('new-cat-icon-val');
       const name = nameInput?.value.trim();
-      const icon = iconVal?.value || '📦';
 
       if (!name) return alert('Silakan masukkan nama kategori.');
 
@@ -10029,8 +10669,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             tenant_id: activeTenantId,
-            name: name,
-            icon: icon
+            name: name
           })
         });
         const data = await res.json();
@@ -10053,31 +10692,20 @@
       currentEditingCatId = id;
 
       const nameInput = document.getElementById('edit-cat-name-input');
-      const iconBtn = document.getElementById('edit-cat-icon-btn');
-      const iconVal = document.getElementById('edit-cat-icon-val');
-      const picker = document.getElementById('edit-cat-icon-picker');
-
       if (nameInput) nameInput.value = cat.name;
-      if (iconBtn) iconBtn.textContent = cat.icon || '📦';
-      if (iconVal) iconVal.value = cat.icon || '📦';
-      if (picker) picker.style.display = 'none';
 
       document.getElementById('edit-cat-modal').classList.add('active');
     }
 
     function closeEditCategoryModal() {
       document.getElementById('edit-cat-modal').classList.remove('active');
-      const picker = document.getElementById('edit-cat-icon-picker');
-      if (picker) picker.style.display = 'none';
       currentEditingCatId = null;
     }
 
     async function saveEditedCategory() {
       if (currentEditingCatId === null) return;
       const nameInput = document.getElementById('edit-cat-name-input');
-      const iconVal = document.getElementById('edit-cat-icon-val');
       const newName = nameInput?.value.trim();
-      const newIcon = iconVal?.value || '📦';
 
       if (!newName) return alert('Nama kategori tidak boleh kosong.');
 
@@ -10087,8 +10715,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             tenant_id: activeTenantId,
-            name: newName,
-            icon: newIcon
+            name: newName
           })
         });
         const data = await res.json();
@@ -10184,6 +10811,9 @@
 
       if (countEl) {
         countEl.textContent = filtered.length ? `• ${filtered.length} item` : '';
+      }
+      if (typeof renderAsliSetupGuide === 'function') {
+        renderAsliSetupGuide();
       }
 
       if (!filtered.length) {
@@ -10501,6 +11131,8 @@
         const res = await fetch(`${API_BASE}/api/pos/transactions/recent?tenant_id=${activeTenantId}&limit=20`);
         const data = await res.json();
         const trxs = data.transactions || [];
+        window._recentPosTxCount = trxs.length;
+        if (typeof renderAsliSetupGuide === 'function') renderAsliSetupGuide();
         if (!trxs.length) {
           container.innerHTML = `<div style="text-align:center; color:var(--text-dim); padding:10px; font-size:12px;">Belum ada riwayat transaksi.</div>`;
           return;
@@ -10995,6 +11627,7 @@
           document.querySelectorAll('.owner-only').forEach(el => el.style.display = 'none');
           document.querySelectorAll('.kasir-only').forEach(el => el.style.display = '');
         }
+        if (typeof renderAsliSetupGuide === 'function') renderAsliSetupGuide();
         const emptyQrisTxt = document.getElementById('qris-empty-text');
         if (emptyQrisTxt) {
           emptyQrisTxt.textContent = (data.role === 'owner')
@@ -11315,6 +11948,7 @@
 
     // ════ HARGA BELI, MARGIN (% / Rp) & KONSINYASI ENGINE ════
     const marginModeState = { add: 'pct', edit: 'pct' };
+    const manualPriceEdited = { add: false, edit: false };
 
     function _mIds(ctx) {
       const p = ctx === 'edit' ? 'edit' : 'm';
@@ -11416,7 +12050,42 @@
       return validateAllNumericInputs(ctx);
     }
 
+    function _stripLeadingZerosOnInput(el, allowDecimal = false) {
+      if (!el) return;
+      const v = String(el.value || '');
+      if (allowDecimal) {
+        if (/^0+\d/.test(v) && !/^0+\./.test(v)) {
+          el.value = v.replace(/^0+(?=\d)/, '');
+        }
+      } else if (/^0+\d/.test(v)) {
+        el.value = v.replace(/^0+(?=\d)/, '');
+      }
+    }
+
+    (function setupNumericZeroAutoClear() {
+      const zeroDefaultIds = new Set([
+        'm-prod-cost', 'm-prod-margin-pct', 'm-prod-margin-rp', 'm-prod-stock',
+        'edit-prod-cost', 'edit-prod-margin-pct', 'edit-prod-margin-rp', 'edit-prod-stock'
+      ]);
+      const allNumericIds = new Set([...zeroDefaultIds, 'm-prod-price', 'edit-prod-price']);
+      document.addEventListener('focusin', (e) => {
+        const el = e.target;
+        if (!el || !allNumericIds.has(el.id)) return;
+        if (String(el.value || '').trim() === '0') {
+          el.value = '';
+        }
+      });
+      document.addEventListener('focusout', (e) => {
+        const el = e.target;
+        if (!el || !zeroDefaultIds.has(el.id)) return;
+        if (String(el.value || '').trim() === '') {
+          el.value = '0';
+        }
+      });
+    })();
+
     function validateNumericFieldOnly(inputEl, ctx) {
+      _stripLeadingZerosOnInput(inputEl, false);
       return validateAllNumericInputs(ctx);
     }
 
@@ -11477,7 +12146,7 @@
       const rpW = document.getElementById(ids.rpWrap);
       if (pctW) pctW.style.display = mode === 'pct' ? 'block' : 'none';
       if (rpW) rpW.style.display = mode === 'rp' ? 'block' : 'none';
-      onMarginInputChange(ctx, mode === 'pct' ? 'pct' : 'rp');
+      validateAllNumericInputs(ctx);
     }
 
     function stepMarginPct(ctx, delta) {
@@ -11487,11 +12156,16 @@
       const cur = _isStrictDigits(pctEl.value, true) ? (parseFloat(pctEl.value || '0') || 0) : 0;
       const next = Math.max(0, Math.round((cur + delta) * 10) / 10);
       pctEl.value = String(next);
+      manualPriceEdited[ctx] = false;
       onMarginInputChange(ctx, 'pct');
     }
 
     function onMarginInputChange(ctx, source) {
       const ids = _mIds(ctx);
+      if (source === 'cost') _stripLeadingZerosOnInput(document.getElementById(ids.cost), false);
+      if (source === 'price') _stripLeadingZerosOnInput(document.getElementById(ids.price), false);
+      if (source === 'rp') _stripLeadingZerosOnInput(document.getElementById(ids.rp), false);
+      if (source === 'pct') _stripLeadingZerosOnInput(document.getElementById(ids.pct), true);
       if (!validateAllNumericInputs(ctx)) return;
       const costEl = document.getElementById(ids.cost);
       const priceEl = document.getElementById(ids.price);
@@ -11500,24 +12174,40 @@
       const cost = parseInt(costEl?.value || '0', 10) || 0;
 
       if (source === 'cost') {
-        if (marginModeState[ctx] === 'pct') {
+        const curPrice = parseInt(priceEl?.value || '0', 10) || 0;
+        if (manualPriceEdited[ctx] && curPrice > 0) {
+          const diff = Math.max(0, curPrice - cost);
+          if (rpEl) rpEl.value = String(diff);
+          if (pctEl) pctEl.value = cost > 0 ? String(Math.round((diff / cost) * 1000) / 10) : '0';
+        } else if (marginModeState[ctx] === 'pct') {
           const pct = parseFloat(pctEl?.value || '0') || 0;
-          if (cost > 0 && priceEl) priceEl.value = String(Math.round(cost * (1 + pct / 100)));
+          if (cost > 0 && pct > 0 && priceEl) {
+            const newPrice = Math.round(cost * (1 + pct / 100));
+            priceEl.value = String(newPrice);
+            if (rpEl) rpEl.value = String(Math.max(0, newPrice - cost));
+          }
         } else {
           const rp = parseInt(rpEl?.value || '0', 10) || 0;
-          if (cost > 0 && priceEl) priceEl.value = String(cost + rp);
+          if (cost > 0 && rp > 0 && priceEl) {
+            priceEl.value = String(cost + rp);
+            if (pctEl) pctEl.value = String(Math.round((rp / cost) * 1000) / 10);
+          }
         }
       } else if (source === 'pct') {
+        manualPriceEdited[ctx] = false;
         const pct = parseFloat(pctEl?.value || '0') || 0;
         const newPrice = Math.round(cost * (1 + pct / 100));
-        if (cost > 0 && priceEl) priceEl.value = String(newPrice);
+        if (cost > 0 && pct > 0 && priceEl) priceEl.value = String(newPrice);
         if (rpEl) rpEl.value = String(Math.max(0, newPrice - cost));
       } else if (source === 'rp') {
+        manualPriceEdited[ctx] = false;
         const rp = parseInt(rpEl?.value || '0', 10) || 0;
-        if (priceEl) priceEl.value = String(cost + rp);
+        if (cost > 0 && rp > 0 && priceEl) priceEl.value = String(cost + rp);
         if (pctEl && cost > 0) pctEl.value = String(Math.round((rp / cost) * 1000) / 10);
       } else if (source === 'price') {
-        const price = parseInt(priceEl?.value || '0', 10) || 0;
+        const rawPriceStr = String(priceEl?.value || '').trim();
+        manualPriceEdited[ctx] = rawPriceStr !== '' && (parseInt(rawPriceStr, 10) || 0) > 0;
+        const price = parseInt(rawPriceStr || '0', 10) || 0;
         const diff = Math.max(0, price - cost);
         if (rpEl) rpEl.value = String(diff);
         if (pctEl && cost > 0) pctEl.value = String(Math.round((diff / cost) * 1000) / 10);
@@ -11529,7 +12219,9 @@
       return null;
     }
 
-    async function loadConsignmentReport() {
+    async function loadConsignmentReport(btnEl = null) {
+      const btn = btnEl || document.getElementById('btn-refresh-consignment');
+      if (btn && btnEl) btn.classList.add('is-refreshing');
       const listEl = document.getElementById('consignment-suppliers-list');
       try {
         const res = await fetch(`${API_BASE}/api/mini/consignment-report?tenant_id=${activeTenantId}`, { headers });
@@ -11570,6 +12262,9 @@
           elMonthProf.textContent = fmtRp(ov.total_profit);
         }
       } catch (e) { }
+      finally {
+        if (btn && btnEl) setTimeout(() => btn.classList.remove('is-refreshing'), 350);
+      }
     }
 
     function switchSupplierDetailTab(tab) {
@@ -11700,6 +12395,7 @@
       if (editConsign) editConsign.checked = Boolean(prod.is_consignment);
       if (editSup) editSup.value = prod.consignment_supplier || '';
       toggleConsignSupplierInput('edit');
+      manualPriceEdited.edit = Boolean(prod.price && prod.price > 0);
       onMarginInputChange('edit', 'price');
 
       const catSelect = document.getElementById('edit-prod-cat');
@@ -12871,9 +13567,14 @@
       }).join('');
     }
 
-    async function loadStockLogs() {
+    async function loadStockLogs(btnEl = null) {
+      const btn = btnEl || document.getElementById('btn-refresh-stock-logs');
+      if (btn && btnEl) btn.classList.add('is-refreshing');
       const tbody = document.getElementById('stock-logs-tbody');
-      if (!tbody) return;
+      if (!tbody) {
+        if (btn && btnEl) btn.classList.remove('is-refreshing');
+        return;
+      }
       try {
         const res = await fetch(`${API_BASE}/api/mini/stock/logs?tenant_id=${activeTenantId}&limit=100`, { headers });
         const data = await res.json();
@@ -12895,6 +13596,8 @@
         `).join('');
       } catch (e) {
         tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:14px; color:var(--danger);">Gagal memuat log.</td></tr>`;
+      } finally {
+        if (btn && btnEl) setTimeout(() => btn.classList.remove('is-refreshing'), 350);
       }
     }
 
@@ -13231,6 +13934,7 @@
     // ── Add Master Product ──
     function openAddProductModal() {
       isManualSkuEdited = false;
+      manualPriceEdited.add = false;
       detectedMatchProduct = null;
       addProdRestockTarget = null;
       pendingDupState = null;
@@ -13417,6 +14121,7 @@
       validateAllNumericInputs('add');
       addProdRestockTarget = null;
       detectedMatchProduct = null;
+      manualPriceEdited.add = false;
       updateAddProdModeUI();
     }
 
@@ -14818,6 +15523,7 @@
       syncTelegramBackButton();
     }
 
+    let _lastTgBackState = null;
     function syncTelegramBackButton() {
       try {
         if (!tg || !tg.BackButton) return;
@@ -14827,7 +15533,9 @@
         const inChatThread = Boolean(chatThread && chatThread.style.display !== 'none');
         const activeTab = document.querySelector('.tab-btn.active')?.dataset?.tab;
         const inFocused = document.body.classList.contains('focused-mode');
-        const needBack = hasModal || paOpen || inChatThread || inFocused || (activeTab && activeTab !== 'pos');
+        const needBack = Boolean(hasModal || paOpen || inChatThread || inFocused || (activeTab && activeTab !== 'pos'));
+        if (needBack === _lastTgBackState) return;
+        _lastTgBackState = needBack;
         if (needBack) tg.BackButton.show();
         else tg.BackButton.hide();
       } catch (e) {}
