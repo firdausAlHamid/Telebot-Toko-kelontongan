@@ -2095,10 +2095,6 @@
         <span>Simulasikan Pembayaran Lunas</span>
       </button>
 
-      <button class="btn-qris-copy-sig" id="btn-copy-sig" onclick="copySignatureKey()">
-        <span>Salin Kode Signature</span>
-      </button>
-
       <button class="btn-card-add" style="height:36px; background:transparent; border:1px solid rgba(255,255,255,0.15); color:var(--text-sub);" onclick="closeQrisModal()">
         Tutup
       </button>
@@ -2279,7 +2275,6 @@
     let storeBotUsername = null;
     let currentQrisViewMode = 'store';
     let currentQrisOrderId = null;
-    let currentQrisSignature = null;
     let currentInvoiceNo = null;
     let qrisPollingInterval = null;
 
@@ -3117,7 +3112,8 @@
     // ─── POPUP QRIS (KLIKQRIS SANDBOX + FOTO QRIS KASIR) ───
     function showQrisPopup(qrisData, invoiceNo, storeQrisUrl) {
       currentQrisOrderId = qrisData.order_id;
-      currentQrisSignature = qrisData.signature;
+      const simBtn = document.getElementById('btn-sim-pay');
+      if (simBtn) simBtn.style.display = qrisData.is_sandbox ? '' : 'none';
       currentInvoiceNo = invoiceNo;
 
       if (storeQrisUrl !== undefined) {
@@ -3175,23 +3171,20 @@
       btn.textContent = '⏳ Memproses simulasi...';
 
       try {
-        // Panggil webhook lokal untuk mensimulasikan callback Sandbox
-        const payload = {
-          order_id: currentQrisOrderId,
-          status: 'PAID',
-          signature: currentQrisSignature
-        };
-        const res = await fetch(`${API_BASE}/api/qris/webhook`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+        // Server menembak simulator Sandbox KlikQRIS, lalu memverifikasi status ke API KlikQRIS.
+        // Pesanan hanya dianggap lunas bila KlikQRIS menjawab SUCCESS.
+        const res = await fetch(`${API_BASE}/api/qris/simulate-pay/${encodeURIComponent(currentQrisOrderId)}`, {
+          method: 'POST'
         });
+        const data = await res.json().catch(() => ({}));
 
-        if (res.ok) {
+        if (res.ok && data.success) {
           if (qrisPollingInterval) clearInterval(qrisPollingInterval);
           closeQrisModal();
-          alert('✅ Pembayaran QRIS Berhasil Disimulasikan (LUNAS)!');
+          alert('✅ Pembayaran QRIS dikonfirmasi KlikQRIS (SUCCESS). Pesanan LUNAS.');
           showReceiptModal(currentInvoiceNo, currentPickupCode);
+        } else {
+          alert(data.detail || data.message || 'KlikQRIS belum mengonfirmasi pembayaran.');
         }
       } catch (err) {
         alert('Gagal mengeksekusi simulasi pembayaran.');
@@ -3203,15 +3196,6 @@
           </svg>
           <span>Simulasikan Pembayaran Lunas</span>`;
       }
-    }
-
-    function copySignatureKey() {
-      if (!currentQrisSignature) return alert('Signature belum tersedia.');
-      navigator.clipboard.writeText(currentQrisSignature).then(() => {
-        showToast('Signature disalin ke clipboard: ' + currentQrisSignature);
-      }).catch(() => {
-        showToast('Signature Key: ' + currentQrisSignature);
-      });
     }
 
     // ─── RIWAYAT / HISTORI PESANAN PELANGGAN & LIHAT STRUK ───

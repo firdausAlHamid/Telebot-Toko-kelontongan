@@ -9,6 +9,7 @@ Menangani:
 """
 
 import os
+import re
 import json
 import logging
 from datetime import datetime
@@ -144,6 +145,57 @@ async def get_qris_history(page: int = 1) -> dict:
         except Exception as e:
             logger.error(f"Error fetching history: {e}")
             return {"status": False, "error": str(e)}
+
+
+SANDBOX_SIMULATOR_URL = "https://klikqris.com/public/sandbox/simulate"
+
+
+def is_sandbox_mode() -> bool:
+    """True bila integrasi diarahkan ke API Sandbox KlikQRIS (bukan produksi)."""
+    return "sandbox" in (KLIKQRIS_BASE_URL or "").lower()
+
+
+async def simulate_sandbox_payment(signature: str) -> dict:
+    """
+    Meminta KlikQRIS menandai transaksi sandbox sebagai SUCCESS.
+
+    KlikQRIS tidak menyediakan endpoint API untuk ini; pelunasan sandbox dilakukan lewat
+    Simulator Sandbox Publik (form Laravel dengan token CSRF). Fungsi ini memanggil form
+    tersebut dari server, memakai signature yang hanya disimpan di database kita.
+    Setelah sukses, KlikQRIS memperbarui status menjadi SUCCESS dan mengirim webhook.
+    """
+    if not signature:
+        return {"success": False, "message": "Signature transaksi tidak tersedia."}
+
+    async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+        try:
+            page = await client.get(SANDBOX_SIMULATOR_URL)
+            page.raise_for_status()
+            match = (
+                re.search(r'_token:\s*"([^"]+)"', page.text)
+                or re.search(r'name="_token"\s+value="([^"]+)"', page.text)
+            )
+            if not match:
+                return {"success": False, "message": "Token simulator KlikQRIS tidak ditemukan."}
+
+            resp = await client.post(
+                SANDBOX_SIMULATOR_URL,
+                data={"_token": match.group(1), "signature": signature},
+                headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+            )
+            try:
+                body = resp.json()
+            except ValueError:
+                body = {}
+            ok = resp.status_code == 200 and bool(body.get("status"))
+            return {
+                "success": ok,
+                "message": body.get("message") or f"HTTP {resp.status_code}",
+                "order_id": body.get("order_id"),
+            }
+        except Exception as e:
+            logger.error(f"Failed to call KlikQRIS sandbox simulator: {e}")
+            return {"success": False, "message": f"Gagal menghubungi simulator KlikQRIS: {e}"}
 
 
 def log_webhook_payload(payload: dict):
