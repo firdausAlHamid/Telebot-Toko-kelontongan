@@ -4447,6 +4447,56 @@ async def get_pos_online_orders(
         db.close()
 
 
+def _parse_qris_expiry(value) -> datetime | None:
+    """Parse KlikQRIS expired_at (beberapa format) menjadi datetime lokal naif."""
+    if not value:
+        return None
+    raw = str(value).strip()
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if dt.tzinfo is not None:
+            dt = dt.astimezone().replace(tzinfo=None)
+        return dt
+    except ValueError:
+        pass
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%d-%m-%Y %H:%M:%S", "%d/%m/%Y %H:%M:%S"):
+        try:
+            return datetime.strptime(raw, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def _pending_qris_payment(db, invoice_no: str) -> dict | None:
+    """
+    Data QR terakhir untuk pesanan yang belum dibayar, agar pelanggan bisa membuka
+    lagi layar pembayaran. Mengembalikan {"expired": True} bila QR sudah tidak berlaku.
+    """
+    qt = (
+        db.query(QrisTransaction)
+        .filter(QrisTransaction.invoice_no == invoice_no)
+        .order_by(desc(QrisTransaction.id))
+        .first()
+    )
+    if not qt:
+        return None
+    st = (qt.status or "").upper()
+    if st in QRIS_PAID_STATUSES:
+        return None
+    exp = _parse_qris_expiry(qt.expired_at)
+    if st in QRIS_DEAD_STATUSES or (exp and exp <= datetime.now()):
+        return {"expired": True}
+    return {
+        "expired": False,
+        "order_id": qt.order_id,
+        "total_amount": qt.total_amount,
+        "qris_image": qt.qris_image,
+        "qris_url": qt.qris_url,
+        "expired_at": exp.isoformat() if exp else None,
+        "is_sandbox": qris_service.is_sandbox_mode() and "Fallback" not in (qt.keterangan or ""),
+    }
+
+
 @app.get("/api/mini/customer/orders")
 async def mini_customer_orders(
     request: Request,
@@ -4486,12 +4536,12 @@ async def mini_customer_orders(
         elif inv_list:
             q = q.filter(Transaction.invoice_no.in_(inv_list))
         else:
-            return {"belum_diambil": [], "sudah_diambil": [], "dibatalkan": [], "orders": []}
+            return {"menunggu_bayar": [], "belum_diambil": [], "sudah_diambil": [], "dibatalkan": [], "orders": []}
 
         rows = q.order_by(desc(Transaction.created_at)).limit(limit).all()
 
         STATUS_LABELS = {
-            "pending": "Belum Diambil",
+            "pending": "Menunggu Pembayaran",
             "diproses": "Belum Diambil",
             "siap_diambil": "Belum Diambil",
             "completed": "Sudah Diambil",
@@ -4502,18 +4552,29 @@ async def mini_customer_orders(
         belum_diambil = []
         sudah_diambil = []
         dibatalkan = []
+        menunggu_bayar = []
         all_orders = []
 
         for o in rows:
             st = (o.status or "diproses").lower()
+            inv_no = o.invoice_no or f"INV-{o.id:06d}"
+            qris_payment = None
+            status_label = STATUS_LABELS.get(st, st)
             if st in ("completed",):
                 pickup_state = "sudah_diambil"
             elif st in ("cancelled", "void", "voided"):
                 pickup_state = "dibatalkan"
+            elif st == "pending" and o.payment_method and "QRIS" in o.payment_method.upper():
+                qris_payment = _pending_qris_payment(db, inv_no)
+                if qris_payment and qris_payment.get("expired"):
+                    pickup_state = "dibatalkan"
+                    status_label = "Pembayaran Kedaluwarsa"
+                    qris_payment = None
+                else:
+                    pickup_state = "menunggu_bayar"
             else:
                 pickup_state = "belum_diambil"
 
-            inv_no = o.invoice_no or f"INV-{o.id:06d}"
             items = db.query(TransactionItem).filter(TransactionItem.transaction_id == o.id).all()
             entry = {
                 "id": o.id,
@@ -4521,8 +4582,9 @@ async def mini_customer_orders(
                 "pickup_code": _compute_pickup_code(inv_no, o.tenant_id),
                 "grand_total": o.grand_total or o.subtotal or 0,
                 "status": st,
-                "status_label": STATUS_LABELS.get(st, st),
+                "status_label": status_label,
                 "pickup_state": pickup_state,
+                "qris_payment": qris_payment,
                 "created_at": o.created_at.strftime("%d/%m/%Y %H:%M") if o.created_at else "-",
                 "items": [{"name": it.product_name, "qty": it.quantity, "price": it.unit_price} for it in items],
             }
@@ -4531,10 +4593,13 @@ async def mini_customer_orders(
                 sudah_diambil.append(entry)
             elif pickup_state == "dibatalkan":
                 dibatalkan.append(entry)
+            elif pickup_state == "menunggu_bayar":
+                menunggu_bayar.append(entry)
             else:
                 belum_diambil.append(entry)
 
         return {
+            "menunggu_bayar": menunggu_bayar,
             "belum_diambil": belum_diambil,
             "sudah_diambil": sudah_diambil,
             "dibatalkan": dibatalkan,
@@ -4576,6 +4641,8 @@ async def mini_customer_confirm_pickup(invoice_no: str, request: Request, tenant
         cur_st = (trx.status or "").lower()
         if cur_st in ("cancelled", "void", "voided"):
             raise HTTPException(status_code=400, detail="Pesanan ini sudah dibatalkan.")
+        if cur_st == "pending" and "QRIS" in (trx.payment_method or "").upper():
+            raise HTTPException(status_code=400, detail="Pesanan ini belum dibayar. Selesaikan pembayaran QRIS terlebih dahulu.")
 
         if cur_st == "completed":
             return {

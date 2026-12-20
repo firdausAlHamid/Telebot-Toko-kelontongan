@@ -908,10 +908,13 @@
     /* ─── MODAL POPUP QRIS (KLIKQRIS SANDBOX) ─── */
     .qris-modal-screen {
       position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88);
-      z-index: 120; display: none; align-items: center; justify-content: center; padding: 16px;
+      z-index: 120; display: none; align-items: flex-start; justify-content: center; padding: 16px;
+      overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
     }
 
     .qris-modal-screen.active { display: flex; }
+
+    .qris-modal-screen .qris-card-box { margin: auto 0; }
 
     .qris-card-box {
       background: #172333; border: 1px solid var(--border-card); border-radius: 22px;
@@ -927,7 +930,7 @@
     }
 
     .qris-qr-img {
-      width: 100%; height: auto; max-height: 58vh; object-fit: contain; display: block;
+      width: 100%; height: auto; object-fit: contain; display: block;
     }
 
     .qris-amount-badge {
@@ -1874,6 +1877,15 @@
       <div id="store-closed-reason-text" style="font-size:11.5px; color:#fecaca; margin-top:2px;">Alasan tutup: -</div>
     </div>
 
+    <!-- Banner Pesanan Menunggu Pembayaran QRIS -->
+    <div id="pending-pay-banner" style="display:none; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.35); border-radius:10px; padding:10px 12px; margin-bottom:12px; align-items:center; gap:10px;">
+      <div style="flex:1; min-width:0;">
+        <div style="font-size:12.5px; font-weight:800; color:#fbbf24;">Menunggu Pembayaran</div>
+        <div id="pending-pay-banner-text" style="font-size:11.5px; color:var(--text-sub); margin-top:2px; line-height:1.35;">-</div>
+      </div>
+      <button type="button" id="pending-pay-banner-btn" onclick="reopenQrisPayment(window._pendingPayInvoice)" style="flex-shrink:0; height:34px; padding:0 14px; border:none; border-radius:9px; background:#f59e0b; color:#111827; font-size:12px; font-weight:800; cursor:pointer; font-family:inherit;">Bayar Sekarang</button>
+    </div>
+
     <!-- Search Input -->
     <div class="search-container">
       <svg class="search-icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -2220,6 +2232,7 @@
     let currentQrisOrderId = null;
     let currentInvoiceNo = null;
     let qrisPollingInterval = null;
+    let qrisCountdownInterval = null;
 
     function switchDataMode(mode) {
       if (currentDataMode === mode) return;
@@ -2458,8 +2471,13 @@
         fetchStoreDetails(),
         fetchCatalog(),
         refreshCustomerChatBadge(),
-        checkCustomerStaffLinkVisibility()
+        checkCustomerStaffLinkVisibility(),
+        refreshPendingPaymentBanner()
       ]);
+
+      // Dari halaman Pesanan Saya: ?pay=INV-xxx langsung buka layar pembayaran
+      const payInvParam = new URLSearchParams(window.location.search).get('pay');
+      if (payInvParam) reopenQrisPayment(payInvParam);
       setInterval(() => {
         const sheet = document.getElementById('chat-kasir-sheet');
         if (!sheet || !sheet.classList.contains('active')) {
@@ -2982,7 +3000,9 @@
       const imgEl = document.getElementById('qris-image-el');
       imgEl.src = qrisData.qris_image || qrisData.qris_url || '';
 
+      startQrisCountdown(qrisData.expired_at);
       document.getElementById('qris-modal-screen').classList.add('active');
+      document.getElementById('qris-modal-screen').scrollTop = 0;
 
       // Start Polling Status
       if (qrisPollingInterval) clearInterval(qrisPollingInterval);
@@ -2991,7 +3011,84 @@
 
     function closeQrisModal() {
       if (qrisPollingInterval) clearInterval(qrisPollingInterval);
+      if (qrisCountdownInterval) clearInterval(qrisCountdownInterval);
       document.getElementById('qris-modal-screen').classList.remove('active');
+      refreshPendingPaymentBanner();
+    }
+
+    // Hitung mundur batas waktu pembayaran dari expired_at KlikQRIS (fallback 60 menit).
+    function startQrisCountdown(expiredAt) {
+      const el = document.getElementById('qris-timer-display');
+      if (qrisCountdownInterval) clearInterval(qrisCountdownInterval);
+      let deadline = expiredAt ? new Date(String(expiredAt).replace(' ', 'T')).getTime() : NaN;
+      if (!Number.isFinite(deadline)) deadline = Date.now() + 60 * 60 * 1000;
+      const tick = () => {
+        const left = Math.max(0, Math.floor((deadline - Date.now()) / 1000));
+        const mm = String(Math.floor(left / 60)).padStart(2, '0');
+        const ss = String(left % 60).padStart(2, '0');
+        if (el) el.textContent = left > 0 ? `Batas waktu pembayaran: ${mm}:${ss}` : 'Waktu pembayaran habis. Silakan buat pesanan baru.';
+        if (left <= 0 && qrisCountdownInterval) clearInterval(qrisCountdownInterval);
+      };
+      tick();
+      qrisCountdownInterval = setInterval(tick, 1000);
+    }
+
+    async function fetchCustomerOrdersData() {
+      const localKey = `cust_orders_${activeTenantId}`;
+      const localOrders = JSON.parse(localStorage.getItem(localKey) || '[]');
+      const invoicesParam = localOrders.map(o => o.invoice_no).filter(Boolean).join(',');
+      if (!invoicesParam && !tg?.initData) return null;
+      const res = await fetch(`${API_BASE}/api/mini/customer/orders?tenant_id=${activeTenantId}&invoices=${encodeURIComponent(invoicesParam)}&limit=30`, {
+        headers: { 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
+      });
+      if (!res.ok) return null;
+      return res.json();
+    }
+
+    // Tampilkan banner bila ada pesanan QRIS yang belum dibayar & QR-nya masih berlaku.
+    async function refreshPendingPaymentBanner() {
+      const banner = document.getElementById('pending-pay-banner');
+      if (!banner) return;
+      try {
+        const data = await fetchCustomerOrdersData();
+        const pending = (data?.menunggu_bayar || []).filter(o => o.qris_payment && !o.qris_payment.expired);
+        window._pendingPayOrders = pending;
+        if (!pending.length) {
+          banner.style.display = 'none';
+          window._pendingPayInvoice = null;
+          return;
+        }
+        const first = pending[0];
+        window._pendingPayInvoice = first.invoice_no;
+        const more = pending.length > 1 ? ` (+${pending.length - 1} pesanan lain)` : '';
+        document.getElementById('pending-pay-banner-text').textContent =
+          `${first.invoice_no} · ${formatRupiah(first.qris_payment.total_amount || first.grand_total)}${more}`;
+        banner.style.display = 'flex';
+      } catch (e) {
+        console.warn('Pending payment check failed:', e);
+      }
+    }
+
+    // Buka lagi layar pembayaran QR untuk pesanan yang belum dibayar.
+    async function reopenQrisPayment(invoiceNo) {
+      if (!invoiceNo) return;
+      let order = (window._pendingPayOrders || []).find(o => o.invoice_no === invoiceNo)
+        || (window._custHistoryOrdersCache || []).find(o => o.invoice_no === invoiceNo && o.qris_payment);
+      if (!order) {
+        try {
+          const data = await fetchCustomerOrdersData();
+          order = (data?.orders || []).find(o => o.invoice_no === invoiceNo);
+        } catch (e) {}
+      }
+      const pay = order?.qris_payment;
+      if (!pay || pay.expired) {
+        alert('Pembayaran untuk pesanan ini sudah tidak tersedia (lunas atau kedaluwarsa).');
+        refreshPendingPaymentBanner();
+        return;
+      }
+      closeOrderHistoryModal();
+      currentPickupCode = order.pickup_code || '';
+      showQrisPopup(pay, invoiceNo);
     }
 
     async function checkQrisStatus(orderId) {
@@ -3163,8 +3260,9 @@
             grand_total: o.grand_total,
             items: (o.items && o.items.length) ? o.items.map(it => `${it.name} x${it.qty}`).join(', ') : '-',
             created_at: o.created_at || '-',
-            status_label: (o.pickup_state === 'sudah_diambil') ? 'Sudah Diambil' : (o.pickup_state === 'dibatalkan' ? 'Dibatalkan' : 'Belum Diambil'),
-            pickup_state: o.pickup_state || 'belum_diambil'
+            status_label: o.status_label || ((o.pickup_state === 'sudah_diambil') ? 'Sudah Diambil' : (o.pickup_state === 'dibatalkan' ? 'Dibatalkan' : 'Belum Diambil')),
+            pickup_state: o.pickup_state || 'belum_diambil',
+            qris_payment: o.qris_payment || null
           });
         });
 
@@ -3178,7 +3276,7 @@
     }
 
     function setCustomerHistoryFilter(mode) {
-      window._custHistoryFilter = ['all', 'belum', 'sudah'].includes(mode) ? mode : 'all';
+      window._custHistoryFilter = ['all', 'bayar', 'belum', 'sudah'].includes(mode) ? mode : 'all';
       renderCustomerHistoryView();
     }
 
@@ -3188,24 +3286,28 @@
       const allOrders = window._custHistoryOrdersCache || [];
       const belum = allOrders.filter(x => x.pickup_state === 'belum_diambil');
       const sudah = allOrders.filter(x => x.pickup_state === 'sudah_diambil');
+      const bayar = allOrders.filter(x => x.pickup_state === 'menunggu_bayar');
       const mode = window._custHistoryFilter || 'all';
-      const list = (mode === 'belum') ? belum : ((mode === 'sudah') ? sudah : allOrders);
+      const list = (mode === 'belum') ? belum : ((mode === 'sudah') ? sudah : ((mode === 'bayar') ? bayar : allOrders));
 
       const pillBtn = (id, label, count) => {
         const active = (mode === id);
-        return `<button type="button" onclick="setCustomerHistoryFilter('${id}')" style="flex:1; border:none; border-radius:8px; padding:7px 6px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap; font-family:inherit; background:${active ? '#334155' : 'transparent'}; color:${active ? '#ffffff' : 'var(--text-sub)'};">${label} (${count})</button>`;
+        return `<button type="button" onclick="setCustomerHistoryFilter('${id}')" style="min-width:0; border:none; border-radius:8px; padding:7px 6px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap; font-family:inherit; background:${active ? '#334155' : 'transparent'}; color:${active ? '#ffffff' : 'var(--text-sub)'};">${label} (${count})</button>`;
       };
 
       const filterBar = `
-        <div style="display:flex; gap:5px; padding:4px; background:rgba(255,255,255,0.03); border:1px solid var(--border-card); border-radius:11px; margin-bottom:12px;">
-          ${pillBtn('all', 'Keseluruhan', allOrders.length)}
+        <div style="display:grid; grid-template-columns:repeat(${bayar.length ? 2 : 3}, 1fr); gap:5px; padding:4px; background:rgba(255,255,255,0.03); border:1px solid var(--border-card); border-radius:11px; margin-bottom:12px;">
+          ${pillBtn('all', 'Semua', allOrders.length)}
+          ${bayar.length ? pillBtn('bayar', 'Belum Dibayar', bayar.length) : ''}
           ${pillBtn('belum', 'Belum Diambil', belum.length)}
           ${pillBtn('sudah', 'Sudah Diambil', sudah.length)}
         </div>
       `;
 
       if (!list.length) {
-        const emptyTxt = (mode === 'belum')
+        const emptyTxt = (mode === 'bayar')
+          ? 'Tidak ada pesanan yang menunggu pembayaran.'
+          : (mode === 'belum')
           ? 'Tidak ada pesanan yang belum diambil.'
           : (mode === 'sudah' ? 'Belum ada pesanan yang sudah diambil.' : 'Belum ada riwayat pesanan.');
         container.innerHTML = filterBar + `<div style="text-align:center; padding:32px 16px; color:var(--text-sub); font-size:12.5px; border:1px dashed var(--border-card); border-radius:12px;">${emptyTxt}</div>`;
@@ -3215,9 +3317,10 @@
       const cardsHtml = list.map(t => {
         const isBelum = (t.pickup_state === 'belum_diambil');
         const isSudah = (t.pickup_state === 'sudah_diambil');
-        const badgeBg = isSudah ? 'rgba(16,185,129,0.14)' : (isBelum ? 'rgba(217,119,6,0.14)' : 'rgba(148,163,184,0.14)');
-        const badgeColor = isSudah ? '#34d399' : (isBelum ? '#e5a93b' : 'var(--text-sub)');
-        const badgeBorder = isSudah ? 'rgba(16,185,129,0.24)' : (isBelum ? 'rgba(217,119,6,0.25)' : 'var(--border-card)');
+        const isBayar = (t.pickup_state === 'menunggu_bayar');
+        const badgeBg = isSudah ? 'rgba(16,185,129,0.14)' : (isBayar ? 'rgba(239,68,68,0.14)' : (isBelum ? 'rgba(217,119,6,0.14)' : 'rgba(148,163,184,0.14)'));
+        const badgeColor = isSudah ? '#34d399' : (isBayar ? '#f87171' : (isBelum ? '#e5a93b' : 'var(--text-sub)'));
+        const badgeBorder = isSudah ? 'rgba(16,185,129,0.24)' : (isBayar ? 'rgba(239,68,68,0.3)' : (isBelum ? 'rgba(217,119,6,0.25)' : 'var(--border-card)'));
         return `
           <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-card); border-radius:12px; padding:12px 14px; margin-bottom:10px;">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
@@ -3243,6 +3346,11 @@
                 <span style="font-size:13.5px; font-weight:800; color:var(--text-white); white-space:nowrap;">${formatRupiah(t.grand_total)}</span>
               </div>
               <div style="display:flex; gap:7px; width:100%;">
+                ${isBayar ? `
+                  <button type="button" style="flex:1; height:34px; background:#f59e0b; border:1px solid #f59e0b; color:#111827; border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:800; cursor:pointer; white-space:nowrap;" onclick="reopenQrisPayment('${t.invoice_no}')">
+                    Bayar Sekarang
+                  </button>
+                ` : ''}
                 ${isBelum ? `
                   <button type="button" style="flex:1; height:34px; background:#15803d; border:1px solid #15803d; color:#ffffff; border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="confirmCustomerPickup('${t.invoice_no}', this)">
                     Sudah Diambil
@@ -3251,7 +3359,7 @@
                 <button type="button" style="height:34px; background:rgba(148,163,184,0.1); border:1px solid var(--border-card); color:var(--text-white); border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="openCustomerChatFromOrder('${t.invoice_no}')">
                   Chat
                 </button>
-                <button type="button" style="${isBelum ? '' : 'flex:1;'} height:34px; background:rgba(148,163,184,0.1); border:1px solid var(--border-card); color:var(--text-white); border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="closeOrderHistoryModal(); showReceiptModal('${t.invoice_no}', '${t.pickup_code || ''}')">
+                <button type="button" style="${(isBelum || isBayar) ? '' : 'flex:1;'} height:34px; background:rgba(148,163,184,0.1); border:1px solid var(--border-card); color:var(--text-white); border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="closeOrderHistoryModal(); showReceiptModal('${t.invoice_no}', '${t.pickup_code || ''}')">
                   Lihat Struk
                 </button>
               </div>
