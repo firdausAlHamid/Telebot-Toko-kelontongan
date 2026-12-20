@@ -168,6 +168,7 @@ class ProductManageRequest(BaseModel):
     price: int
     cost_price: int = 0
     stock: int = 0
+    min_stock: int | None = None   # None = tidak diubah (pemanggil lama tidak mengirim kolom ini)
     image_url: str | None = None
     tenant_id: int | None = None
     sku: str | None = None
@@ -1910,26 +1911,18 @@ async def get_seasonal_analytics(request: Request):
             elif p.start_date > today and next_period is None:
                 next_period = p
 
-        if not current_period and periods:
-            current_period = periods[0]
-
+        # Hanya periode yang benar-benar mencakup hari ini yang dianggap "sedang berjalan".
         # Phase timeline metrics
         if current_period:
             total_days = max(1, (current_period.end_date - current_period.start_date).days + 1)
-            elapsed_days = max(0, min(total_days, (today - current_period.start_date).days + 1))
+            elapsed_days = max(1, min(total_days, (today - current_period.start_date).days + 1))
             remaining_days = max(0, (current_period.end_date - today).days)
-            current_week = min(16, (elapsed_days // 7) + 1)
-            total_weeks = math.ceil(total_days / 7)
+            total_weeks = max(1, math.ceil(total_days / 7))
+            current_week = min(total_weeks, math.ceil(elapsed_days / 7))
             progress_pct = round(min(100.0, (elapsed_days / total_days) * 100), 1)
-            target_rev = current_period.target_daily_revenue or 8500000
         else:
-            total_days = 112
-            elapsed_days = 56
-            remaining_days = 56
-            current_week = 9
-            total_weeks = 16
-            progress_pct = 50.0
-            target_rev = 8500000
+            total_days = elapsed_days = remaining_days = current_week = total_weeks = 0
+            progress_pct = 0.0
 
         # Today's actual achievement
         today_rev_res = db.query(func.sum(Transaction.total_amount), func.count(Transaction.id)).filter(
@@ -1939,23 +1932,26 @@ async def get_seasonal_analytics(request: Request):
         ).first()
         today_actual_rev = float(today_rev_res[0] or 0)
         today_trx_count = int(today_rev_res[1] or 0)
-        today_achievement_pct = round((today_actual_rev / target_rev) * 100, 1) if target_rev else 0
 
         # Days until next phase
         days_until_next = (next_period.start_date - today).days if next_period else None
 
         # Distinct days & sales by phase for tenant
         active_start = current_period.start_date if current_period and current_period.phase_type == "active" else (today - timedelta(days=60))
+        # Rata-rata hanya dari hari yang sudah lewat: omzet hari ini belum lengkap dan menurunkan rata-rata.
+        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         act_distinct_days = db.query(func.count(func.distinct(func.date(Transaction.created_at)))).filter(
             Transaction.tenant_id == tenant_id,
             Transaction.status == "completed",
-            Transaction.created_at >= active_start
+            Transaction.created_at >= active_start,
+            Transaction.created_at < today_start,
         ).scalar() or 1
 
         total_act_rev = db.query(func.sum(Transaction.total_amount)).filter(
             Transaction.tenant_id == tenant_id,
             Transaction.status == "completed",
-            Transaction.created_at >= active_start
+            Transaction.created_at >= active_start,
+            Transaction.created_at < today_start,
         ).scalar() or 0
         avg_active_daily = round(float(total_act_rev) / max(1, act_distinct_days))
 
@@ -1982,6 +1978,12 @@ async def get_seasonal_analytics(request: Request):
         ).scalar() or 0
         avg_break_daily = round(float(total_brk_rev) / max(1, brk_distinct_days))
         ratio_multiplier = round(avg_active_daily / max(1, avg_break_daily), 1)
+
+        # Patokan omzet harian = rata-rata penjualan nyata toko pada fase yang sedang berjalan
+        # (bukan angka target bawaan).
+        in_break = bool(current_period and "break" in (current_period.phase_type or ""))
+        baseline_rev = avg_break_daily if in_break else avg_active_daily
+        today_achievement_pct = round((today_actual_rev / baseline_rev) * 100, 1) if baseline_rev else 0
 
         # Product level velocity
         q_act = (
@@ -2099,19 +2101,21 @@ async def get_seasonal_analytics(request: Request):
         stable_staples.sort(key=lambda x: -x["daily_velocity_active"])
 
         return {
+            "configured": bool(periods),
             "current_period": {
                 "id": current_period.id if current_period else 0,
-                "name": current_period.name if current_period else "Semester Ganjil 2026/2027",
-                "phase_type": current_period.phase_type if current_period else "active",
-                "start_date": current_period.start_date.isoformat() if current_period else "2026-09-01",
-                "end_date": current_period.end_date.isoformat() if current_period else "2026-12-20",
+                "name": current_period.name if current_period else "",
+                "phase_type": current_period.phase_type if current_period else "none",
+                "start_date": current_period.start_date.isoformat() if current_period else None,
+                "end_date": current_period.end_date.isoformat() if current_period else None,
                 "total_days": total_days,
                 "elapsed_days": elapsed_days,
                 "remaining_days": remaining_days,
                 "current_week": current_week,
                 "total_weeks": total_weeks,
                 "progress_pct": progress_pct,
-                "target_daily_revenue": target_rev,
+                "baseline_daily_revenue": baseline_rev,
+                "target_daily_revenue": baseline_rev,  # kompatibilitas: kini = rata-rata nyata, bukan target bawaan
                 "today_actual_revenue": today_actual_rev,
                 "today_trx_count": today_trx_count,
                 "today_achievement_pct": today_achievement_pct,
@@ -2119,8 +2123,8 @@ async def get_seasonal_analytics(request: Request):
             },
             "next_period": {
                 "id": next_period.id if next_period else None,
-                "name": next_period.name if next_period else "Liburan Akhir Semester",
-                "phase_type": next_period.phase_type if next_period else "short_break",
+                "name": next_period.name if next_period else "",
+                "phase_type": next_period.phase_type if next_period else None,
                 "start_date": next_period.start_date.isoformat() if next_period else None,
                 "days_until_next": days_until_next
             },
@@ -3671,6 +3675,7 @@ async def mini_catalog(tenant_id: int | None = None, category: str | None = None
             "price": p.price,
             "cost_price": p.cost_price or 0,
             "stock": p.stock,
+            "min_stock": int(p.min_stock or 0),
             "image_url": p.image_url,
             "is_consignment": bool(p.is_consignment),
             "consignment_supplier": p.consignment_supplier or "",
@@ -5168,6 +5173,14 @@ async def mini_check_duplicate_product(
     }
 
 
+def _clean_min_stock(v) -> int:
+    """Stok Minimal: bilangan bulat 0–99999 (0 = pakai batas standar 5)."""
+    try:
+        return max(0, min(int(v or 0), 99999))
+    except (TypeError, ValueError):
+        return 0
+
+
 @app.post("/api/mini/product")
 async def mini_create_product(
     req: ProductManageRequest,
@@ -5255,6 +5268,7 @@ async def mini_create_product(
         price=clean_price,
         cost_price=clean_cost,
         stock=clean_stock,
+        min_stock=_clean_min_stock(req.min_stock) or 0,
         image_url=req.image_url,
         tenant_id=tid,
         is_consignment=clean_consign,
@@ -5286,6 +5300,7 @@ async def mini_create_product(
             "price": new_prod.price,
             "cost_price": new_prod.cost_price or 0,
             "stock": new_prod.stock,
+            "min_stock": int(new_prod.min_stock or 0),
             "image_url": new_prod.image_url,
             "is_consignment": bool(new_prod.is_consignment),
             "consignment_supplier": new_prod.consignment_supplier or "",
@@ -5383,6 +5398,8 @@ async def mini_update_product(
     prod.is_consignment = clean_consign
     prod.consignment_supplier = clean_supplier
     prod.stock = clean_stock
+    if req.min_stock is not None:
+        prod.min_stock = _clean_min_stock(req.min_stock)
     if req.image_url == "" or req.image_url is None:
         if req.image_url == "":
             prod.image_url = None
@@ -5416,6 +5433,7 @@ async def mini_update_product(
             "price": prod.price,
             "cost_price": prod.cost_price or 0,
             "stock": prod.stock,
+            "min_stock": int(prod.min_stock or 0),
             "image_url": prod.image_url,
             "is_consignment": bool(prod.is_consignment),
             "consignment_supplier": prod.consignment_supplier or "",
