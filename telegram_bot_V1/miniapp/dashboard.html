@@ -9513,29 +9513,29 @@
                   </div>
                   <div class="rf-row"><span class="rf-key">Saran pesan</span><span>cukup untuk 14 hari ke depan</span></div>
                   <div class="rf-row"><span class="rf-key">Tahan Beli</span><span>stok cukup ≥ 6 hari atau ≥ 80 pcs</span></div>
-                  <div class="rf-row"><span class="rf-key">Sembako Stabil</span><span>barang pokok, tetap laku saat libur</span></div>
+                  <div class="rf-row"><span class="rf-key">Laku Stabil</span><span>kebutuhan harian, tetap laku saat libur</span></div>
                 </div>
               </details>
             </div>
 
             <div class="flex gap-2 overflow-x-auto pb-1 mb-3" style="scrollbar-width:none;">
               <button type="button"
-                class="seasonal-fintech-tab ${activeSeasonalTab === 'restock' ? 'active-emerald' : ''} flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition"
+                class="seasonal-fintech-tab ${activeSeasonalTab === 'restock' ? 'active-emerald' : ''} shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition"
                 onclick="switchSeasonalTab('restock')">
                 ${_SEASONAL_SVG.pkg}
                 <span>Restock (${data.student_restock ? data.student_restock.length : 0})</span>
               </button>
               <button type="button"
-                class="seasonal-fintech-tab ${activeSeasonalTab === 'hold' ? 'active-amber' : ''} flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition"
+                class="seasonal-fintech-tab ${activeSeasonalTab === 'hold' ? 'active-amber' : ''} shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition"
                 onclick="switchSeasonalTab('hold')">
                 ${_SEASONAL_SVG.pause}
                 <span>Tahan Beli (${data.hold_warnings ? data.hold_warnings.length : 0})</span>
               </button>
               <button type="button"
-                class="seasonal-fintech-tab ${activeSeasonalTab === 'staples' ? 'active-emerald' : ''} flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition"
+                class="seasonal-fintech-tab ${activeSeasonalTab === 'staples' ? 'active-emerald' : ''} shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition"
                 onclick="switchSeasonalTab('staples')">
                 ${_SEASONAL_SVG.shield}
-                <span>Sembako Stabil (${data.stable_staples ? data.stable_staples.length : 0})</span>
+                <span>Laku Stabil (${data.stable_staples ? data.stable_staples.length : 0})</span>
               </button>
             </div>
 
