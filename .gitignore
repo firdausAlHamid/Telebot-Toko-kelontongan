@@ -67,3 +67,7 @@ logs/
 # Gemini / AI Agent
 # ===========================================
 .agents/
+
+# Output log bot lokal
+bot.err
+bot.out
