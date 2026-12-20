@@ -9180,7 +9180,6 @@
     let posCart = {}; // { id: { prod, qty } }
     let posPayMode = 'cash';
     let currentPosQrisOrderId = null;
-    let currentPosQrisSig = null;
     let currentPosInvoice = null;
     let posQrisPolling = null;
     let activePosCat = 'Semua';
@@ -11217,7 +11216,6 @@
 
     function showPosQrisModal(qris, inv) {
       currentPosQrisOrderId = qris.order_id;
-      currentPosQrisSig = qris.signature;
       document.getElementById('pos-qris-total-val').textContent = fmtRp(qris.total_amount);
       document.getElementById('pos-qris-img').src = qris.qris_image || qris.qris_url;
       document.getElementById('pos-qris-modal').classList.add('active');
@@ -11246,15 +11244,16 @@
 
     async function simulatePosQrisPaid() {
       try {
-        const res = await fetch(`${API_BASE}/api/qris/webhook`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ order_id: currentPosQrisOrderId, status: 'PAID', signature: currentPosQrisSig })
+        const res = await fetch(`${API_BASE}/api/qris/simulate-pay/${encodeURIComponent(currentPosQrisOrderId)}`, {
+          method: 'POST'
         });
-        if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
           closePosQrisModal();
-          alert('✅ Simulasi QRIS Berhasil!');
+          alert('✅ Pembayaran QRIS dikonfirmasi KlikQRIS (SUCCESS).');
           showReceiptModal(currentPosInvoice);
+        } else {
+          alert(data.detail || data.message || 'KlikQRIS belum mengonfirmasi pembayaran.');
         }
       } catch (e) { }
     }

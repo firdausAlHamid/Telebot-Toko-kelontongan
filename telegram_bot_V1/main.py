@@ -64,7 +64,7 @@ from admin_report_handlers import (
     riwayat_command, handle_trx_detail_callback
 )
 from schedule_service import get_today_schedule_status, get_upcoming_schedules_receipt
-from voice_ai_handler import handle_voice, handle_voice_callback, handle_voice_text_correction
+# Fitur perintah suara (voice note) dinonaktifkan; modul voice_ai_handler tidak lagi dipakai.
 from owner_handlers import get_owner_handler
 from stock_handlers import get_stock_handler
 from product_handlers import get_product_handler
@@ -608,6 +608,31 @@ def build_products_keyboard(category_prefix, page=1, tenant_id=None, is_customer
 # --- Handler Functions ---
 
 
+async def refresh_chat_menu_button(bot, chat_id: int, user_id: int):
+    """Set this chat's bottom-left menu button to a fresh, role-aware Mini App URL.
+
+    The global button is only set once at startup, so a tunnel URL change or a
+    role change (customer -> kasir) leaves it stale. Staff go straight to the
+    POS dashboard; customers get the storefront.
+    """
+    try:
+        from config import API_BASE_URL
+        base = API_BASE_URL.rstrip('/')
+        if not base.startswith("https://"):
+            return
+        v = int(time.time())
+        if is_registered(user_id) and (auth_is_kasir(user_id) or auth_is_owner(user_id)):
+            url = f"{base}/miniapp/dashboard.html?v={v}"
+        else:
+            url = f"{base}/miniapp/index.html?v={v}"
+        await bot.set_chat_menu_button(
+            chat_id=chat_id,
+            menu_button=MenuButtonWebApp(text="🛍️ Belanja", web_app=WebAppInfo(url=url)),
+        )
+    except Exception as e:
+        logger.warning("Failed to refresh chat menu button (non-fatal): %s", e)
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Handler for /start command.
@@ -651,6 +676,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         miniapp_url = "http://localhost:8001/miniapp/index.html"
 
     persistent_kb = build_persistent_reply_keyboard(user_id=user_id)
+    await refresh_chat_menu_button(context.bot, update.effective_chat.id, user_id)
 
     if not is_registered(user_id):
         # Brand-new / unregistered device: prompt role choice (Pembeli / Kasir Token / Owner)
@@ -1292,7 +1318,6 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Catch-all for text messages.
     - Routes token input (POS-OWNER-xxxx / POS-KASIR-xxxx) to auth flow
-    - Routes voice correction mode
     - Otherwise: prompt to use menus
     """
     text = (update.message.text or "").strip()
@@ -1336,12 +1361,6 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(msg, parse_mode="Markdown")
         return
 
-    # ── Voice correction mode ─────────────────────────────────────────────
-    if context.user_data.get("voice_correction_mode"):
-        handled = await handle_voice_text_correction(update, context)
-        if handled:
-            return
-
     # ── Customer <-> Cashier Chat Relay ───────────────────────────────────
     if await handle_chat_relay_message(update, context):
         return
@@ -1368,18 +1387,7 @@ async def handler_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "🔧 *Untuk Admin:*\n"
         "▪️ /laporan — Laporan penjualan (harian/mingguan/bulanan)\n"
         "▪️ /void — Void/batalkan transaksi hari ini\n"
-        "▪️ /jadwal — Kelola jadwal operasional toko\n"
-        "▪️ 🎤 *Voice Note* — Kirim perintah suara untuk:\n"
-        "   • Ubah harga produk\n"
-        "   • Tambah/hapus produk\n"
-        "   • Buat/hapus promosi\n"
-        "   • Atur jadwal toko\n"
-        "   • Lihat daftar produk/promo\n\n"
-        "💡 *Contoh perintah suara:*\n"
-        '   _"Ubah harga Indomie Goreng jadi 4000"_\n'
-        '   _"Tambah produk Sabun Cair harga 15000 kategori Perawatan Tubuh"_\n'
-        '   _"Buat promo diskon 10% untuk Chitato mulai 1 Juli sampai 31 Juli"_\n'
-        '   _"Tampilkan semua produk Sembako"_\n\n'
+        "▪️ /jadwal — Kelola jadwal operasional toko\n\n"
         "▪️ /cancel — Batalkan operasi yang sedang berjalan"
     )
     await update.message.reply_text(text, parse_mode="Markdown")
@@ -1610,21 +1618,17 @@ if __name__ == "__main__":
     app.add_handler(CallbackQueryHandler(handle_chat_callback, pattern="^chat_"))
     # Native Telegram inline quick menu & action callbacks
     app.add_handler(CallbackQueryHandler(handle_inline_menu_callback, pattern="^(tg_quick_|tg_order_set_|tg_restock_|tg_toggle_store|tg_store_set_|tg_miniweb_menu|tg_gen_kasir_token|onboard_|cust_quick_)"))
-    # Voice confirmation callback handler (must be before generic button_click)
-    app.add_handler(CallbackQueryHandler(handle_voice_callback, pattern="^vc_"))
     # Transaction detail callback handler
     app.add_handler(CallbackQueryHandler(handle_trx_detail_callback, pattern="^trx_detail_"))
     app.add_handler(CallbackQueryHandler(button_click))
 
-    # Voice note handler — AI-powered CRUD via voice commands (owner only)
-    app.add_handler(MessageHandler(filters.VOICE, handle_voice))
     # Photo handler for customer <-> cashier chat relay
     app.add_handler(MessageHandler(filters.PHOTO, handle_chat_relay_message))
 
     # Telegram Mini App web_app_data handler (sendData)
     app.add_handler(MessageHandler(filters.StatusUpdate.WEB_APP_DATA, handle_web_app_data))
 
-    # Text catch-all: handles token activation + voice correction + fallback
+    # Text catch-all: handles token activation + chat relay + fallback
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, echo))
 
     print("Bot is running...")

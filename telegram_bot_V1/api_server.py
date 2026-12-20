@@ -3603,7 +3603,7 @@ async def mini_create_order(req: CreateOrderRequest):
                 "qris_image": qris_res["qris_image"],
                 "qris_url": qris_res["qris_url"],
                 "expired_at": qris_res["expired_at"],
-                "signature": qris_res["signature"]
+                "is_sandbox": qris_service.is_sandbox_mode(),
             }
         except Exception as e:
             logger.warning(f"Error initiating KlikQRIS transaction ({e}). Using internal sandbox fallback.")
@@ -3635,7 +3635,7 @@ async def mini_create_order(req: CreateOrderRequest):
                 "qris_image": fallback_qr_image,
                 "qris_url": fallback_qr_image,
                 "expired_at": mock_expired,
-                "signature": mock_sig
+                "is_sandbox": False,
             }
 
     db.close()
@@ -3761,6 +3761,8 @@ async def create_qris_manual(req: dict):
     db.commit()
     db.close()
 
+    res.pop("signature", None)
+    res.pop("raw", None)
     return res
 
 
@@ -3772,11 +3774,104 @@ async def check_qris_status_endpoint(order_id: str):
     if res.get("success"):
         status = (res.get("status") or "").upper()
         if status in QRIS_PAID_STATUSES or res.get("is_paid"):
-            settle_qris_paid(order_id, res.get("paid_at"))
+            await _notify_qris_paid(settle_qris_paid(order_id, res.get("paid_at")))
         elif status in QRIS_DEAD_STATUSES:
             mark_qris_terminal(order_id, status)
 
+    res.pop("signature", None)
+    res.pop("raw", None)
     return res
+
+
+async def _notify_qris_paid(result: dict) -> None:
+    """Kirim notifikasi Telegram ke pembeli, sekali saja, saat pesanan QRIS baru lunas."""
+    if not (result.get("ok") and not result.get("already") and BOT_TOKEN and result.get("user_id")):
+        return
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            await client.post(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+                json={
+                    "chat_id": result["user_id"],
+                    "text": (
+                        f"✅ *PEMBAYARAN QRIS TERVERIFIKASI!*\n\n"
+                        f"Pesanan `{result.get('invoice_no')}` sebesar "
+                        f"*Rp{result.get('grand_total') or 0:,}* telah berhasil dibayar.\n"
+                        f"Silakan datang ke toko untuk mengambil pesanan Anda."
+                    ),
+                    "parse_mode": "Markdown"
+                }
+            )
+    except Exception as e:
+        logger.error(f"Failed to notify user about QRIS payment: {e}")
+
+
+async def _confirm_paid_with_klikqris(order_id: str, attempts: int = 1, delay: float = 1.5) -> dict | None:
+    """
+    Tanya status transaksi langsung ke API KlikQRIS. Mengembalikan respons status
+    bila KlikQRIS menyatakan transaksi SUCCESS/PAID, selain itu None.
+    """
+    for i in range(max(1, attempts)):
+        res = await qris_service.get_qris_status(order_id)
+        if res.get("success") and (res.get("is_paid") or (res.get("status") or "").upper() in QRIS_PAID_STATUSES):
+            return res
+        if i < attempts - 1:
+            await asyncio.sleep(delay)
+    return None
+
+
+@app.post("/api/qris/simulate-pay/{order_id}")
+async def simulate_qris_payment_endpoint(order_id: str):
+    """
+    Pelunasan simulasi (khusus mode Sandbox): server menembak simulator KlikQRIS memakai
+    signature yang tersimpan di database, lalu memverifikasi ke API status KlikQRIS.
+    Pesanan hanya ditandai lunas bila KlikQRIS sendiri menjawab transaksi SUCCESS.
+    """
+    if not qris_service.is_sandbox_mode():
+        raise HTTPException(status_code=403, detail="Simulasi pembayaran hanya tersedia pada mode Sandbox KlikQRIS.")
+
+    db = SessionLocal()
+    try:
+        qris_trx = db.query(QrisTransaction).filter(QrisTransaction.order_id == order_id).first()
+        if not qris_trx:
+            raise HTTPException(status_code=404, detail="Transaksi QRIS tidak ditemukan.")
+        current_status = (qris_trx.status or "").upper()
+        signature = qris_trx.signature
+        keterangan = qris_trx.keterangan or ""
+    finally:
+        db.close()
+
+    if current_status in QRIS_PAID_STATUSES:
+        return {"success": True, "already": True, "status": "PAID", "message": "Transaksi ini sudah lunas."}
+    if current_status in QRIS_DEAD_STATUSES:
+        raise HTTPException(status_code=400, detail=f"Transaksi QRIS sudah {current_status}. Buat pesanan baru.")
+    if "Fallback" in keterangan:
+        raise HTTPException(
+            status_code=400,
+            detail="Transaksi ini dibuat saat KlikQRIS tidak dapat dihubungi, sehingga tidak bisa disimulasikan.",
+        )
+
+    sim = await qris_service.simulate_sandbox_payment(signature)
+    if not sim.get("success"):
+        raise HTTPException(status_code=502, detail=f"KlikQRIS menolak simulasi: {sim.get('message')}")
+
+    confirmed = await _confirm_paid_with_klikqris(order_id, attempts=4)
+    if not confirmed:
+        raise HTTPException(
+            status_code=502,
+            detail="Simulasi terkirim, tetapi KlikQRIS belum mengonfirmasi status SUCCESS. Coba cek status lagi.",
+        )
+
+    result = settle_qris_paid(order_id, confirmed.get("paid_at"))
+    await _notify_qris_paid(result)
+    return {
+        "success": bool(result.get("ok")),
+        "already": bool(result.get("already")),
+        "status": "PAID",
+        "paid_at": confirmed.get("paid_at"),
+        "invoice_no": result.get("invoice_no"),
+        "message": "KlikQRIS mengonfirmasi pembayaran berhasil (SUCCESS).",
+    }
 
 
 @app.post("/api/qris/webhook")
@@ -3821,26 +3916,18 @@ async def klikqris_webhook(request: Request):
     if incoming_status not in QRIS_PAID_STATUSES:
         return {"status": True, "message": f"Ignored status {incoming_status or 'EMPTY'}"}
 
-    result = settle_qris_paid(order_id, payload.get("payment_date") or payload.get("paid_at"))
-    if result.get("ok") and not result.get("already") and BOT_TOKEN and result.get("user_id"):
-        try:
-            async with httpx.AsyncClient(timeout=5.0) as client:
-                await client.post(
-                    f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-                    json={
-                        "chat_id": result["user_id"],
-                        "text": (
-                            f"✅ *PEMBAYARAN QRIS TERVERIFIKASI!*\n\n"
-                            f"Pesanan `{result.get('invoice_no')}` sebesar "
-                            f"*Rp{result.get('grand_total') or 0:,}* telah berhasil dibayar.\n"
-                            f"Silakan datang ke toko untuk mengambil pesanan Anda."
-                        ),
-                        "parse_mode": "Markdown"
-                    }
-                )
-        except Exception as e:
-            logger.error(f"Failed to notify user about paid webhook: {e}")
+    # Jangan percaya isi webhook begitu saja: pastikan langsung ke API KlikQRIS
+    # bahwa transaksi memang SUCCESS sebelum pesanan ditandai lunas.
+    confirmed = await _confirm_paid_with_klikqris(order_id, attempts=2)
+    if not confirmed:
+        logger.warning(f"Webhook PAID for {order_id} not confirmed by KlikQRIS status API; ignored.")
+        return {"status": True, "message": "Payment not confirmed by KlikQRIS; ignored"}
 
+    result = settle_qris_paid(
+        order_id,
+        confirmed.get("paid_at") or payload.get("payment_date") or payload.get("paid_at"),
+    )
+    await _notify_qris_paid(result)
     return {"status": True, "message": "Webhook processed successfully"}
 
 
