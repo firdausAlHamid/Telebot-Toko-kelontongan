@@ -158,10 +158,8 @@ async def handle_add_status(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ADD_HOURS
     else:
         context.user_data["sched_add"]["operating_hours"] = None
-        keyboard = [[InlineKeyboardButton("⏭ Skip (Tanpa Alasan)", callback_data="as_skip_reason")]]
         await query.edit_message_text(
-            "Toko diset TUTUP.\n📝 Masukkan alasan/keterangan tutup (contoh: Libur Lebaran):",
-            reply_markup=InlineKeyboardMarkup(keyboard)
+            "Toko diset TUTUP.\n📝 Ketik alasan tutup (wajib, akan dilihat pelanggan).\nContoh: Libur Lebaran"
         )
         return ADD_REASON
 
@@ -191,12 +189,19 @@ async def handle_add_hours_cb(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 
 async def handle_add_reason_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    context.user_data["sched_add"]["reason"] = update.message.text.strip()
+    reason = update.message.text.strip()
+    if not reason and context.user_data["sched_add"].get("status") == "Tutup":
+        await update.message.reply_text("📝 Alasan tutup wajib diisi. Ketik alasannya:")
+        return ADD_REASON
+    context.user_data["sched_add"]["reason"] = reason
     return await show_add_confirm(update, context)
 
 
 async def handle_add_reason_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
+    if query.data == "as_skip_reason" and context.user_data.get("sched_add", {}).get("status") == "Tutup":
+        await query.answer("Alasan tutup wajib diisi.", show_alert=True)
+        return ADD_REASON
     await query.answer()
     if query.data == "as_skip_reason":
         context.user_data["sched_add"]["reason"] = None

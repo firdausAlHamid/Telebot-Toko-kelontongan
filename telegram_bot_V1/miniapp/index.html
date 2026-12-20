@@ -2587,6 +2587,8 @@
           const closedBanner = document.getElementById('store-closed-banner');
           const closedReason = document.getElementById('store-closed-reason-text');
 
+          storeIsClosed = data.status === 'Tutup';
+          storeClosedReason = storeIsClosed ? (data.reason || '') : '';
           if (data.status === 'Tutup') {
             if (statusText) {
               statusText.textContent = 'Tutup';
@@ -2598,7 +2600,7 @@
             }
             if (hoursDisplay) hoursDisplay.textContent = 'Tutup Sementara';
             if (closedBanner) closedBanner.style.display = 'block';
-            if (closedReason) closedReason.textContent = `Alasan tutup: ${data.reason || 'Libur / Penjaga Toko Sakit'}`;
+            if (closedReason) closedReason.textContent = data.reason ? `Alasan: ${data.reason}. Belum bisa menerima pesanan.` : 'Belum bisa menerima pesanan.';
           } else {
             if (statusText) {
               statusText.textContent = 'Buka';
@@ -2768,7 +2770,18 @@
       }
     }
 
+    let storeIsClosed = false;
+    let storeClosedReason = '';
+
+    function storeClosedMessage() {
+      return 'Toko sedang tutup' + (storeClosedReason ? ` (${storeClosedReason})` : '') + '. Belum bisa memesan.';
+    }
+
     function addToCart(productId) {
+      if (storeIsClosed) {
+        showToast(storeClosedMessage());
+        return;
+      }
       const prod = allProducts.find(p => p.id === productId);
       if (!prod) return;
       const maxSt = Number(prod.stock ?? 0);
@@ -2793,6 +2806,10 @@
     }
 
     function changeQty(productId, delta) {
+      if (delta > 0 && storeIsClosed) {
+        showToast(storeClosedMessage());
+        return;
+      }
       if (!cart[productId]) return;
       if (delta > 0) {
         const maxSt = Number(cart[productId].item?.stock ?? 0);
@@ -2920,6 +2937,11 @@
     }
 
     async function submitFinalOrder() {
+      await fetchStoreDetails(); // status terbaru: owner bisa saja baru menutup toko
+      if (storeIsClosed) {
+        alert(storeClosedMessage());
+        return;
+      }
       const entries = Object.values(cart);
       if (entries.length === 0) {
         alert('Keranjang belanja kosong.');
