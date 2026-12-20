@@ -2068,6 +2068,10 @@
       <button class="btn-card-add" style="height:36px; background:transparent; border:1px solid rgba(255,255,255,0.15); color:var(--text-sub);" onclick="closeQrisModal()">
         Tutup
       </button>
+
+      <button type="button" id="btn-qris-cancel-order" onclick="cancelCustomerOrder(currentInvoiceNo, this)" style="margin-top:8px; width:100%; height:34px; background:transparent; border:none; color:#f87171; font-size:12px; font-weight:700; cursor:pointer; font-family:inherit;">
+        Batalkan Pesanan
+      </button>
     </div>
   </div>
 
@@ -2998,7 +3002,12 @@
 
       document.getElementById('qris-total-amount-display').textContent = formatRupiah(qrisData.total_amount);
       const imgEl = document.getElementById('qris-image-el');
-      imgEl.src = qrisData.qris_image || qrisData.qris_url || '';
+      const qrSrc = qrisData.qris_image || qrisData.qris_url || '';
+      imgEl.src = qrSrc;
+      // Tampilkan kode QR-nya saja (buang header/footer gambar KlikQRIS) bila bisa dideteksi
+      cropQrOnly(qrSrc).then(cropped => {
+        if (cropped && imgEl.src === qrSrc) imgEl.src = cropped;
+      });
 
       startQrisCountdown(qrisData.expired_at);
       document.getElementById('qris-modal-screen').classList.add('active');
@@ -3007,6 +3016,100 @@
       // Start Polling Status
       if (qrisPollingInterval) clearInterval(qrisPollingInterval);
       qrisPollingInterval = setInterval(() => checkQrisStatus(qrisData.order_id), 3000);
+    }
+
+    // Potong gambar QRIS dari KlikQRIS menjadi area kode QR saja.
+    // Cara kerja: cari blok baris & kolom yang padat piksel hitam netral (modul QR);
+    // header cokelat & teks berwarna tidak ikut terhitung. Gagal deteksi -> null (pakai gambar asli).
+    async function cropQrOnly(src) {
+      if (!src) return null;
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const im = new Image();
+          if (!src.startsWith('data:')) im.crossOrigin = 'anonymous';
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = src;
+        });
+        const scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const px = ctx.getImageData(0, 0, w, h).data;
+        const dark = new Uint8Array(w * h);
+        for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+          const r = px[i], g = px[i + 1], b = px[i + 2];
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+          dark[j] = (mx < 90 && mx - mn < 40) ? 1 : 0;
+        }
+        const longestRun = (counts, thr, maxGap) => {
+          let best = [0, -1], start = -1, last = -1;
+          for (let k = 0; k <= counts.length; k++) {
+            const on = k < counts.length && counts[k] >= thr;
+            if (on) {
+              if (start < 0 || k - last > maxGap) start = k;
+              last = k;
+              if (last - start > best[1] - best[0]) best = [start, last];
+            }
+          }
+          return best;
+        };
+        const rows = new Array(h).fill(0);
+        for (let y = 0; y < h; y++) { let c = 0; for (let x = 0; x < w; x++) c += dark[y * w + x]; rows[y] = c; }
+        const [y0, y1] = longestRun(rows, Math.max(3, w * 0.06), Math.ceil(h * 0.02));
+        if (y1 <= y0) return null;
+        const cols = new Array(w).fill(0);
+        for (let x = 0; x < w; x++) { let c = 0; for (let y = y0; y <= y1; y++) c += dark[y * w + x]; cols[x] = c; }
+        const [x0, x1] = longestRun(cols, Math.max(3, (y1 - y0) * 0.06), Math.ceil(w * 0.02));
+        const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+        const ratio = bw / bh;
+        if (bw < Math.min(w, h) * 0.2 || ratio < 0.8 || ratio > 1.25) return null;
+        const side = Math.max(bw, bh);
+        const pad = Math.round(side * 0.06);
+        const out = document.createElement('canvas');
+        out.width = out.height = side + pad * 2;
+        const octx = out.getContext('2d');
+        octx.fillStyle = '#ffffff';
+        octx.fillRect(0, 0, out.width, out.height);
+        octx.imageSmoothingEnabled = false;
+        octx.drawImage(cv, x0, y0, bw, bh, pad + Math.round((side - bw) / 2), pad + Math.round((side - bh) / 2), bw, bh);
+        return out.toDataURL('image/png');
+      } catch (e) {
+        console.warn('QR crop skipped:', e);
+        return null;
+      }
+    }
+
+    // Pelanggan membatalkan pesanan QRIS yang belum dibayar.
+    async function cancelCustomerOrder(invoiceNo, btnEl) {
+      if (!invoiceNo) return;
+      if (!confirm(`Batalkan pesanan ${invoiceNo}?\n\nPesanan yang dibatalkan tidak bisa dibayar lagi.`)) return;
+      const oldText = btnEl ? btnEl.textContent : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Membatalkan...'; }
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/customer/orders/${encodeURIComponent(invoiceNo)}/cancel?tenant_id=${activeTenantId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          if (document.getElementById('qris-modal-screen')?.classList.contains('active')) closeQrisModal();
+          else refreshPendingPaymentBanner();
+          alert('Pesanan dibatalkan.');
+          if (document.getElementById('history-bottom-sheet')?.classList.contains('active')) openOrderHistoryModal();
+        } else {
+          alert(data.detail || data.message || 'Gagal membatalkan pesanan.');
+        }
+      } catch (e) {
+        alert('Koneksi bermasalah. Coba lagi.');
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = oldText; }
+      }
     }
 
     function closeQrisModal() {
@@ -3350,6 +3453,9 @@
                   <button type="button" style="flex:1; height:34px; background:#f59e0b; border:1px solid #f59e0b; color:#111827; border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:800; cursor:pointer; white-space:nowrap;" onclick="reopenQrisPayment('${t.invoice_no}')">
                     Bayar Sekarang
                   </button>
+                  <button type="button" style="height:34px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.35); color:#f87171; border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="cancelCustomerOrder('${t.invoice_no}', this)">
+                    Batal
+                  </button>
                 ` : ''}
                 ${isBelum ? `
                   <button type="button" style="flex:1; height:34px; background:#15803d; border:1px solid #15803d; color:#ffffff; border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="confirmCustomerPickup('${t.invoice_no}', this)">
@@ -3359,9 +3465,11 @@
                 <button type="button" style="height:34px; background:rgba(148,163,184,0.1); border:1px solid var(--border-card); color:var(--text-white); border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="openCustomerChatFromOrder('${t.invoice_no}')">
                   Chat
                 </button>
-                <button type="button" style="${(isBelum || isBayar) ? '' : 'flex:1;'} height:34px; background:rgba(148,163,184,0.1); border:1px solid var(--border-card); color:var(--text-white); border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="closeOrderHistoryModal(); showReceiptModal('${t.invoice_no}', '${t.pickup_code || ''}')">
+                ${isBayar ? '' : `
+                <button type="button" style="${isBelum ? '' : 'flex:1;'} height:34px; background:rgba(148,163,184,0.1); border:1px solid var(--border-card); color:var(--text-white); border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="closeOrderHistoryModal(); showReceiptModal('${t.invoice_no}', '${t.pickup_code || ''}')">
                   Lihat Struk
                 </button>
+                `}
               </div>
             </div>
           </div>

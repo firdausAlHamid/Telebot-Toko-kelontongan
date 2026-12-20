@@ -250,6 +250,7 @@ class QrisTransaction(Base):
     expired_at = Column(String(50), nullable=True)
     paid_at = Column(String(50), nullable=True)
     keterangan = Column(String(255), nullable=True)
+    staff_notify_payload = Column(Text, nullable=True)  # Notif kasir yang ditahan sampai QRIS lunas (JSON)
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
@@ -335,6 +336,11 @@ def _run_migrations(eng):
             res_chat_read = conn.execute(text("SHOW COLUMNS FROM chat_relay_messages LIKE 'is_read'")).fetchone()
             if not res_chat_read:
                 conn.execute(text("ALTER TABLE chat_relay_messages ADD COLUMN is_read TINYINT(1) NOT NULL DEFAULT 0"))
+                conn.commit()
+
+            res_qris_notify = conn.execute(text("SHOW COLUMNS FROM qris_transactions LIKE 'staff_notify_payload'")).fetchone()
+            if not res_qris_notify:
+                conn.execute(text("ALTER TABLE qris_transactions ADD COLUMN staff_notify_payload TEXT NULL"))
                 conn.commit()
     except Exception:
         pass

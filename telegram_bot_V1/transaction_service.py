@@ -313,6 +313,7 @@ def settle_qris_paid(order_id, paid_at=None):
         db.commit()
         return {
             "ok": True,
+            "order_id": order_id,
             "already": already,
             "trx_id": trx.id if trx else None,
             "invoice_no": (trx.invoice_no if trx else qris_trx.invoice_no),
