@@ -7234,40 +7234,7 @@
           <button type="button" class="sku-act-btn" onclick="switchReportSubTab('keuangan')"
             style="padding:5px 11px; font-size:11.5px;">← Kembali ke Keuangan</button>
         </div>
-        <div class="ledger-section" id="season-tracker-section" style="margin-top:0;">
-          <div class="ledger-section-title">
-            <span>Jadwal Masa Ramai &amp; Libur</span>
-            <div class="season-ctrl-actions">
-              <button type="button" class="btn-edit-season-cfg" onclick="openEditSeasonModal()"
-                title="Ubah Jadwal Periode">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 20h9"></path>
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                </svg>
-                <span>Atur</span>
-              </button>
-            </div>
-          </div>
-
-          <div id="season-widget-dynamic-view"></div>
-
-          <div class="seasonal-stat-box"
-            style="margin-top:10px; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-            <div>
-              <div style="font-size:10.5px; color:var(--text-sub);">Rata2 Harian Masa Aktif</div>
-              <div style="font-size:16px; font-weight:800; color:var(--text-white); margin-top:3px;"
-                id="var-c-active-rev">Rp 0</div>
-            </div>
-            <div>
-              <div style="font-size:10.5px; color:var(--text-sub);">Rata2 Harian Masa Libur</div>
-              <div style="font-size:16px; font-weight:800; color:var(--text-sub); margin-top:3px;" id="var-c-break-rev">
-                Rp 0</div>
-            </div>
-          </div>
-        </div>
-
-        <div id="seasonal-analytics-container" style="margin-top:14px;"></div>
+        <div id="seasonal-analytics-container" style="margin-top:4px;"></div>
       </div>
 
       <!-- SUB-TAB 4: JAM RAMAI -->
@@ -7907,6 +7874,14 @@
         </div>
       </div>
 
+      <div style="margin-bottom:12px;">
+          <label for="m-prod-minstock" style="font-size:10.5px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Stok Minimal <span style="font-weight:600; opacity:0.8;">(opsional)</span></label>
+          <input type="text" inputmode="numeric" id="m-prod-minstock" class="custom-input" maxlength="5"
+            placeholder="Kosongkan = 5" style="width:100%; height:38px; margin-bottom:4px;"
+            oninput="this.value = this.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '')" />
+          <div style="font-size:10.5px; color:var(--text-sub); line-height:1.4;">Barang ditandai <b style="color:var(--danger);">kritis</b> saat stok mencapai angka ini. Kosong atau di bawah 5 = memakai batas standar 5.</div>
+        </div>
+
       <div
         style="margin-bottom:12px; padding:9px 10px; border-radius:10px; background:var(--surface2); border:1px solid var(--border-card);">
         <label
@@ -8231,6 +8206,14 @@
             style="width: 100%; height: 38px; border-radius: 8px;" oninput="validateNumericFieldOnly(this, 'edit')" />
         </div>
       </div>
+
+      <div style="margin-bottom:12px;">
+          <label for="edit-prod-minstock" style="font-size:11px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Stok Minimal <span style="font-weight:600; opacity:0.8;">(opsional)</span></label>
+          <input type="text" inputmode="numeric" id="edit-prod-minstock" class="custom-input" maxlength="5"
+            placeholder="Kosongkan = 5" style="width:100%; height:38px; margin-bottom:4px;"
+            oninput="this.value = this.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '')" />
+          <div style="font-size:10.5px; color:var(--text-sub); line-height:1.4;">Barang ditandai <b style="color:var(--danger);">kritis</b> saat stok mencapai angka ini. Kosong atau di bawah 5 = memakai batas standar 5.</div>
+        </div>
 
       <div
         style="margin-bottom:12px; padding:10px; border-radius:10px; background:var(--surface2); border:1px solid var(--border-card);">
@@ -8655,20 +8638,15 @@
             placeholder="cth: Semester Ganjil 2026/2027" required />
         </div>
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
-          <div>
-            <label style="font-size:11px; color:var(--text-sub);">Tipe Fase</label>
-            <select id="season-phase" class="pos-search-box" style="margin-top:4px; height:42px;">
-              <option value="active">🎓 Kuliah Aktif (16 Minggu)</option>
-              <option value="short_break">🌴 Libur Pendek (~1 Bulan)</option>
-              <option value="long_break">🏖️ Libur Panjang (~2.5 Bulan)</option>
-            </select>
-          </div>
-          <div>
-            <label style="font-size:11px; color:var(--text-sub);">Target Omzet Harian (Rp)</label>
-            <input type="number" id="season-target-rev" class="pos-search-box" style="margin-top:4px; height:42px;"
-              value="8500000" step="500000" required />
-          </div>
+        <div style="margin-bottom:10px;">
+          <label style="font-size:11px; color:var(--text-sub);">Tipe Fase</label>
+          <select id="season-phase" class="pos-search-box" style="margin-top:4px; height:42px;">
+            <option value="active">🎓 Kuliah Aktif (16 Minggu)</option>
+            <option value="short_break">🌴 Libur Pendek (~1 Bulan)</option>
+            <option value="long_break">🏖️ Libur Panjang (~2.5 Bulan)</option>
+          </select>
+          <!-- Target omzet tidak lagi diisi manual: patokan dihitung dari rata-rata penjualan nyata -->
+          <input type="hidden" id="season-target-rev" value="0" />
         </div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
@@ -9556,62 +9534,95 @@
       if (!container || !data) return;
 
       const curr = data.current_period || {};
+      const next = data.next_period || {};
       const macro = data.macro_comparison || {};
+      const rp = (n) => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
 
+      const hasCurrent = !!curr.start_date;
       const isActivePhase = curr.phase_type === 'active';
+      const phaseLabel = !hasCurrent ? 'Di luar jadwal'
+        : (isActivePhase ? `Masa Kuliah · Minggu ${curr.current_week} dari ${curr.total_weeks}` : 'Masa Libur');
       const phaseBadgeClass = isActivePhase ? 'active' : 'break';
-      const phaseLabel = isActivePhase
-        ? `Masa Ramai (Minggu ${curr.current_week} / ${curr.total_weeks})`
-        : 'Masa Libur';
 
+      // Kalimat hitung mundur: ke periode berikutnya bila ada, kalau tidak ke akhir periode ini
+      let countdown = '';
+      if (hasCurrent) {
+        if (next.start_date && next.days_until_next !== null && next.days_until_next !== undefined) {
+          countdown = next.days_until_next <= 0 ? `${escHtml(next.name)} dimulai hari ini`
+            : `${next.days_until_next} hari lagi menuju ${escHtml(next.name)}`;
+        } else {
+          countdown = curr.remaining_days > 0 ? `Berakhir dalam ${curr.remaining_days} hari` : 'Hari terakhir periode ini';
+        }
+      } else if (next.start_date) {
+        countdown = `${next.days_until_next} hari lagi menuju ${escHtml(next.name)}`;
+      }
+
+      // Kotak minggu hanya untuk masa kuliah
+      let weeksHtml = '';
+      if (hasCurrent && isActivePhase && curr.total_weeks > 0) {
+        const cells = [];
+        for (let w = 1; w <= curr.total_weeks; w++) {
+          const cls = w < curr.current_week ? 'passed' : (w === curr.current_week ? 'active' : '');
+          cells.push(`<div class="timeline-grid-cell ${cls}">W${w}</div>`);
+        }
+        weeksHtml = `<div style="display:grid; grid-template-columns:repeat(8, 1fr); gap:5px; margin-top:10px;">${cells.join('')}</div>`;
+      }
+
+      const periodCardHtml = !data.configured ? `
+          <div class="card-seasonal" style="text-align:center;">
+            <div style="font-size:14px; font-weight:800; color:var(--text-white);">Jadwal semester belum diatur</div>
+            <div style="font-size:11.5px; color:var(--text-sub); margin-top:4px; line-height:1.5;">Isi tanggal masa kuliah &amp; libur supaya saran stok menyesuaikan ramai-sepinya mahasiswa.</div>
+            <button type="button" class="btn-manage-season" style="margin:10px auto 0;" onclick="openSeasonModal()">${_SEASONAL_SVG.sliders}<span>Atur Jadwal</span></button>
+          </div>` : `
+          <div class="card-seasonal">
+            <div class="seasonal-header">
+              <div style="min-width:0;">
+                <div style="font-size:11px; font-weight:700; color:var(--text-sub); text-transform:uppercase; letter-spacing:0.5px;">Periode Saat Ini</div>
+                <div style="font-size:15px; font-weight:800; color:var(--text-white); margin-top:2px;">${hasCurrent ? escHtml(curr.name) : 'Tidak ada periode berjalan'}</div>
+              </div>
+              <button type="button" class="btn-manage-season" onclick="openSeasonModal()" title="Atur Jadwal Semester">${_SEASONAL_SVG.sliders}<span>Atur Jadwal</span></button>
+            </div>
+            <div style="margin-top:8px;"><span class="seasonal-badge ${phaseBadgeClass}">${_SEASONAL_SVG.calendar}<span>${phaseLabel}</span></span></div>
+            ${weeksHtml}
+            ${hasCurrent ? `
+            <div style="display:flex; justify-content:space-between; gap:8px; font-size:11px; color:var(--text-sub); margin-top:10px;">
+              <span>Hari ke-${curr.elapsed_days} dari ${curr.total_days}</span>
+              <span style="text-align:right;">${countdown}</span>
+            </div>
+            <div class="seasonal-progress-track"><div class="seasonal-progress-fill" style="width:${curr.progress_pct}%;"></div></div>`
+            : (countdown ? `<div style="font-size:11px; color:var(--text-sub); margin-top:8px;">${countdown}</div>` : '')}
+          </div>`;
+
+      const base = curr.baseline_daily_revenue || 0;
       const ach = curr.today_achievement_pct || 0;
-      const achColor = ach >= 100 ? 'var(--brand-green)' : 'var(--text-sub)';
+      const achColor = ach >= 100 ? 'var(--brand-green)' : 'var(--text-white)';
+      const compareHtml = `
+          <div class="card-seasonal" style="margin-top:16px;">
+            <div style="font-size:11px; font-weight:700; color:var(--text-sub); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px;">Perbandingan Omzet</div>
+            <div class="seasonal-stats-grid" style="margin-top:0;">
+              <div class="seasonal-stat-box">
+                <div class="seasonal-stat-label">Omzet Hari Ini</div>
+                <div class="seasonal-stat-value" style="color:${achColor};">${rp(curr.today_actual_revenue)}</div>
+                <div style="font-size:10.5px; color:var(--text-sub); margin-top:2px;">${curr.today_trx_count || 0} transaksi${base ? ` · ${ach}% dari rata-rata` : ''}</div>
+              </div>
+              <div class="seasonal-stat-box">
+                <div class="seasonal-stat-label">Rata-rata Harian ${hasCurrent && !isActivePhase ? 'Masa Libur' : 'Masa Kuliah'}</div>
+                <div class="seasonal-stat-value">${rp(base)}</div>
+                <div style="font-size:10.5px; color:var(--text-sub); margin-top:2px;">Dari penjualan nyata toko</div>
+              </div>
+            </div>
+            <div class="seasonal-macro-pill">
+              <span class="text-sky-400 shrink-0">${_SEASONAL_SVG.trend}</span>
+              <div>Masa kuliah rata-rata <b>${rp(macro.avg_active_daily_revenue)}/hari</b>, masa libur <b>${rp(macro.avg_break_daily_revenue)}/hari</b>${macro.avg_break_daily_revenue ? ` (±${macro.ratio_multiplier || 1}× lebih ramai saat kuliah)` : ''}.</div>
+            </div>
+          </div>`;
 
       const bannerHtml = `
         <div class="font-sans">
-          <div class="card-seasonal">
-            <div class="seasonal-header">
-              <div>
-                <div style="font-size:11px; font-weight:700; color:var(--text-sub); text-transform:uppercase; letter-spacing:0.5px;">Periode Toko Saat Ini</div>
-                <div style="font-size:15px; font-weight:800; color:var(--text-white); margin-top:2px;">${escHtml(curr.name || 'Periode Berjalan')}</div>
-              </div>
-              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-                <span class="seasonal-badge ${phaseBadgeClass}">${_SEASONAL_SVG.calendar}<span>${phaseLabel}</span></span>
-                <button type="button" class="btn-manage-season" onclick="openSeasonModal()" title="Atur Jadwal Periode">${_SEASONAL_SVG.sliders}<span>Atur Jadwal</span></button>
-              </div>
-            </div>
-
-            <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-sub); margin-top:6px;">
-              <span>Hari ke-${curr.elapsed_days} dari ${curr.total_days} (${curr.progress_pct}%)</span>
-              <span>${curr.remaining_days} hari lagi menuju libur</span>
-            </div>
-            <div class="seasonal-progress-track">
-              <div class="seasonal-progress-fill" style="width:${curr.progress_pct}%;"></div>
-            </div>
-
-            <div class="seasonal-stats-grid">
-              <div class="seasonal-stat-box">
-                <div class="seasonal-stat-label">Target Omzet Harian</div>
-                <div class="seasonal-stat-value" style="color:var(--brand-green);">Rp ${(curr.target_daily_revenue || 0).toLocaleString('id-ID')}</div>
-                <div style="font-size:10.5px; color:var(--text-sub); margin-top:2px;">Patokan harian saat pembeli ramai</div>
-              </div>
-              <div class="seasonal-stat-box">
-                <div class="seasonal-stat-label">Omzet Hari Ini (${ach}%)</div>
-                <div class="seasonal-stat-value" style="color:${achColor};">Rp ${(curr.today_actual_revenue || 0).toLocaleString('id-ID')}</div>
-                <div style="font-size:10.5px; color:var(--text-sub); margin-top:2px;">${curr.today_trx_count || 0} transaksi tercatat</div>
-              </div>
-            </div>
-
-            <div class="seasonal-macro-pill">
-              <span class="text-sky-400 shrink-0">${_SEASONAL_SVG.trend}</span>
-              <div>
-                Saat masa ramai, rata-rata omzet <b>Rp ${(macro.avg_active_daily_revenue || 0).toLocaleString('id-ID')}/hari</b> (${macro.ratio_multiplier || 1}x dibanding masa libur Rp ${(macro.avg_break_daily_revenue || 0).toLocaleString('id-ID')}/hari).
-              </div>
-            </div>
-          </div>
+          ${periodCardHtml}
 
           <!-- Saran Belanja & Stok -->
-          <div class="mt-4">
+          <div style="margin-top:16px;">
             <div class="flex items-start gap-2.5 mb-3">
               <div class="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-500 flex items-center justify-center shrink-0 mt-0.5">
                 ${_SEASONAL_SVG.pkg}
@@ -9647,6 +9658,8 @@
               ${renderSeasonalTabItems(data)}
             </div>
           </div>
+
+          ${compareHtml}
         </div>
       `;
 
@@ -10089,21 +10102,18 @@
       if (type === 'active') {
         document.getElementById('season-name').value = `Semester Ganjil ${yyyy}/${yyyy + 1}`;
         document.getElementById('season-phase').value = 'active';
-        document.getElementById('season-target-rev').value = 8500000;
         document.getElementById('season-start').value = `${yyyy}-09-01`;
         document.getElementById('season-end').value = `${yyyy}-12-20`;
-        document.getElementById('season-notes').value = 'Masa perkuliahan aktif 16 minggu. Target 8-9 jt per hari.';
+        document.getElementById('season-notes').value = 'Masa perkuliahan aktif 16 minggu.';
       } else if (type === 'short') {
         document.getElementById('season-name').value = `Libur Pendek Pergantian Semester ${yyyy}/${yyyy + 1}`;
         document.getElementById('season-phase').value = 'short_break';
-        document.getElementById('season-target-rev').value = 1800000;
         document.getElementById('season-start').value = `${yyyy}-12-21`;
         document.getElementById('season-end').value = `${yyyy + 1}-01-24`;
         document.getElementById('season-notes').value = 'Libur pendek ~1 bulan. Tahan pembelian produk mahasiswa.';
       } else if (type === 'long') {
         document.getElementById('season-name').value = `Libur Panjang Kenaikan Tingkat ${yyyy + 1}`;
         document.getElementById('season-phase').value = 'long_break';
-        document.getElementById('season-target-rev').value = 1500000;
         document.getElementById('season-start').value = `${yyyy + 1}-05-25`;
         document.getElementById('season-end').value = `${yyyy + 1}-08-31`;
         document.getElementById('season-notes').value = 'Libur panjang ~2.5 bulan. Sebagian besar mahasiswa mudik.';
@@ -10143,9 +10153,6 @@
                     <div style="font-size:11px; color:var(--text-sub); margin-top:3px;">
                       <span>${phaseName} • <b>${s.start_date}</b> s/d <b>${s.end_date}</b></span>
                     </div>
-                    <div style="font-size:10.5px; color:var(--gold); margin-top:2px;">
-                      Target: Rp ${(s.target_daily_revenue || 0).toLocaleString('id-ID')}/hari
-                    </div>
                   </div>
                   <div style="display:flex; gap:6px;">
                     <button type="button" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:14px; padding:4px;" onclick="deleteSeason(${s.id})" title="Hapus">🗑️</button>
@@ -10168,7 +10175,7 @@
         phase_type: document.getElementById('season-phase').value,
         start_date: document.getElementById('season-start').value,
         end_date: document.getElementById('season-end').value,
-        target_daily_revenue: parseFloat(document.getElementById('season-target-rev').value) || 8500000,
+        target_daily_revenue: 0,
         notes: document.getElementById('season-notes').value.trim()
       };
 
@@ -12400,6 +12407,7 @@
         document.getElementById('edit-prod-cost').value = prod.cost_price || 0;
       }
       document.getElementById('edit-prod-stock').value = (prod.stock !== null && prod.stock !== undefined) ? prod.stock : 0;
+      document.getElementById('edit-prod-minstock').value = Number(prod.min_stock) > 0 ? String(prod.min_stock) : '';
       const editConsign = document.getElementById('edit-prod-consign');
       const editSup = document.getElementById('edit-prod-supplier');
       if (editConsign) editConsign.checked = Boolean(prod.is_consignment);
@@ -12489,6 +12497,7 @@
       const costPrice = parseInt(document.getElementById('edit-prod-cost')?.value || '0', 10) || 0;
       const stockVal = document.getElementById('edit-prod-stock').value;
       const stock = stockVal === '' ? 0 : Math.max(0, parseInt(stockVal, 10) || 0);
+      const minStock = Math.max(0, parseInt(document.getElementById('edit-prod-minstock')?.value || '0', 10) || 0);
       const isConsign = Boolean(document.getElementById('edit-prod-consign')?.checked);
       const consignSup = (document.getElementById('edit-prod-supplier')?.value || '').trim();
 
@@ -12535,6 +12544,7 @@
           price: price,
           cost_price: costPrice,
           stock: stock,
+          min_stock: minStock,
           image_url: finalImageUrl,
           tenant_id: activeTenantId,
           allow_duplicate: false,
@@ -14125,6 +14135,8 @@
       if (priceEl) priceEl.value = '';
       if (costEl) costEl.value = '0';
       if (stockEl) stockEl.value = '0';
+      const minStockEl = document.getElementById('m-prod-minstock');
+      if (minStockEl) minStockEl.value = '';
       if (consignEl) consignEl.checked = false;
       if (supEl) supEl.value = '';
       toggleConsignSupplierInput('add');
@@ -14146,6 +14158,7 @@
       const costPrice = parseInt(document.getElementById('m-prod-cost')?.value || '0', 10) || 0;
       const stockVal = document.getElementById('m-prod-stock').value;
       const stock = stockVal === '' ? 0 : Math.max(0, parseInt(stockVal, 10) || 0);
+      const minStock = Math.max(0, parseInt(document.getElementById('m-prod-minstock')?.value || '0', 10) || 0);
       const isConsign = Boolean(document.getElementById('m-prod-consign')?.checked);
       const consignSup = (document.getElementById('m-prod-supplier')?.value || '').trim();
 
@@ -14183,6 +14196,7 @@
           price,
           cost_price: costPrice,
           stock,
+          min_stock: minStock,
           image_url: uploadedImageUrl,
           tenant_id: activeTenantId,
           allow_duplicate: false,
