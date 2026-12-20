@@ -547,23 +547,24 @@ async def stock_low_alert(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     tenant_id = get_tenant_id(update.effective_user.id)
     db = SessionLocal()
-    # Products with stock <= min_stock (and min_stock > 0) OR stock == 0
-    low_products = db.query(Product).filter(
-        (Product.stock <= Product.min_stock) | (Product.stock == 0),
-        Product.tenant_id == tenant_id
-    ).order_by(Product.category, Product.item_name).all()
+    # Aturan sama dengan dashboard: kritis bila stok <= max(Stok Minimal, 5)
+    low_products = [
+        p for p in db.query(Product).filter(Product.tenant_id == tenant_id)
+        .order_by(Product.category, Product.item_name).all()
+        if int(p.stock or 0) <= max(int(p.min_stock or 0), 5)
+    ]
     db.close()
 
     if not low_products:
         text = "✅ *Stok Aman!*\n\nSemua produk memiliki stok yang cukup."
     else:
-        text = f"⚠️ *Stok Rendah / Habis* ({len(low_products)} produk)\n\n"
+        text = f"⚠️ *Stok Kritis / Habis* ({len(low_products)} produk)\n\n"
         for p in low_products:
             consign = "🤝" if p.is_consignment else ""
             if p.stock == 0:
                 text += f"🔴 {consign}{p.item_name}: *HABIS*\n"
             else:
-                text += f"🟡 {consign}{p.item_name}: *{p.stock}* (min: {p.min_stock})\n"
+                text += f"🟡 {consign}{p.item_name}: *{p.stock}* (batas: {max(int(p.min_stock or 0), 5)})\n"
 
     kb = InlineKeyboardMarkup([
         [InlineKeyboardButton("🔙 Menu Stok", callback_data="stock_menu")],
