@@ -6874,7 +6874,6 @@
     <button class="tab-btn" data-tab="chat">Chat <span class="chat-tab-badge" id="kasir-chat-badge"
         style="display:none;">0</span></button>
     <button class="tab-btn" data-tab="stok">Kelola Stok</button>
-    <button class="tab-btn" data-tab="qris">QRIS</button>
     <button class="tab-btn owner-only" data-tab="kasir" style="display:none;">Kelola Kasir</button>
     <button class="tab-btn" data-tab="ringkasan">Laporan</button>
   </nav>
@@ -7420,81 +7419,6 @@
         </div>
       </div>
     </div>
-
-    <!-- ════ TAB 5: PEMBAYARAN QRIS ════ -->
-    <div class="tab-content" id="tab-qris">
-      <div class="qris-panel-card">
-        <div class="qris-panel-head" style="margin-bottom:12px;">
-          <h3 style="font-size:16px; font-weight:800; margin:0; color:var(--text-white);">Pembayaran QRIS</h3>
-        </div>
-
-        <div class="qris-direct-wrap" id="qris-img-display-box" onclick="openQrisZoomModal()" style="display:none;"
-          title="Ketuk untuk perbesar">
-          <img id="qris-current-img" src="" alt="Foto QRIS Toko" />
-        </div>
-
-        <div class="qris-direct-empty" id="qris-empty-placeholder">
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-            stroke-linecap="round" stroke-linejoin="round" style="opacity:0.55;">
-            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-            <path d="M14 14h3v3h-3z"></path>
-            <path d="M20 14v3h-3"></path>
-            <path d="M14 20h7"></path>
-          </svg>
-          <span>Belum ada foto QRIS diunggah</span>
-        </div>
-
-        <span id="qris-file-name-hint"
-          style="display:block; font-size:11px; color:var(--brand-green); font-weight:600; margin-bottom:10px; min-height:14px;"></span>
-
-        <input type="file" id="qris-file-input" accept="image/*" style="display:none;"
-          onchange="handleQrisFileSelect(event)" />
-
-        <div class="qris-actions-grid">
-          <button type="button" class="qris-btn-upload" onclick="document.getElementById('qris-file-input').click()">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="17 8 12 3 7 8"></polyline>
-              <line x1="12" y1="3" x2="12" y2="15"></line>
-            </svg>
-            <span id="qris-upload-btn-label">Tambah Foto QRIS</span>
-          </button>
-          <button type="button" id="btn-delete-qris" class="qris-btn-delete" onclick="deleteStoreQrisPhoto()"
-            style="display:none;" title="Hapus Foto QRIS">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            </svg>
-            <span>Hapus</span>
-          </button>
-        </div>
-
-        <button type="button" class="btn-pos-submit" id="btn-save-qris" onclick="saveStoreQrisPhoto()"
-          style="display:none; margin-top:10px;">
-          Simpan QRIS
-        </button>
-      </div>
-    </div>
-
-    <!-- Modal Perbesar QRIS Toko -->
-    <div class="modal-overlay" id="qris-zoom-modal" onclick="if(event.target===this) closeQrisZoomModal()">
-      <div class="modal-card" style="max-width:340px; padding:16px; text-align:center;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <span style="font-size:14px; font-weight:800; color:var(--text-white);">Scan QRIS Toko</span>
-          <button class="btn-close-x" onclick="closeQrisZoomModal()">✕</button>
-        </div>
-        <div style="background:#ffffff; border-radius:14px; padding:10px; border:1px solid var(--border-card);">
-          <img id="qris-zoom-img" src="" alt="QRIS Toko"
-            style="width:100%; height:auto; max-height:68vh; object-fit:contain; display:block; border-radius:8px;" />
-        </div>
-      </div>
-    </div>
-
-
 
     <!-- ════ TAB 6: KELOLA KASIR (Owner Only) ════ -->
     <div class="tab-content owner-only" id="tab-kasir" style="display:none;">
@@ -8972,7 +8896,6 @@
       allCatalogProducts = [];
       window._recentPosTxCount = 0;
       window._kasirActiveCount = 0;
-      window._hasStoreQris = false;
       renderPosCart();
 
       updateDataModeUI();
@@ -9012,7 +8935,6 @@
           loadSeasonalAnalytics(),
           loadSeasonsList(),
           loadStoreScheduleData(),
-          loadStoreQrisData(),
           loadPeakHoursChart(),
           loadKasirChatThreads(),
           ...(document.querySelector('.tab-btn[data-tab="kasir"]')?.style.display !== 'none' ? [loadKasirList()] : [])
@@ -9026,7 +8948,6 @@
     let isAsliGuideDismissed = localStorage.getItem('pos_asli_guide_dismissed') === '1';
     window._recentPosTxCount = 0;
     window._kasirActiveCount = 0;
-    window._hasStoreQris = false;
 
     function toggleAsliGuideCollapsed() {
       isAsliGuideCollapsed = !isAsliGuideCollapsed;
@@ -9047,8 +8968,6 @@
         openSpreadsheetModal();
       } else if (actionKey === 'add_ocr') {
         openOcrPhotoModal();
-      } else if (actionKey === 'open_qris') {
-        document.querySelector('.tab-btn[data-tab="qris"]')?.click();
       } else if (actionKey === 'open_kasir') {
         document.querySelector('.tab-btn[data-tab="kasir"]')?.click();
       } else if (actionKey === 'focus_catalog') {
@@ -9079,14 +8998,6 @@
             { label: 'Import Excel', action: 'add_excel' },
             { label: 'Scan Foto AI', action: 'add_ocr' }
           ]
-        },
-        {
-          id: 'qris',
-          title: 'Pasang QRIS Toko',
-          desc: 'Upload foto QRIS agar pembeli & kasir bisa bayar non-tunai.',
-          done: Boolean(window._hasStoreQris),
-          btnLabel: 'Atur QRIS',
-          action: 'open_qris'
         },
         ...(showKasirStep ? [{
           id: 'kasir',
@@ -10365,7 +10276,8 @@
       const TAB_ALIAS_MAP = {
         analisis: 'ringkasan',
         transaksi: 'pesanan',
-        jadwal: 'ringkasan'
+        jadwal: 'ringkasan',
+        qris: 'pos'
       };
       const targetTab = TAB_ALIAS_MAP[rawTabParam] || rawTabParam || (actionParam ? 'stok' : 'pos');
 
@@ -10374,7 +10286,6 @@
         pesanan: 'Daftar Pesanan',
         chat: 'Chat Pelanggan',
         stok: actionParam === 'ocr' ? 'Tambah via Foto' : (actionParam === 'excel' ? 'Spreadsheet Excel' : 'Kelola Stok'),
-        qris: 'QRIS Toko',
         kasir: 'Kelola Kasir',
         ringkasan: subParam === 'siklus' ? 'Jadwal & Restok' : 'Laporan Toko'
       };
@@ -10419,8 +10330,6 @@
           try { await loadOnlineOrders(); } catch (e) { console.error('loadOnlineOrders failed:', e); }
         } else if (targetTab === 'chat') {
           try { await loadKasirChatThreads(); startKasirChatPoll(); } catch (e) { console.error('loadKasirChatThreads failed:', e); }
-        } else if (targetTab === 'qris') {
-          try { await loadStoreQrisData(); } catch (e) { console.error('loadStoreQrisData failed:', e); }
         } else if (targetTab === 'kasir') {
           try { await loadKasirList(); } catch (e) { console.error('loadKasirList failed:', e); }
         } else {
@@ -10444,7 +10353,6 @@
         loadStoreScheduleData(),
         loadOnlineOrders(),
         loadRecentPosTransactions(),
-        loadStoreQrisData(),
         loadPeakHoursChart(),
         loadKasirChatThreads(),
         loadStockLogs(),
@@ -10528,7 +10436,6 @@
             renderVariantC();
           }
           if (btn.dataset.tab === 'stok') { loadStockChart(); loadStockLogs(); }
-          if (btn.dataset.tab === 'qris') loadStoreQrisData();
           if (btn.dataset.tab === 'kasir') loadKasirList();
           if (btn.dataset.tab === 'chat') {
             loadKasirChatThreads();
@@ -14623,165 +14530,6 @@
           }
         }
       } catch (e) { }
-    }
-
-    // ── Kelola Pembayaran QRIS Toko ──
-    let selectedQrisFile = null;
-    let currentStoreQrisUrl = null;
-
-    function updateQrisTabUI(state, hintText = '') {
-      const displayBox = document.getElementById('qris-img-display-box');
-      const placeholder = document.getElementById('qris-empty-placeholder');
-      const delBtn = document.getElementById('btn-delete-qris');
-      const saveBtn = document.getElementById('btn-save-qris');
-      const uploadLbl = document.getElementById('qris-upload-btn-label');
-      const hint = document.getElementById('qris-file-name-hint');
-
-      if (displayBox) displayBox.style.display = (state === 'empty') ? 'none' : 'block';
-      if (placeholder) placeholder.style.display = (state === 'empty') ? 'flex' : 'none';
-      if (delBtn) delBtn.style.display = (state === 'active') ? 'inline-flex' : 'none';
-      if (saveBtn) saveBtn.style.display = (state === 'draft') ? 'block' : 'none';
-      if (uploadLbl) uploadLbl.textContent = (state === 'empty') ? 'Tambah Foto QRIS' : 'Ubah Foto QRIS';
-      if (hint) hint.textContent = hintText;
-    }
-
-    function openQrisZoomModal() {
-      const displayBox = document.getElementById('qris-img-display-box');
-      const imgEl = document.getElementById('qris-current-img');
-      const zoomImg = document.getElementById('qris-zoom-img');
-      const modal = document.getElementById('qris-zoom-modal');
-      if (!imgEl || !imgEl.src || displayBox?.style.display === 'none' || !modal || !zoomImg) return;
-      zoomImg.src = imgEl.src;
-      modal.classList.add('active');
-    }
-
-    function closeQrisZoomModal() {
-      document.getElementById('qris-zoom-modal')?.classList.remove('active');
-    }
-
-    function handleQrisFileSelect(e) {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      selectedQrisFile = file;
-
-      const imgEl = document.getElementById('qris-current-img');
-      if (imgEl) {
-        imgEl.src = URL.createObjectURL(file);
-        imgEl.style.display = 'block';
-      }
-      updateQrisTabUI('draft', `File dipilih: ${file.name} — klik Simpan QRIS untuk menerapkan`);
-    }
-
-    async function loadStoreQrisData(forceRefresh = false) {
-      try {
-        const res = await fetch(`${API_BASE}/api/mini/store-info?tenant_id=${activeTenantId}&_t=${Date.now()}`, {
-          cache: 'no-store'
-        });
-        if (res.ok) {
-          const d = await res.json();
-          currentStoreQrisUrl = d.qris_image_url || null;
-          const imgEl = document.getElementById('qris-current-img');
-
-          if (currentStoreQrisUrl) {
-            if (forceRefresh) {
-              delete blobImgCache[currentStoreQrisUrl];
-            }
-            if (imgEl) {
-              loadSafeImage(imgEl, currentStoreQrisUrl, true);
-              imgEl.style.display = 'block';
-            }
-            updateQrisTabUI('active', '');
-          } else {
-            if (imgEl) {
-              imgEl.src = '';
-              imgEl.style.display = 'none';
-            }
-            updateQrisTabUI('empty', '');
-          }
-        }
-      } catch (e) { }
-    }
-
-    async function saveStoreQrisPhoto() {
-      if (!selectedQrisFile) {
-        if (currentStoreQrisUrl) {
-          return alert('Foto QRIS sudah tersimpan.');
-        }
-        return alert('Silakan pilih foto QRIS dari perangkat Anda terlebih dahulu.');
-      }
-
-      const btn = document.getElementById('btn-save-qris');
-      const origText = btn ? btn.textContent : '';
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = '⏳ Mengunggah QRIS...';
-      }
-
-      try {
-        const formData = new FormData();
-        formData.append('file', selectedQrisFile);
-        const upRes = await fetch(`${API_BASE}/api/mini/upload-image`, {
-          method: 'POST',
-          headers,
-          body: formData
-        });
-        const upData = await upRes.json().catch(() => ({}));
-        if (!upRes.ok || !upData.success) {
-          throw new Error(upData.detail || upData.message || 'Gagal mengunggah foto.');
-        }
-
-        const uploadedUrl = upData.image_url;
-
-        const saveRes = await fetch(`${API_BASE}/api/mini/store-qris`, {
-          method: 'POST',
-          headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tenant_id: activeTenantId, qris_image_url: uploadedUrl })
-        });
-        const saveData = await saveRes.json().catch(() => ({}));
-        if (saveRes.ok && saveData.success) {
-          if (currentStoreQrisUrl) delete blobImgCache[currentStoreQrisUrl];
-          selectedQrisFile = null;
-          const fileInput = document.getElementById('qris-file-input');
-          if (fileInput) fileInput.value = '';
-          currentStoreQrisUrl = saveData.qris_image_url || uploadedUrl;
-          alert('✅ Foto QRIS berhasil disimpan & otomatis tersinkron ke halaman pelanggan!');
-          await loadStoreQrisData(true);
-        } else {
-          alert(saveData.detail || saveData.message || 'Gagal menyimpan data QRIS toko.');
-        }
-      } catch (e) {
-        alert(e.message || 'Terjadi kesalahan koneksi saat menyimpan QRIS.');
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = origText;
-        }
-      }
-    }
-
-    async function deleteStoreQrisPhoto() {
-      if (!await showConfirmModal('Hapus foto QRIS toko ini?')) return;
-      try {
-        const res = await fetch(`${API_BASE}/api/mini/store-qris`, {
-          method: 'POST',
-          headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tenant_id: activeTenantId, qris_image_url: null })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.success) {
-          if (currentStoreQrisUrl) delete blobImgCache[currentStoreQrisUrl];
-          selectedQrisFile = null;
-          currentStoreQrisUrl = null;
-          const fileInput = document.getElementById('qris-file-input');
-          if (fileInput) fileInput.value = '';
-          alert('Foto QRIS toko berhasil dihapus.');
-          await loadStoreQrisData(true);
-        } else {
-          alert(data.detail || 'Gagal menghapus foto QRIS.');
-        }
-      } catch (e) {
-        alert('Terjadi kesalahan koneksi.');
-      }
     }
 
     // ════════════════════════════════════════════════════════════════
