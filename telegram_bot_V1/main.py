@@ -608,6 +608,31 @@ def build_products_keyboard(category_prefix, page=1, tenant_id=None, is_customer
 # --- Handler Functions ---
 
 
+async def refresh_chat_menu_button(bot, chat_id: int, user_id: int):
+    """Set this chat's bottom-left menu button to a fresh, role-aware Mini App URL.
+
+    The global button is only set once at startup, so a tunnel URL change or a
+    role change (customer -> kasir) leaves it stale. Staff go straight to the
+    POS dashboard; customers get the storefront.
+    """
+    try:
+        from config import API_BASE_URL
+        base = API_BASE_URL.rstrip('/')
+        if not base.startswith("https://"):
+            return
+        v = int(time.time())
+        if is_registered(user_id) and (auth_is_kasir(user_id) or auth_is_owner(user_id)):
+            url = f"{base}/miniapp/dashboard.html?v={v}"
+        else:
+            url = f"{base}/miniapp/index.html?v={v}"
+        await bot.set_chat_menu_button(
+            chat_id=chat_id,
+            menu_button=MenuButtonWebApp(text="🛍️ Belanja", web_app=WebAppInfo(url=url)),
+        )
+    except Exception as e:
+        logger.warning("Failed to refresh chat menu button (non-fatal): %s", e)
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Handler for /start command.
@@ -651,6 +676,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         miniapp_url = "http://localhost:8001/miniapp/index.html"
 
     persistent_kb = build_persistent_reply_keyboard(user_id=user_id)
+    await refresh_chat_menu_button(context.bot, update.effective_chat.id, user_id)
 
     if not is_registered(user_id):
         # Brand-new / unregistered device: prompt role choice (Pembeli / Kasir Token / Owner)
