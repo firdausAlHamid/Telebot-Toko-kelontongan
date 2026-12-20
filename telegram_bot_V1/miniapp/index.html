@@ -3088,7 +3088,8 @@
     // Pelanggan membatalkan pesanan QRIS yang belum dibayar.
     async function cancelCustomerOrder(invoiceNo, btnEl) {
       if (!invoiceNo) return;
-      if (!confirm(`Batalkan pesanan ${invoiceNo}?\n\nPesanan yang dibatalkan tidak bisa dibayar lagi.`)) return;
+      const okCancel = await askConfirm({ title: 'Batalkan pesanan?', message: `${invoiceNo} akan dibatalkan dan tidak bisa dibayar lagi.`, okText: 'Ya, Batalkan', cancelText: 'Kembali', danger: true });
+      if (!okCancel) return;
       const oldText = btnEl ? btnEl.textContent : '';
       if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Membatalkan...'; }
       try {
@@ -3264,9 +3265,8 @@
 
     async function confirmCustomerPickup(invoiceNo, btnEl) {
       if (!invoiceNo) return;
-      if (!confirm(`Pastikan barang pesanan ${invoiceNo} sudah Anda terima di toko.\n\nKonfirmasi pesanan sudah diambil sekarang?`)) {
-        return;
-      }
+      const okPickup = await askConfirm({ title: 'Pesanan sudah diambil?', message: `Pastikan barang pesanan ${invoiceNo} sudah kamu terima di toko.`, okText: 'Sudah Diambil', cancelText: 'Belum' });
+      if (!okPickup) return;
       if (btnEl) {
         btnEl.disabled = true;
         btnEl.textContent = 'Memproses...';
@@ -3773,6 +3773,47 @@
         new MutationObserver(syncCustomerBackButton).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
       }
     } catch (e) {}
+  </script>
+  <script>
+    // Dialog konfirmasi di dalam aplikasi (pengganti confirm() bawaan browser yang menampilkan nama domain).
+    function askConfirm({ title = 'Konfirmasi', message = '', okText = 'Ya', cancelText = 'Batal', danger = false } = {}) {
+      return new Promise(resolve => {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'position:fixed; inset:0; z-index:3000; background:rgba(0,0,0,0.6); display:flex; align-items:flex-end; justify-content:center; padding:12px; opacity:0; transition:opacity .15s ease;';
+        const card = document.createElement('div');
+        card.style.cssText = 'width:100%; max-width:420px; background:var(--surface-card, var(--card, #1c2738)); color:var(--text-white, var(--text, #fff)); border:1px solid var(--border-card, var(--border, rgba(255,255,255,0.08))); border-radius:18px; padding:18px 16px 14px; box-shadow:0 -10px 40px rgba(0,0,0,0.45); transform:translateY(16px); transition:transform .18s ease; font-family:inherit;';
+        const h = document.createElement('div');
+        h.style.cssText = 'font-size:15.5px; font-weight:800; margin-bottom:6px;';
+        h.textContent = title;
+        const p = document.createElement('div');
+        p.style.cssText = 'font-size:13px; line-height:1.5; color:var(--text-sub, var(--sub, #94a3b8)); margin-bottom:16px; white-space:pre-line;';
+        p.textContent = message;
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; gap:8px;';
+        const btnStyle = 'flex:1; height:42px; border-radius:11px; font-size:13.5px; font-weight:800; cursor:pointer; font-family:inherit;';
+        const no = document.createElement('button');
+        no.type = 'button';
+        no.textContent = cancelText;
+        no.style.cssText = btnStyle + 'background:transparent; color:var(--text-white, var(--text, #fff)); border:1px solid var(--border-card, var(--border, rgba(255,255,255,0.15)));';
+        const yes = document.createElement('button');
+        yes.type = 'button';
+        yes.textContent = okText;
+        yes.style.cssText = btnStyle + 'border:none; color:#fff; background:' + (danger ? '#dc2626' : '#16a34a') + ';';
+        row.append(no, yes);
+        card.append(h, p, row);
+        wrap.appendChild(card);
+        document.body.appendChild(wrap);
+        requestAnimationFrame(() => { wrap.style.opacity = '1'; card.style.transform = 'translateY(0)'; });
+        const done = (val) => {
+          wrap.style.opacity = '0';
+          setTimeout(() => wrap.remove(), 160);
+          resolve(val);
+        };
+        no.onclick = () => done(false);
+        yes.onclick = () => done(true);
+        wrap.onclick = (e) => { if (e.target === wrap) done(false); };
+      });
+    }
   </script>
 </body>
 </html>
