@@ -42,7 +42,7 @@ from database import (
     SessionLocal, BotUser, Tenant, RegistrationToken, Transaction,
     Product, TransactionItem, StockMovement, Promotion, StoreSchedule,
     QrisTransaction, SeasonalPeriod, Category,
-    CustomerChatSession, ChatRelayMessage,
+    CustomerChatSession, ChatRelayMessage, StoreStatusRequest,
 )
 from sqlalchemy import func, desc
 from receipt_generator import generate_receipt_image
@@ -2663,6 +2663,19 @@ async def _send_staff_order_message(tenant_id: int, tenant_owner_id: int | None,
                 logger.error(f"Failed to send admin notification to {chat_id}: {e}")
 
 
+def _current_store_schedule(db, tenant_id: int | None):
+    """Jadwal toko yang berlaku hari ini (yang terbaru menang), atau None = buka seperti biasa."""
+    today = datetime.now().date()
+    q = db.query(StoreSchedule).filter(
+        StoreSchedule.is_active == True,
+        StoreSchedule.start_date <= today,
+        StoreSchedule.end_date >= today,
+    )
+    if tenant_id is not None:
+        q = q.filter(StoreSchedule.tenant_id == tenant_id)
+    return q.order_by(StoreSchedule.id.desc()).first()
+
+
 @app.get("/api/mini/store-info")
 async def mini_store_info(tenant_id: int | None = None):
     """Store operational details and status for the customer Mini App."""
@@ -2681,15 +2694,7 @@ async def mini_store_info(tenant_id: int | None = None):
     store_name = tenant.store_name if tenant else "Toko Ciamis"
 
     # Operational hours & status check from StoreSchedule
-    today = datetime.now().date()
-    schedule_query = db.query(StoreSchedule).filter(
-        StoreSchedule.is_active == True,
-        StoreSchedule.start_date <= today,
-        StoreSchedule.end_date >= today
-    )
-    if tenant:
-        schedule_query = schedule_query.filter(StoreSchedule.tenant_id == tid)
-    sched = schedule_query.order_by(StoreSchedule.id.desc()).first()
+    sched = _current_store_schedule(db, tid if tenant else None)
 
     status = "Buka"
     operating_hours = "07:00 - 22:00"
@@ -3341,10 +3346,29 @@ class StoreScheduleRequest(BaseModel):
 @app.post("/api/mini/store-schedule")
 async def mini_set_store_schedule(req: StoreScheduleRequest, current_user: AuthUser = Depends(require_roles(["owner"]))):
     """Atur status buka/tutup dan jam operasional toko (Khusus Owner)."""
-    db = SessionLocal()
+    if req.status not in ("Buka", "Tutup"):
+        raise HTTPException(status_code=400, detail="Status toko harus 'Buka' atau 'Tutup'.")
+    reason_in = (req.reason or "").strip()
+    if req.status == "Tutup" and not reason_in:
+        raise HTTPException(status_code=400, detail="Alasan tutup wajib diisi.")
     tid = req.tenant_id or current_user.tenant_id or 1
+    out = _apply_store_status(tid, req.status, reason_in, req.operating_hours, req.days_duration)
+    # Permintaan kasir yang menunggu dengan status yang sama dianggap sudah dijalankan owner.
+    await _resolve_pending_store_requests(tid, req.status, current_user.telegram_id, reason_in)
+    return {
+        "success": True,
+        "message": f"Status toko berhasil diubah menjadi: {req.status}",
+        "status": req.status,
+        "operating_hours": out["operating_hours"],
+        "reason": out["reason"],
+    }
+
+
+def _apply_store_status(tid: int, status_: str, reason: str, operating_hours: str | None = None, days_duration: int | None = 1) -> dict:
+    """Ganti jadwal aktif tenant dengan status Buka/Tutup baru mulai hari ini."""
+    db = SessionLocal()
     today = datetime.now().date()
-    end = today + timedelta(days=max(1, req.days_duration or 1))
+    end = today + timedelta(days=max(1, days_duration or 1))
 
     # Nonaktifkan jadwal lama yang aktif untuk tenant ini
     db.query(StoreSchedule).filter(
@@ -3356,26 +3380,200 @@ async def mini_set_store_schedule(req: StoreScheduleRequest, current_user: AuthU
         tenant_id=tid,
         start_date=today,
         end_date=end,
-        status=req.status,
-        operating_hours=req.operating_hours or ("24 Jam" if req.status == "Buka" else "TUTUP"),
-        reason=req.reason or ("Buka 24 Jam" if req.status == "Buka" else "Toko Sedang Tutup Sementara"),
+        status=status_,
+        operating_hours=operating_hours or ("24 Jam" if status_ == "Buka" else "TUTUP"),
+        reason=reason or ("Buka 24 Jam" if status_ == "Buka" else None),
         is_active=True
     )
     db.add(new_sched)
     db.commit()
     db.refresh(new_sched)
-
-    out_hours = new_sched.operating_hours
-    out_reason = new_sched.reason
+    out = {"operating_hours": new_sched.operating_hours, "reason": new_sched.reason}
     db.close()
+    return out
 
-    return {
-        "success": True,
-        "message": f"Status toko berhasil diubah menjadi: {req.status}",
-        "status": req.status,
-        "operating_hours": out_hours,
-        "reason": out_reason
+
+# ── Permintaan buka/tutup toko dari kasir ke owner ──
+
+def _store_owner_ids(db, tenant_id: int) -> list[int]:
+    ids = {
+        int(u.telegram_id)
+        for u in db.query(BotUser).filter(
+            BotUser.tenant_id == tenant_id, BotUser.role == "owner",
+            BotUser.is_active == True, BotUser.telegram_id > 0,
+        ).all()
     }
+    t = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if t and t.owner_id and int(t.owner_id) > 0:
+        ids.add(int(t.owner_id))
+    if not ids and OWNER_TELEGRAM_ID and int(OWNER_TELEGRAM_ID) > 0:
+        ids.add(int(OWNER_TELEGRAM_ID))
+    return sorted(ids)
+
+
+async def _tg_send(chat_id: int, text: str, reply_markup: dict | None = None) -> None:
+    if not BOT_TOKEN or not chat_id:
+        return
+    payload = {"chat_id": chat_id, "text": text, "parse_mode": "HTML"}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            await client.post(f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage", json=payload)
+    except Exception as e:
+        logger.error(f"Failed to send Telegram message to {chat_id}: {e}")
+
+
+def _store_request_dict(r: StoreStatusRequest) -> dict:
+    return {
+        "id": r.id,
+        "requested_status": r.requested_status,
+        "requester_name": r.requester_name or "Kasir",
+        "requested_by": r.requested_by,
+        "note": r.note or "",
+        "state": r.state,
+        "decision_reason": r.decision_reason or "",
+        "created_at": r.created_at.strftime("%d/%m/%Y %H:%M") if r.created_at else "",
+    }
+
+
+async def _notify_store_request_decision(r: dict, approved: bool) -> None:
+    verb = "tutup" if r["requested_status"] == "Tutup" else "buka"
+    if approved:
+        text = f"✅ <b>Permintaan {verb} toko disetujui owner.</b>\nToko sekarang <b>{'TUTUP' if verb == 'tutup' else 'BUKA'}</b>."
+        if verb == "tutup" and r.get("decision_reason"):
+            text += f"\n📝 Alasan: {html.escape(r['decision_reason'])}"
+    else:
+        text = f"❌ <b>Permintaan {verb} toko ditolak owner.</b>"
+    await _tg_send(r["requested_by"], text)
+
+
+async def _resolve_pending_store_requests(tid: int, status_: str, owner_tg: int, reason: str) -> None:
+    db = SessionLocal()
+    try:
+        pend = db.query(StoreStatusRequest).filter(
+            StoreStatusRequest.tenant_id == tid,
+            StoreStatusRequest.state == "pending",
+            StoreStatusRequest.requested_status == status_,
+        ).all()
+        done = []
+        for r in pend:
+            r.state = "approved"
+            r.decided_by = owner_tg
+            r.decided_at = datetime.now()
+            r.decision_reason = reason or None
+            done.append(_store_request_dict(r))
+        db.commit()
+    finally:
+        db.close()
+    for r in done:
+        await _notify_store_request_decision(r, True)
+
+
+class StoreStatusRequestCreate(BaseModel):
+    tenant_id: int | None = None
+    status: str          # "Buka" / "Tutup"
+    note: str | None = None
+
+
+class StoreStatusDecision(BaseModel):
+    approve: bool
+    reason: str | None = None
+
+
+@app.post("/api/mini/store-status-requests")
+async def mini_create_store_request(req: StoreStatusRequestCreate, current_user: AuthUser = Depends(require_roles(["kasir"]))):
+    """Kasir mengajukan permintaan buka/tutup toko ke owner."""
+    if req.status not in ("Buka", "Tutup"):
+        raise HTTPException(status_code=400, detail="Status harus 'Buka' atau 'Tutup'.")
+    tid = req.tenant_id or current_user.tenant_id or 1
+    note = (req.note or "").strip()[:255]
+    db = SessionLocal()
+    try:
+        sched = _current_store_schedule(db, tid)
+        now_status = sched.status if sched else "Buka"
+        if now_status == req.status:
+            raise HTTPException(status_code=400, detail=f"Toko sudah {req.status.lower()}.")
+        pending = db.query(StoreStatusRequest).filter(
+            StoreStatusRequest.tenant_id == tid, StoreStatusRequest.state == "pending",
+        ).first()
+        if pending:
+            raise HTTPException(status_code=409, detail="Masih ada permintaan yang menunggu keputusan owner.")
+        r = StoreStatusRequest(
+            tenant_id=tid, requested_by=int(current_user.telegram_id or 0),
+            requester_name=(current_user.full_name or "Kasir")[:100],
+            requested_status=req.status, note=note or None, state="pending",
+        )
+        db.add(r)
+        db.commit()
+        db.refresh(r)
+        data = _store_request_dict(r)
+        owners = _store_owner_ids(db, tid)
+    finally:
+        db.close()
+
+    from menu_helpers import get_miniapp_urls
+    dash = str(get_miniapp_urls().get("dashboard") or "")
+    icon, verb = ("🔒", "TUTUP") if req.status == "Tutup" else ("🔓", "BUKA")
+    text = (
+        f"{icon} <b>Permintaan {verb} Toko</b>\n"
+        f"━━━━━━━━━━━━━━━━\n"
+        f"👤 Dari kasir <b>{html.escape(data['requester_name'])}</b>\n"
+        + (f"📝 <i>{html.escape(note)}</i>\n" if note else "")
+        + f"━━━━━━━━━━━━━━━━\n"
+        + ("<i>Buka dashboard untuk menyetujui. Alasan tutup diisi oleh owner.</i>" if req.status == "Tutup"
+           else "<i>Buka dashboard untuk menyetujui atau menolak.</i>")
+    )
+    kb = {"inline_keyboard": [[{"text": "📋 Tinjau Permintaan", "web_app": {"url": f"{dash}?store_req={data['id']}"}}]]} if dash.startswith("https://") else None
+    for oid in owners:
+        await _tg_send(oid, text, kb)
+    return {"success": True, "request": data}
+
+
+@app.get("/api/mini/store-status-requests")
+async def mini_list_store_requests(tenant_id: int | None = None, current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))):
+    """Owner: permintaan yang menunggu. Kasir: permintaan miliknya yang masih menunggu."""
+    tid = tenant_id or current_user.tenant_id or 1
+    db = SessionLocal()
+    try:
+        q = db.query(StoreStatusRequest).filter(
+            StoreStatusRequest.tenant_id == tid, StoreStatusRequest.state == "pending",
+        )
+        if current_user.role != "owner":
+            q = q.filter(StoreStatusRequest.requested_by == int(current_user.telegram_id or 0))
+        return {"requests": [_store_request_dict(r) for r in q.order_by(StoreStatusRequest.id.desc()).all()]}
+    finally:
+        db.close()
+
+
+@app.post("/api/mini/store-status-requests/{request_id}/decide")
+async def mini_decide_store_request(request_id: int, req: StoreStatusDecision, current_user: AuthUser = Depends(require_roles(["owner"]))):
+    """Owner menyetujui/menolak permintaan kasir. Menyetujui tutup wajib dengan alasan."""
+    reason = (req.reason or "").strip()[:255]
+    db = SessionLocal()
+    try:
+        r = db.query(StoreStatusRequest).filter(StoreStatusRequest.id == request_id).first()
+        if not r:
+            raise HTTPException(status_code=404, detail="Permintaan tidak ditemukan.")
+        if r.state != "pending":
+            raise HTTPException(status_code=400, detail="Permintaan ini sudah diputuskan.")
+        if req.approve and r.requested_status == "Tutup" and not reason:
+            raise HTTPException(status_code=400, detail="Alasan tutup wajib diisi.")
+        r.state = "approved" if req.approve else "rejected"
+        r.decided_by = int(current_user.telegram_id or 0)
+        r.decided_at = datetime.now()
+        r.decision_reason = reason or None
+        db.commit()
+        data = _store_request_dict(r)
+        tid = r.tenant_id or 1
+    finally:
+        db.close()
+
+    if req.approve:
+        _apply_store_status(tid, data["requested_status"], reason, days_duration=3)
+        await _resolve_pending_store_requests(tid, data["requested_status"], int(current_user.telegram_id or 0), reason)
+    await _notify_store_request_decision(data, req.approve)
+    return {"success": True, "request": data}
 
 
 @app.get("/api/mini/catalog")
@@ -3532,6 +3730,15 @@ async def mini_create_order(req: CreateOrderRequest):
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     store_name = tenant.store_name if tenant else "Toko Kelontong"
     tenant_owner_id = tenant.owner_id if tenant else None
+
+    sched = _current_store_schedule(db, tenant_id)
+    if sched and sched.status == "Tutup":
+        closed_reason = (sched.reason or "").strip()
+        db.close()
+        raise HTTPException(
+            status_code=403,
+            detail="Toko sedang tutup" + (f" ({closed_reason})" if closed_reason else "") + ". Pesanan belum bisa dibuat.",
+        )
 
     try:
         resolved = _resolve_sale_products(db, req.items, tenant_id)

@@ -6881,6 +6881,9 @@
   <!-- ── Main Content Area ── -->
   <div class="content-container">
 
+    <!-- Permintaan buka/tutup toko (owner: setujui/tolak · kasir: status permintaannya) -->
+    <div id="store-req-banner" style="display:none; margin-bottom:12px;"></div>
+
     <!-- ════ TAB 1: KASIR POS LANGSUNG ════ -->
     <div class="tab-content active" id="tab-pos">
       <div class="pos-layout">
@@ -7708,13 +7711,16 @@
   <!-- ── MODAL KETERANGAN ALASAN TUTUP TOKO ── -->
   <div class="modal-overlay" id="schedule-modal">
     <div class="modal-card" style="text-align:left; max-width:320px; padding:18px;">
-      <h3 style="font-size:15px; font-weight:800; margin-bottom:6px; color:var(--text-white);">Tutup Toko Sementara</h3>
-      <p style="font-size:12px; color:var(--text-sub); margin-bottom:12px; line-height:1.4;">
-        Masukkan alasan toko ditutup sementara (opsional):
+      <h3 id="sched-modal-title" style="font-size:15px; font-weight:800; margin-bottom:6px; color:var(--text-white);">Tutup Toko Sementara</h3>
+      <p id="sched-modal-desc" style="font-size:12px; color:var(--text-sub); margin-bottom:12px; line-height:1.4;">
+        Alasan tutup <b>wajib diisi</b> dan akan dilihat pelanggan. Selama tutup, pelanggan tidak bisa memesan.
       </p>
 
-      <input type="text" id="sched-reason-input" class="custom-input" value=""
-        placeholder="Contoh: Istirahat / Stok Habis" style="height:40px; margin-bottom:14px;" />
+      <input type="text" id="sched-reason-input" class="custom-input" value="" maxlength="255"
+        placeholder="Contoh: Istirahat / Stok Habis" style="height:40px; margin-bottom:6px;"
+        oninput="document.getElementById('sched-reason-err').style.display='none'" />
+      <div id="sched-reason-err" style="display:none; font-size:11.5px; color:var(--danger); font-weight:700; margin-bottom:8px;">Alasan tutup wajib diisi.</div>
+      <div style="height:8px;"></div>
 
       <div style="display:flex; align-items:center; gap:8px;">
         <button class="btn-pos-submit"
@@ -7725,6 +7731,31 @@
         <button class="btn-modal-cancel"
           style="width:70px; height:40px; border-radius:20px; border:1px solid var(--border-card); background:transparent; color:var(--text-white); cursor:pointer; font-size:12.5px; font-weight:700;"
           onclick="closeScheduleModal()">
+          Batal
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── MODAL PERMINTAAN KASIR KE OWNER (BUKA / TUTUP TOKO) ── -->
+  <div class="modal-overlay" id="store-req-modal">
+    <div class="modal-card" style="text-align:left; max-width:320px; padding:18px;">
+      <h3 id="store-req-title" style="font-size:15px; font-weight:800; margin-bottom:6px; color:var(--text-white);">Minta Owner Menutup Toko</h3>
+      <p id="store-req-desc" style="font-size:12px; color:var(--text-sub); margin-bottom:12px; line-height:1.4;">
+        Hanya owner yang bisa membuka/menutup toko. Permintaanmu akan dikirim ke owner lewat Telegram.
+      </p>
+      <textarea id="store-req-note" class="custom-input" maxlength="255" rows="3"
+        placeholder="Catatan untuk owner (opsional)"
+        style="height:auto; min-height:70px; padding:10px 12px; resize:none; margin-bottom:14px; font-family:inherit;"></textarea>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button id="store-req-submit" class="btn-pos-submit"
+          style="flex:1; height:40px; font-size:12.5px; font-weight:800; border-radius:20px; color:#fff;"
+          onclick="submitStoreStatusRequest()">
+          Kirim Permintaan
+        </button>
+        <button class="btn-modal-cancel"
+          style="width:70px; height:40px; border-radius:20px; border:1px solid var(--border-card); background:transparent; color:var(--text-white); cursor:pointer; font-size:12.5px; font-weight:700;"
+          onclick="closeStoreRequestModal()">
           Batal
         </button>
       </div>
@@ -11594,6 +11625,7 @@
         if (data.full_name) document.getElementById('user-greeting').textContent = `Halo, ${data.full_name}!`;
 
         currentRole = effectiveRole;
+        if (typeof loadStoreRequests === 'function') loadStoreRequests();
         if (!tg?.initData) {
           localStorage.setItem('active_role', realRole);
         }
@@ -14522,14 +14554,148 @@
     // ── Jadwal & Status Toko (Toggle Cepat: Langsung Buka / Alasan Tutup) ──
     let currentStoreStatus = 'Buka';
 
-    function openScheduleModal() {
+    let storeRequests = [];            // permintaan buka/tutup yang menunggu
+    let approvingStoreRequestId = null; // diisi saat owner menyetujui permintaan tutup dari kasir
+
+    function openScheduleModal(prefill = '', fromRequest = null) {
+      approvingStoreRequestId = fromRequest ? fromRequest.id : null;
       const reasonInput = document.getElementById('sched-reason-input');
-      if (reasonInput) reasonInput.value = '';
+      if (reasonInput) reasonInput.value = prefill;
+      document.getElementById('sched-reason-err').style.display = 'none';
+      document.getElementById('sched-modal-title').textContent = fromRequest
+        ? `Setujui Tutup Toko (${fromRequest.requester_name})` : 'Tutup Toko Sementara';
       document.getElementById('schedule-modal').classList.add('active');
+      setTimeout(() => reasonInput?.focus(), 50);
     }
 
     function closeScheduleModal() {
+      approvingStoreRequestId = null;
       document.getElementById('schedule-modal').classList.remove('active');
+    }
+
+    function isStoreOwner() {
+      return currentRole === 'owner';
+    }
+
+    function openStoreRequestModal() {
+      const wantClose = currentStoreStatus === 'Buka';
+      document.getElementById('store-req-title').textContent = wantClose ? 'Minta Owner Menutup Toko' : 'Minta Owner Membuka Toko';
+      document.getElementById('store-req-note').value = '';
+      const btn = document.getElementById('store-req-submit');
+      btn.style.background = wantClose ? 'var(--danger)' : 'var(--brand-green)';
+      btn.disabled = false;
+      btn.textContent = 'Kirim Permintaan';
+      document.getElementById('store-req-modal').classList.add('active');
+    }
+
+    function closeStoreRequestModal() {
+      document.getElementById('store-req-modal').classList.remove('active');
+    }
+
+    async function submitStoreStatusRequest() {
+      const btn = document.getElementById('store-req-submit');
+      const status = currentStoreStatus === 'Buka' ? 'Tutup' : 'Buka';
+      btn.disabled = true;
+      btn.textContent = 'Mengirim...';
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/store-status-requests`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tenant_id: activeTenantId, status, note: document.getElementById('store-req-note').value.trim() })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          closeStoreRequestModal();
+          showToast('Permintaan terkirim ke owner.');
+          await loadStoreRequests();
+        } else {
+          showToast(data.detail || 'Gagal mengirim permintaan.');
+          btn.disabled = false;
+          btn.textContent = 'Kirim Permintaan';
+        }
+      } catch (e) {
+        showToast('Terjadi kesalahan jaringan.');
+        btn.disabled = false;
+        btn.textContent = 'Kirim Permintaan';
+      }
+    }
+
+    async function loadStoreRequests() {
+      const box = document.getElementById('store-req-banner');
+      if (!box) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/store-status-requests?tenant_id=${activeTenantId}`);
+        storeRequests = res.ok ? ((await res.json()).requests || []) : [];
+      } catch (e) {
+        storeRequests = [];
+      }
+      if (!storeRequests.length) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const owner = isStoreOwner();
+      box.innerHTML = storeRequests.map(r => {
+        const closing = r.requested_status === 'Tutup';
+        const color = closing ? '239,68,68' : '34,197,94';
+        const what = closing ? 'menutup toko' : 'membuka toko';
+        const head = owner
+          ? `<b>${esc(r.requester_name)}</b> minta ${what}`
+          : `Permintaan ${what} menunggu persetujuan owner`;
+        const note = r.note ? `<div style="font-size:11.5px; color:var(--text-sub); margin-top:3px; font-style:italic;">“${esc(r.note)}”</div>` : '';
+        const actions = owner ? `
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <button type="button" onclick="approveStoreRequest(${r.id})" style="flex:1; height:34px; border:none; border-radius:10px; background:rgb(${color}); color:#fff; font-size:12px; font-weight:800; cursor:pointer;">Setujui</button>
+            <button type="button" onclick="rejectStoreRequest(${r.id}, this)" style="width:80px; height:34px; border:1px solid var(--border-card); border-radius:10px; background:transparent; color:var(--text-white); font-size:12px; font-weight:700; cursor:pointer;">Tolak</button>
+          </div>` : '';
+        return `<div style="background:rgba(${color},0.1); border:1px solid rgba(${color},0.35); border-radius:12px; padding:11px 13px; margin-bottom:8px;">
+          <div style="font-size:12.5px; color:var(--text-white); line-height:1.4;">${closing ? '🔒' : '🔓'} ${head}</div>
+          ${note}
+          <div style="font-size:10.5px; color:var(--text-sub); margin-top:3px;">${esc(r.created_at)}</div>
+          ${actions}
+        </div>`;
+      }).join('');
+      box.style.display = 'block';
+    }
+
+    async function decideStoreRequest(id, approve, reason = '') {
+      const res = await fetch(`${API_BASE}/api/mini/store-status-requests/${id}/decide`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ approve, reason })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.detail || 'Gagal memproses permintaan.');
+      return data;
+    }
+
+    async function approveStoreRequest(id) {
+      const r = storeRequests.find(x => x.id === id);
+      if (!r) return;
+      if (r.requested_status === 'Tutup') {
+        // Alasan tutup wajib diisi owner (catatan kasir dipakai sebagai isian awal).
+        openScheduleModal(r.note || '', r);
+        return;
+      }
+      try {
+        await decideStoreRequest(id, true);
+        showToast('Toko dibuka. Kasir sudah diberi tahu.');
+      } catch (e) {
+        showToast(e.message);
+      }
+      await Promise.all([loadStoreScheduleData(), loadStoreRequests()]);
+    }
+
+    async function rejectStoreRequest(id, btnEl) {
+      if (btnEl) btnEl.disabled = true;
+      try {
+        await decideStoreRequest(id, false);
+        showToast('Permintaan ditolak. Kasir sudah diberi tahu.');
+      } catch (e) {
+        showToast(e.message);
+      }
+      await loadStoreRequests();
     }
 
     function openOpenStoreModal() {
@@ -14541,6 +14707,15 @@
     }
 
     async function toggleStoreStatus() {
+      if (!isStoreOwner()) {
+        // Kasir tidak bisa mengubah status toko langsung: ajukan permintaan ke owner.
+        if (storeRequests.length) {
+          showToast('Permintaanmu masih menunggu persetujuan owner.');
+          return;
+        }
+        openStoreRequestModal();
+        return;
+      }
       if (currentStoreStatus === 'Buka') {
         // Mau dimatikan (Tutup) -> buka modal alasan tutup dengan input kosong placeholder abu-abu
         openScheduleModal();
@@ -14557,8 +14732,24 @@
 
     async function confirmCloseStore() {
       const reasonInput = document.getElementById('sched-reason-input');
-      const reason = reasonInput?.value.trim() || reasonInput?.placeholder || 'Libur Lebaran / Penjaga Toko Sakit';
+      const reason = (reasonInput?.value || '').trim();
+      if (!reason) {
+        document.getElementById('sched-reason-err').style.display = 'block';
+        reasonInput?.focus();
+        return;
+      }
+      const reqId = approvingStoreRequestId;
       closeScheduleModal();
+      if (reqId) {
+        try {
+          await decideStoreRequest(reqId, true, reason);
+          showToast('Toko ditutup. Kasir sudah diberi tahu.');
+        } catch (e) {
+          showToast(e.message);
+        }
+        await Promise.all([loadStoreScheduleData(), loadStoreRequests()]);
+        return;
+      }
       await setStoreStatusApi('Tutup', 'TUTUP SEMENTARA', reason);
     }
 
@@ -14569,11 +14760,11 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ tenant_id: activeTenantId, status, operating_hours, reason, days_duration: 3 })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok && data.success) {
-          await loadStoreScheduleData();
+          await Promise.all([loadStoreScheduleData(), loadStoreRequests()]);
         } else {
-          alert('Gagal memperbarui status toko.');
+          alert(data.detail || 'Gagal memperbarui status toko.');
         }
       } catch (e) {
         alert('Terjadi kesalahan jaringan.');
@@ -14600,8 +14791,10 @@
             if (dot) dot.style.background = 'var(--brand-green)';
             if (val) val.textContent = 'Buka';
           }
+          if (btn) btn.title = isStoreOwner() ? 'Ubah Status Buka/Tutup Toko' : 'Minta owner membuka/menutup toko';
         }
       } catch (e) { }
+      loadStoreRequests();
     }
 
     // ════════════════════════════════════════════════════════════════

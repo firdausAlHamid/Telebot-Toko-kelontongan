@@ -216,6 +216,23 @@ class StoreSchedule(Base):
     reason = Column(String(255), nullable=True)          # e.g., "Libur Lebaran"
     is_active = Column(Boolean, default=True)
 
+class StoreStatusRequest(Base):
+    """Permintaan kasir ke owner untuk membuka/menutup toko."""
+    __tablename__ = "store_status_requests"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True)
+    requested_by = Column(BigInteger, nullable=False)       # Telegram ID kasir
+    requester_name = Column(String(100), nullable=True)
+    requested_status = Column(String(20), nullable=False)   # "Buka" / "Tutup"
+    note = Column(String(255), nullable=True)               # catatan kasir untuk owner
+    state = Column(String(20), default="pending")          # pending / approved / rejected
+    decided_by = Column(BigInteger, nullable=True)
+    decision_reason = Column(String(255), nullable=True)    # alasan tutup final dari owner
+    created_at = Column(DateTime, default=datetime.now)
+    decided_at = Column(DateTime, nullable=True)
+
+
 class SeasonalPeriod(Base):
     __tablename__ = "seasonal_periods"
 
