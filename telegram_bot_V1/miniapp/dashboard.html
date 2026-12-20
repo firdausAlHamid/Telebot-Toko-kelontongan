@@ -2640,6 +2640,89 @@
       color: #fcd34d;
     }
 
+
+    /* ── Sheet Atur Jadwal Semester ── */
+    #season-calendar-modal { align-items: flex-end; padding: 0; }
+    .season-sheet {
+      width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: var(--surface-card); color: var(--text-white);
+      border: 1px solid var(--border-card); border-bottom: none;
+      border-radius: 22px 22px 0 0; padding: 8px 16px calc(18px + env(safe-area-inset-bottom));
+      box-shadow: 0 -18px 50px rgba(0,0,0,0.45); animation: seasonSheetUp .22s ease-out; box-sizing: border-box;
+    }
+    @keyframes seasonSheetUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .season-sheet *, .season-sheet *::before, .season-sheet *::after { box-sizing: border-box; }
+    .season-sheet-grip { width: 38px; height: 4px; border-radius: 4px; background: var(--border-card); margin: 2px auto 10px; filter: brightness(1.8); }
+    .season-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .season-sheet-title { font-size: 17px; font-weight: 800; letter-spacing: -0.2px; }
+    .season-sheet-sub { font-size: 12px; color: var(--text-sub); margin-top: 3px; line-height: 1.45; }
+    .season-sheet-close {
+      flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+      background: var(--surface2); color: var(--text-sub); border: 1px solid var(--border-card);
+    }
+    .season-section-label { font-size: 11px; font-weight: 800; color: var(--text-sub); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+    .season-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; font-size: 12px; color: var(--text-sub); }
+    .season-item {
+      display: flex; align-items: center; gap: 11px; padding: 11px 12px; border-radius: 14px;
+      background: var(--surface2); border: 1px solid var(--border-card);
+    }
+    .season-item.is-current { border-color: rgba(34,197,94,0.55); background: rgba(34,197,94,0.08); }
+    .season-item.is-past { opacity: 0.6; }
+    .season-item-icon { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font-size: 17px; flex-shrink: 0; background: rgba(255,255,255,0.06); }
+    .season-item-body { flex: 1; min-width: 0; }
+    .season-item-name { font-size: 13px; font-weight: 800; color: var(--text-white); line-height: 1.35; overflow-wrap: anywhere; }
+    .season-item-meta { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
+    .season-pill { display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 4px; vertical-align: 1px; }
+    .season-pill.now { background: rgba(34,197,94,0.18); color: #22c55e; }
+    .season-pill.soon { background: rgba(56,189,248,0.16); color: #38bdf8; }
+    .season-pill.done { background: rgba(148,163,184,0.16); color: var(--text-sub); }
+    .season-icon-btn {
+      width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
+      background: transparent; border: 1px solid var(--border-card); color: var(--text-sub);
+    }
+    .season-icon-btn.danger { color: #f87171; }
+    .season-empty { padding: 14px; border: 1px dashed var(--border-card); border-radius: 14px; text-align: center; line-height: 1.5; }
+    .season-form-card { background: var(--surface2); border: 1px solid var(--border-card); border-radius: 16px; padding: 14px; }
+    .season-form-title { font-size: 14px; font-weight: 800; margin-bottom: 10px; }
+    .season-field-label { display: block; font-size: 11.5px; font-weight: 700; color: var(--text-sub); margin: 12px 0 6px; }
+    .season-form-title + .season-field-label { margin-top: 0; }
+    .season-type-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .season-type-opt {
+      display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 13px; cursor: pointer;
+      background: var(--surface-card); border: 1.5px solid var(--border-card); color: var(--text-white); font-family: inherit;
+      transition: border-color .15s, background .15s;
+    }
+    .season-type-opt.selected { border-color: var(--brand-green); background: rgba(34,197,94,0.1); }
+    .season-type-emoji { font-size: 20px; line-height: 1.2; }
+    .season-type-name { font-size: 11.5px; font-weight: 800; text-align: center; }
+    .season-type-hint { font-size: 10px; color: var(--text-sub); }
+    .season-input {
+      width: 100%; min-width: 0; height: 44px; padding: 0 13px; border-radius: 12px;
+      background: var(--surface-card); border: 1px solid var(--border-card); color: var(--text-white);
+      font-family: inherit; font-size: 13.5px; outline: none; -webkit-appearance: none; appearance: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .season-input:focus { border-color: var(--brand-green); box-shadow: 0 0 0 3px rgba(34,197,94,0.15); }
+    .season-input[type="date"] { padding: 0 10px; font-size: 13px; }
+    .season-input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
+    body.light-mode .season-input[type="date"]::-webkit-calendar-picker-indicator { filter: none; }
+    .season-date-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    .season-date-hint { font-size: 11px; color: var(--text-sub); margin-top: 6px; min-height: 14px; }
+    .season-date-hint.error { color: #f87171; font-weight: 700; }
+    .season-form-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .season-btn-primary {
+      flex: 1; height: 46px; border: none; border-radius: 13px; cursor: pointer; font-family: inherit;
+      background: var(--brand-green); color: #04130a; font-size: 14px; font-weight: 800;
+    }
+    .season-btn-primary:disabled { opacity: 0.6; cursor: default; }
+    .season-btn-ghost {
+      height: 46px; padding: 0 16px; border-radius: 13px; cursor: pointer; font-family: inherit; font-weight: 700; font-size: 13px;
+      background: transparent; color: var(--text-white); border: 1px solid var(--border-card);
+    }
+    body.light-mode .season-sheet { box-shadow: 0 -12px 40px rgba(15,23,42,0.15); }
+    body.light-mode .season-item-icon { background: #e2e8f0; }
+    body.light-mode .season-btn-primary { color: #ffffff; background: var(--brand-green-hover); }
+
     .btn-manage-season {
       display: inline-flex;
       align-items: center;
@@ -8602,83 +8685,68 @@
   </div>
 
   <!-- Modal Kelola Kalender & Siklus Musim Mahasiswa -->
-  <div class="modal-overlay" id="season-calendar-modal">
-    <div class="modal-box" style="max-width:540px; max-height:88vh; overflow-y:auto;">
-      <div class="modal-head" style="margin-bottom:12px;">
-        <div>
-          <div class="modal-title" style="font-size:16px;">🎓 Atur Kalender Siklus Mahasiswa</div>
-          <div style="font-size:11px; color:var(--text-sub);">Atur 16 minggu masa aktif perkuliahan & periode libur toko
-          </div>
+  <div class="modal-overlay" id="season-calendar-modal" onclick="if (event.target === this) closeSeasonModal()">
+    <div class="season-sheet" role="dialog" aria-labelledby="season-sheet-title">
+      <div class="season-sheet-grip"></div>
+      <div class="season-sheet-head">
+        <div style="min-width:0;">
+          <div class="season-sheet-title" id="season-sheet-title">Atur Jadwal Semester</div>
+          <div class="season-sheet-sub">Tandai masa kuliah &amp; libur supaya saran stok ikut ramai-sepinya mahasiswa.</div>
         </div>
-        <button class="modal-close-btn" onclick="closeSeasonModal()">✕</button>
-      </div>
-
-      <!-- Quick Preset Buttons -->
-      <div
-        style="margin-bottom:14px; background:rgba(255,255,255,0.03); border:1px solid var(--border-card); border-radius:10px; padding:10px;">
-        <div
-          style="font-size:10.5px; font-weight:700; color:var(--text-sub); text-transform:uppercase; margin-bottom:6px;">
-          Pilihan Template Standar:</div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px;">
-          <button type="button" class="btn-manage-season" onclick="fillSeasonPreset('active')">🎓 Kuliah Aktif (16
-            Minggu)</button>
-          <button type="button" class="btn-manage-season" onclick="fillSeasonPreset('short')">🌴 Libur Pendek (~1
-            Bulan)</button>
-          <button type="button" class="btn-manage-season" onclick="fillSeasonPreset('long')">🏖️ Libur Panjang (~2.5
-            Bulan)</button>
-        </div>
-      </div>
-
-      <!-- Form Tambah / Edit Musim -->
-      <form id="season-form" onsubmit="saveNewSeason(event)" style="margin-bottom:16px;">
-        <input type="hidden" id="season-form-id" value="" />
-        <div class="pos-input-group" style="margin-bottom:10px;">
-          <label style="font-size:11px; color:var(--text-sub);">Nama Periode / Siklus</label>
-          <input type="text" id="season-name" class="pos-search-box" style="margin-top:4px;"
-            placeholder="cth: Semester Ganjil 2026/2027" required />
-        </div>
-
-        <div style="margin-bottom:10px;">
-          <label style="font-size:11px; color:var(--text-sub);">Tipe Fase</label>
-          <select id="season-phase" class="pos-search-box" style="margin-top:4px; height:42px;">
-            <option value="active">🎓 Kuliah Aktif (16 Minggu)</option>
-            <option value="short_break">🌴 Libur Pendek (~1 Bulan)</option>
-            <option value="long_break">🏖️ Libur Panjang (~2.5 Bulan)</option>
-          </select>
-          <!-- Target omzet tidak lagi diisi manual: patokan dihitung dari rata-rata penjualan nyata -->
-          <input type="hidden" id="season-target-rev" value="0" />
-        </div>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
-          <div>
-            <label style="font-size:11px; color:var(--text-sub);">Tanggal Mulai</label>
-            <input type="date" id="season-start" class="pos-search-box" style="margin-top:4px; height:42px;" required />
-          </div>
-          <div>
-            <label style="font-size:11px; color:var(--text-sub);">Tanggal Selesai</label>
-            <input type="date" id="season-end" class="pos-search-box" style="margin-top:4px; height:42px;" required />
-          </div>
-        </div>
-
-        <div class="pos-input-group" style="margin-bottom:12px;">
-          <label style="font-size:11px; color:var(--text-sub);">Catatan (Opsional)</label>
-          <input type="text" id="season-notes" class="pos-search-box" style="margin-top:4px;"
-            placeholder="cth: Puncak mahasiswa baru masuk & beli alat mandi" />
-        </div>
-
-        <button type="submit" id="btn-save-season" class="btn-pos-submit"
-          style="background:var(--brand-green); color:#000; width:100%; height:40px; font-size:13px; font-weight:800; border-radius:10px;">
-          + Simpan Periode Musim
+        <button type="button" class="season-sheet-close" onclick="closeSeasonModal()" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
-      </form>
-
-      <!-- Daftar Kalender Musim -->
-      <div style="border-top:1px solid var(--border-card); padding-top:12px;">
-        <div style="font-size:12px; font-weight:800; margin-bottom:8px; color:var(--text-white);">Daftar Kalender Musim
-          Terdaftar
-        </div>
-        <div id="seasons-table-container">Memuat kalender...</div>
       </div>
+
+      <div class="season-section-label">Daftar Periode</div>
+      <div id="seasons-table-container" class="season-list">Memuat jadwal...</div>
+
+      <form id="season-form" class="season-form-card" onsubmit="saveNewSeason(event)">
+        <input type="hidden" id="season-form-id" value="" />
+        <input type="hidden" id="season-target-rev" value="0" />
+        <div class="season-form-title" id="season-form-title">Tambah Periode</div>
+
+        <div class="season-field-label">Jenis periode</div>
+        <div class="season-type-grid">
+          <button type="button" class="season-type-opt" data-type="active" onclick="fillSeasonPreset('active')">
+            <span class="season-type-emoji">🎓</span><span class="season-type-name">Masa Kuliah</span><span class="season-type-hint">±16 minggu</span>
+          </button>
+          <button type="button" class="season-type-opt" data-type="short_break" onclick="fillSeasonPreset('short')">
+            <span class="season-type-emoji">🌴</span><span class="season-type-name">Libur Pendek</span><span class="season-type-hint">±1 bulan</span>
+          </button>
+          <button type="button" class="season-type-opt" data-type="long_break" onclick="fillSeasonPreset('long')">
+            <span class="season-type-emoji">🏖️</span><span class="season-type-name">Libur Panjang</span><span class="season-type-hint">±2,5 bulan</span>
+          </button>
+        </div>
+        <select id="season-phase" hidden>
+          <option value="active">Masa Kuliah</option>
+          <option value="short_break">Libur Pendek</option>
+          <option value="long_break">Libur Panjang</option>
+        </select>
+
+        <label class="season-field-label" for="season-name">Nama periode</label>
+        <input type="text" id="season-name" class="season-input" placeholder="Contoh: Semester Ganjil 2026/2027" required maxlength="100" />
+
+        <div class="season-date-grid">
+          <div>
+            <label class="season-field-label" for="season-start">Mulai</label>
+            <input type="date" id="season-start" class="season-input" required />
+          </div>
+          <div>
+            <label class="season-field-label" for="season-end">Selesai</label>
+            <input type="date" id="season-end" class="season-input" required />
+          </div>
+        </div>
+        <div class="season-date-hint" id="season-date-hint"></div>
+
+        <label class="season-field-label" for="season-notes">Catatan <span style="font-weight:600; opacity:0.7;">(opsional)</span></label>
+        <input type="text" id="season-notes" class="season-input" maxlength="255" placeholder="Contoh: Mahasiswa baru masuk" />
+
+        <div class="season-form-actions">
+          <button type="button" class="season-btn-ghost" id="btn-cancel-season-edit" onclick="resetSeasonForm()" style="display:none;">Batal Edit</button>
+          <button type="submit" id="btn-save-season" class="season-btn-primary">Simpan Periode</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -10082,42 +10150,108 @@
     // ── Owner Seasons Calendar Modal Management ──
     async function openSeasonModal() {
       const modal = document.getElementById('season-calendar-modal');
+      resetSeasonForm();
       if (modal) modal.classList.add('active');
       await loadSeasonsList();
     }
 
+    let seasonsCache = [];
+
+    const SEASON_TYPES = {
+      active: { icon: '🎓', label: 'Masa Kuliah' },
+      short_break: { icon: '🌴', label: 'Libur Pendek' },
+      long_break: { icon: '🏖️', label: 'Libur Panjang' },
+    };
+
     function closeSeasonModal() {
       const modal = document.getElementById('season-calendar-modal');
       if (modal) modal.classList.remove('active');
-      // Reset form
-      document.getElementById('season-form-id').value = '';
-      document.getElementById('season-form').reset();
-      document.getElementById('btn-save-season').textContent = '+ Simpan Periode Musim';
+      resetSeasonForm();
     }
 
-    function fillSeasonPreset(type) {
-      const today = new Date();
-      const yyyy = today.getFullYear();
+    function resetSeasonForm() {
+      document.getElementById('season-form-id').value = '';
+      document.getElementById('season-form').reset();
+      document.getElementById('season-form-title').textContent = 'Tambah Periode';
+      document.getElementById('btn-save-season').textContent = 'Simpan Periode';
+      document.getElementById('btn-cancel-season-edit').style.display = 'none';
+      selectSeasonType('active');
+      updateSeasonDateHint();
+    }
 
-      if (type === 'active') {
-        document.getElementById('season-name').value = `Semester Ganjil ${yyyy}/${yyyy + 1}`;
-        document.getElementById('season-phase').value = 'active';
-        document.getElementById('season-start').value = `${yyyy}-09-01`;
-        document.getElementById('season-end').value = `${yyyy}-12-20`;
-        document.getElementById('season-notes').value = 'Masa perkuliahan aktif 16 minggu.';
-      } else if (type === 'short') {
-        document.getElementById('season-name').value = `Libur Pendek Pergantian Semester ${yyyy}/${yyyy + 1}`;
-        document.getElementById('season-phase').value = 'short_break';
-        document.getElementById('season-start').value = `${yyyy}-12-21`;
-        document.getElementById('season-end').value = `${yyyy + 1}-01-24`;
-        document.getElementById('season-notes').value = 'Libur pendek ~1 bulan. Tahan pembelian produk mahasiswa.';
-      } else if (type === 'long') {
-        document.getElementById('season-name').value = `Libur Panjang Kenaikan Tingkat ${yyyy + 1}`;
-        document.getElementById('season-phase').value = 'long_break';
-        document.getElementById('season-start').value = `${yyyy + 1}-05-25`;
-        document.getElementById('season-end').value = `${yyyy + 1}-08-31`;
-        document.getElementById('season-notes').value = 'Libur panjang ~2.5 bulan. Sebagian besar mahasiswa mudik.';
+    function selectSeasonType(type) {
+      document.getElementById('season-phase').value = type;
+      document.querySelectorAll('#season-calendar-modal .season-type-opt').forEach(b => {
+        b.classList.toggle('selected', b.dataset.type === type);
+      });
+    }
+
+    function _isoDate(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function _fmtSeasonDate(iso) {
+      if (!iso) return '-';
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    // Template: pilih jenis periode + isi nama & tanggal yang masuk akal.
+    // Tanggal mulai menyambung setelah periode terakhir yang tersimpan (bila ada).
+    function fillSeasonPreset(type) {
+      const phase = type === 'active' ? 'active' : (type === 'short' ? 'short_break' : 'long_break');
+      selectSeasonType(phase);
+      if (document.getElementById('season-form-id').value) { updateSeasonDateHint(); return; } // sedang edit: cukup ganti jenis
+
+      const lastEnd = seasonsCache.map(x => x.end_date).filter(Boolean).sort().pop();
+      const start = lastEnd ? new Date(lastEnd + 'T00:00:00') : new Date();
+      if (lastEnd) start.setDate(start.getDate() + 1);
+      const end = new Date(start);
+      end.setDate(end.getDate() + (phase === 'active' ? 16 * 7 : (phase === 'short_break' ? 34 : 75)) - 1);
+      const y = start.getFullYear();
+      const names = {
+        active: (start.getMonth() >= 6 ? `Semester Ganjil ${y}/${y + 1}` : `Semester Genap ${y - 1}/${y}`),
+        short_break: 'Libur Semester',
+        long_break: `Libur Panjang ${y}`,
+      };
+      document.getElementById('season-name').value = names[phase];
+      document.getElementById('season-start').value = _isoDate(start);
+      document.getElementById('season-end').value = _isoDate(end);
+      updateSeasonDateHint();
+    }
+
+    function updateSeasonDateHint() {
+      const hint = document.getElementById('season-date-hint');
+      if (!hint) return;
+      const a = document.getElementById('season-start').value;
+      const b = document.getElementById('season-end').value;
+      hint.classList.remove('error');
+      if (!a || !b) { hint.textContent = ''; return true; }
+      const days = Math.round((new Date(b) - new Date(a)) / 86400000) + 1;
+      if (days < 1) {
+        hint.textContent = 'Tanggal selesai harus setelah tanggal mulai.';
+        hint.classList.add('error');
+        return false;
       }
+      const weeks = Math.ceil(days / 7);
+      hint.textContent = `${days} hari · ±${weeks} minggu`;
+      return true;
+    }
+
+    function editSeason(id) {
+      const sz = seasonsCache.find(x => x.id === id);
+      if (!sz) return;
+      document.getElementById('season-form-id').value = sz.id;
+      document.getElementById('season-name').value = sz.name || '';
+      document.getElementById('season-start').value = sz.start_date || '';
+      document.getElementById('season-end').value = sz.end_date || '';
+      document.getElementById('season-notes').value = sz.notes || '';
+      selectSeasonType(sz.phase_type || 'active');
+      document.getElementById('season-form-title').textContent = 'Edit Periode';
+      document.getElementById('btn-save-season').textContent = 'Simpan Perubahan';
+      document.getElementById('btn-cancel-season-edit').style.display = '';
+      updateSeasonDateHint();
+      document.getElementById('season-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     async function loadSeasonsList() {
@@ -10127,49 +10261,53 @@
         const res = await fetch(`${API_BASE}/api/mini/seasons?tenant_id=${activeTenantId}`, { headers });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const seasons = await res.json();
+        seasonsCache = Array.isArray(seasons) ? seasons : [];
 
-        if (!seasons.length) {
-          container.innerHTML = '<div style="font-size:12px; color:var(--text-sub); padding:10px 0;">Belum ada jadwal kalender yang disimpan.</div>';
+        if (!seasonsCache.length) {
+          container.innerHTML = '<div class="season-empty">Belum ada periode.<br>Tambahkan masa kuliah pertama lewat form di bawah.</div>';
           return;
         }
 
-        const todayStr = new Date().toISOString().split('T')[0];
-
-        container.innerHTML = `
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            ${seasons.map(s => {
-          const isCurrent = (s.start_date <= todayStr && todayStr <= s.end_date);
-          const isPast = (s.end_date < todayStr);
-          const statusPill = isCurrent ? '<span style="color:#22c55e; font-weight:800; font-size:10.5px;">● Sedang Berjalan</span>' : (isPast ? '<span style="color:#94a3b8; font-size:10.5px;">Selesai</span>' : '<span style="color:#38bdf8; font-size:10.5px;">Mendatang</span>');
-          const phaseName = s.phase_type === 'active' ? 'Kuliah Aktif (16 Mgg)' : (s.phase_type === 'short_break' ? 'Libur Pendek' : 'Libur Panjang');
-
+        const todayStr = _isoDate(new Date());
+        const sorted = [...seasonsCache].sort((a, b) => (a.start_date || '').localeCompare(b.start_date || ''));
+        container.innerHTML = sorted.map(sz => {
+          const isCurrent = sz.start_date <= todayStr && todayStr <= sz.end_date;
+          const isPast = sz.end_date < todayStr;
+          const t = SEASON_TYPES[sz.phase_type] || SEASON_TYPES.active;
+          const pill = isCurrent ? '<span class="season-pill now">Berjalan</span>'
+            : (isPast ? '<span class="season-pill done">Selesai</span>' : '<span class="season-pill soon">Mendatang</span>');
           return `
-                <div style="background:var(--surface-card); border:1px solid ${isCurrent ? 'var(--brand-green)' : 'var(--border-card)'}; border-radius:10px; padding:10px; display:flex; justify-content:space-between; align-items:center;">
-                  <div>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                      <span style="font-size:13px; font-weight:800; color:var(--text-white);">${escHtml(s.name)}</span>
-                      ${statusPill}
-                    </div>
-                    <div style="font-size:11px; color:var(--text-sub); margin-top:3px;">
-                      <span>${phaseName} • <b>${s.start_date}</b> s/d <b>${s.end_date}</b></span>
-                    </div>
-                  </div>
-                  <div style="display:flex; gap:6px;">
-                    <button type="button" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:14px; padding:4px;" onclick="deleteSeason(${s.id})" title="Hapus">🗑️</button>
-                  </div>
-                </div>
-              `;
-        }).join('')}
-          </div>
-        `;
+            <div class="season-item ${isCurrent ? 'is-current' : ''} ${isPast ? 'is-past' : ''}">
+              <div class="season-item-icon">${t.icon}</div>
+              <div class="season-item-body">
+                <div class="season-item-name">${escHtml(sz.name)}${pill}</div>
+                <div class="season-item-meta">${t.label} · ${_fmtSeasonDate(sz.start_date)} – ${_fmtSeasonDate(sz.end_date)}</div>
+              </div>
+              <button type="button" class="season-icon-btn" onclick="editSeason(${sz.id})" title="Edit" aria-label="Edit">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </button>
+              <button type="button" class="season-icon-btn danger" onclick="deleteSeason(${sz.id})" title="Hapus" aria-label="Hapus">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+              </button>
+            </div>`;
+        }).join('');
       } catch (err) {
-        container.innerHTML = `<div style="font-size:12px; color:var(--danger);">Gagal memuat jadwal: ${escHtml(err.message)}</div>`;
+        container.innerHTML = `<div class="season-empty" style="color:#f87171;">Gagal memuat jadwal: ${escHtml(err.message)}</div>`;
       }
     }
 
+    document.addEventListener('change', (e) => {
+      if (e.target && (e.target.id === 'season-start' || e.target.id === 'season-end')) updateSeasonDateHint();
+    });
+
     async function saveNewSeason(e) {
       e.preventDefault();
+      if (!updateSeasonDateHint()) return;
       const seasonId = document.getElementById('season-form-id').value;
+      const saveBtn = document.getElementById('btn-save-season');
+      const saveText = saveBtn.textContent;
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Menyimpan...';
       const payload = {
         name: document.getElementById('season-name').value.trim(),
         phase_type: document.getElementById('season-phase').value,
@@ -10190,18 +10328,20 @@
         const result = await res.json();
         if (!res.ok) throw new Error(result.detail || 'Gagal menyimpan musim');
 
-        alert('Jadwal musim berhasil disimpan!');
-        document.getElementById('season-form-id').value = '';
-        document.getElementById('season-form').reset();
+        showToast(seasonId ? 'Periode diperbarui.' : 'Periode ditambahkan.');
+        resetSeasonForm();
         await loadSeasonsList();
         await loadSeasonalAnalytics();
       } catch (err) {
-        alert('Gagal: ' + err.message);
+        showToast('Gagal: ' + err.message);
+        saveBtn.textContent = saveText;
+      } finally {
+        saveBtn.disabled = false;
       }
     }
 
     async function deleteSeason(id) {
-      if (!await showConfirmModal('Hapus periode musim ini dari kalender?')) return;
+      if (!await showConfirmModal('Hapus periode ini dari jadwal?')) return;
       try {
         const res = await fetch(`${API_BASE}/api/mini/seasons/${id}`, {
           method: 'DELETE',
