@@ -64,7 +64,7 @@ from admin_report_handlers import (
     riwayat_command, handle_trx_detail_callback
 )
 from schedule_service import get_today_schedule_status, get_upcoming_schedules_receipt
-# Fitur perintah suara (voice note) dinonaktifkan; modul voice_ai_handler tidak lagi dipakai.
+# Fitur perintah suara (voice note) sudah dihapus.
 from owner_handlers import get_owner_handler
 from stock_handlers import get_stock_handler
 from product_handlers import get_product_handler

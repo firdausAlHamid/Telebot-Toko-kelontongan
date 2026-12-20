@@ -2681,6 +2681,10 @@
       background: transparent; border: 1px solid var(--border-card); color: var(--text-sub);
     }
     .season-icon-btn.danger { color: #f87171; }
+    .season-more-btn {
+      align-self: center; background: transparent; border: 1px dashed var(--border-card); color: var(--text-sub);
+      font-family: inherit; font-size: 11.5px; font-weight: 700; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+    }
     .season-empty { padding: 14px; border: 1px dashed var(--border-card); border-radius: 14px; text-align: center; line-height: 1.5; }
     .season-form-card { background: var(--surface2); border: 1px solid var(--border-card); border-radius: 16px; padding: 14px; }
     .season-form-title { font-size: 14px; font-weight: 800; margin-bottom: 10px; }
@@ -2744,7 +2748,9 @@
     .restock-formula-rules .dot.red { background: #ef4444; }
     .restock-formula-rules .dot.amber { background: #f59e0b; }
     .restock-formula-rules .dot.green { background: #22c55e; }
-    .restock-formula-note { padding-top: 6px; border-top: 1px dashed var(--border-card); font-size: 11px; }
+    .restock-formula-body .rf-row { display: flex; gap: 10px; }
+    .restock-formula-body .rf-key { flex: 0 0 96px; font-weight: 700; color: var(--text-white); }
+    .restock-formula-rules { flex-direction: column; gap: 3px; padding: 0 0 2px 106px; margin-top: -2px; }
 
     .btn-manage-season {
       display: inline-flex;
@@ -2781,48 +2787,10 @@
       transition: width 0.5s ease;
     }
 
-    .seasonal-stats-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 10px;
-    }
 
-    .seasonal-stat-box {
-      background: rgba(15, 23, 42, 0.6);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      border-radius: 10px;
-      padding: 8px 10px;
-    }
 
-    .seasonal-stat-label {
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--text-sub);
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }
 
-    .seasonal-stat-value {
-      font-size: 15px;
-      font-weight: 800;
-      color: #fff;
-      margin-top: 2px;
-    }
 
-    .seasonal-macro-pill {
-      margin-top: 10px;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: rgba(56, 189, 248, 0.08);
-      border: 1px solid rgba(56, 189, 248, 0.2);
-      font-size: 11px;
-      line-height: 1.4;
-      color: #bae6fd;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
 
     .seasonal-tabs-row {
       display: flex;
@@ -4982,20 +4950,8 @@
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
     }
 
-    body.light-mode .seasonal-stat-box {
-      background: #f1f5f9;
-      border-color: #e2e8f0;
-    }
 
-    body.light-mode .seasonal-stat-value {
-      color: #0f172a;
-    }
 
-    body.light-mode .seasonal-macro-pill {
-      background: rgba(14, 165, 233, 0.08);
-      border-color: rgba(14, 165, 233, 0.2);
-      color: #0369a1;
-    }
 
     body.light-mode .seasonal-card-item {
       background: #ffffff;
@@ -5511,56 +5467,8 @@
       color: #1d4ed8;
     }
 
-    .btn-edit-season-cfg {
-      display: inline-flex;
-      align-items: center;
-      gap: 3.5px;
-      padding: 3px 8px;
-      border-radius: 6px;
-      background: var(--surface2);
-      border: 1px solid var(--border-card);
-      color: var(--text-sub);
-      font-size: 10.5px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
 
-    .btn-edit-season-cfg:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text-white);
-    }
 
-    body.light-mode .btn-edit-season-cfg {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-      color: #334155;
-    }
-
-    .btn-season-toggle-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 10.5px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      border: 1px solid transparent;
-    }
-
-    .btn-season-toggle-btn.on {
-      background: rgba(34, 197, 94, 0.15);
-      border-color: rgba(34, 197, 94, 0.35);
-      color: var(--brand-green);
-    }
-
-    .btn-season-toggle-btn.off {
-      background: rgba(239, 68, 68, 0.12);
-      border-color: rgba(239, 68, 68, 0.3);
-      color: #f87171;
-    }
 
     /* ── Kalender Siklus Akademik: Grid 2 Baris (8x2) ── */
     .timeline-grid-2rows {
@@ -5857,19 +5765,8 @@
       background: var(--brand-green);
     }
 
-    #tab-ringkasan .seasonal-stat-box {
-      background: rgba(255, 255, 255, 0.03);
-    }
 
-    #tab-ringkasan .seasonal-stat-value {
-      color: #fff;
-    }
 
-    #tab-ringkasan .seasonal-macro-pill {
-      background: rgba(255, 255, 255, 0.04);
-      border-color: var(--border-card);
-      color: var(--text-sub);
-    }
 
     #tab-ringkasan .seasonal-badge.active,
     #tab-ringkasan .seasonal-badge.break {
@@ -5978,12 +5875,6 @@
       border-color: #e2e8f0;
     }
 
-    body.light-mode #tab-ringkasan .seasonal-stat-box,
-    body.light-mode #tab-ringkasan .seasonal-macro-pill {
-      background: #f8fafc;
-      border-color: #e2e8f0;
-      color: #475569;
-    }
 
     body.light-mode .pa-insight.danger,
     body.light-mode .pa-insight.warn,
@@ -8165,73 +8056,6 @@
 
   <!-- ════ MODAL EDIT PRODUK LENGKAP ════ -->
 
-  <!-- ════ MODAL ATUR SIKLUS AKADEMIK MAHASISWA ════ -->
-  <div class="modal-overlay" id="modal-edit-season">
-    <div class="modal-card" style="max-width: 420px; padding: 18px; text-align: left;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 15px; font-weight: 800; color: var(--text-white);">Atur Siklus Akademik</span>
-        </div>
-        <button type="button"
-          style="background: none; border: none; color: var(--text-sub); font-size: 18px; cursor: pointer;"
-          onclick="closeEditSeasonModal()">&times;</button>
-      </div>
-
-      <div class="custom-field" style="margin-bottom: 12px;">
-        <label class="custom-label"
-          style="font-size: 11px; font-weight: 700; color: var(--text-sub); display: block; margin-bottom: 4px;">Status
-          Pelacak Siklus</label>
-        <select class="custom-input" id="cfg-season-enabled" style="width: 100%; height: 38px; border-radius: 8px;">
-          <option value="true">Aktifkan Siklus Perkuliahan</option>
-          <option value="false">Nonaktifkan (Mode Libur / Reguler)</option>
-        </select>
-      </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
-        <div class="custom-field">
-          <label class="custom-label"
-            style="font-size: 11px; font-weight: 700; color: var(--text-sub); display: block; margin-bottom: 4px;">Total
-            Minggu</label>
-          <input type="number" class="custom-input" id="cfg-season-weeks" min="1" max="30" value="16"
-            style="width: 100%; height: 38px; border-radius: 8px;" />
-        </div>
-        <div class="custom-field">
-          <label class="custom-label"
-            style="font-size: 11px; font-weight: 700; color: var(--text-sub); display: block; margin-bottom: 4px;">Minggu
-            Berjalan</label>
-          <input type="number" class="custom-input" id="cfg-season-current" min="1" max="30" value="14"
-            style="width: 100%; height: 38px; border-radius: 8px;" />
-        </div>
-      </div>
-
-      <div class="custom-field" style="margin-bottom: 14px;">
-        <label class="custom-label"
-          style="font-size: 11px; font-weight: 700; color: var(--text-sub); display: block; margin-bottom: 4px;">Rujukan
-          Resmi Kalender</label>
-        <div
-          style="display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-card); border-radius: 8px; padding: 8px 10px;">
-          <span
-            style="font-size: 11px; color: var(--text-sub); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">baa.telkomuniversity.ac.id/kalender-akademik</span>
-          <a href="https://baa.telkomuniversity.ac.id/kalender-akademik" target="_blank" rel="noopener noreferrer"
-            style="font-size: 11px; font-weight: 700; color: var(--brand-green); text-decoration: none; display: inline-flex; align-items: center; gap: 2px;">
-            <span>Buka</span> ↗
-          </a>
-        </div>
-      </div>
-
-      <div style="display: flex; gap: 8px;">
-        <button type="button" class="btn-primary" onclick="saveSeasonConfig()"
-          style="flex: 2; height: 40px; border-radius: 8px; font-size: 12.5px; font-weight: 800; background: var(--brand-green); color: #04110a; border: none; cursor: pointer;">
-          Simpan Pengaturan
-        </button>
-        <button type="button" onclick="closeEditSeasonModal()"
-          style="flex: 1; height: 40px; border-radius: 8px; font-size: 11.5px; font-weight: 700; background: var(--surface2); border: 1px solid var(--border-card); color: var(--text-sub); cursor: pointer;">
-          Batal
-        </button>
-      </div>
-    </div>
-  </div>
-
   <div class="modal-overlay" id="edit-prod-modal">
     <div class="modal-card" style="max-width: 420px; padding: 18px; text-align: left;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
@@ -9565,24 +9389,11 @@
     let seasonalData = null;
     let activeSeasonalTab = 'restock'; // 'restock' | 'hold' | 'staples'
 
-    function updateMacroRevBoxes(macro) {
-      if (!macro) return;
-      const actEl = document.getElementById('var-c-active-rev');
-      const brkEl = document.getElementById('var-c-break-rev');
-      if (actEl) actEl.textContent = fmtRp(macro.avg_active_daily_revenue || 0);
-      if (brkEl) brkEl.textContent = fmtRp(macro.avg_break_daily_revenue || 0);
-    }
-
     async function loadSeasonalAnalytics() {
       try {
         const res = await fetch(`${API_BASE}/api/mini/seasonal-analytics?tenant_id=${activeTenantId}`, { headers });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         seasonalData = await res.json();
-
-        // Update dynamic macro comparison boxes in section 3
-        if (seasonalData && seasonalData.macro_comparison) {
-          updateMacroRevBoxes(seasonalData.macro_comparison);
-        }
 
         renderSeasonalUI(seasonalData);
       } catch (err) {
@@ -9603,7 +9414,6 @@
       pkg: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>`,
       pause: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>`,
       shield: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`,
-      trend: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>`,
       calendar: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
       sliders: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`,
       alert: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
@@ -9626,7 +9436,6 @@
 
       const curr = data.current_period || {};
       const next = data.next_period || {};
-      const macro = data.macro_comparison || {};
       const rp = (n) => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
 
       const hasCurrent = !!curr.start_date;
@@ -9684,30 +9493,6 @@
             : (countdown ? `<div style="font-size:11px; color:var(--text-sub); margin-top:8px;">${countdown}</div>` : '')}
           </div>`;
 
-      const base = curr.baseline_daily_revenue || 0;
-      const ach = curr.today_achievement_pct || 0;
-      const achColor = ach >= 100 ? 'var(--brand-green)' : 'var(--text-white)';
-      const compareHtml = `
-          <div class="card-seasonal" style="margin-top:16px;">
-            <div style="font-size:11px; font-weight:700; color:var(--text-sub); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px;">Perbandingan Omzet</div>
-            <div class="seasonal-stats-grid" style="margin-top:0;">
-              <div class="seasonal-stat-box">
-                <div class="seasonal-stat-label">Omzet Hari Ini</div>
-                <div class="seasonal-stat-value" style="color:${achColor};">${rp(curr.today_actual_revenue)}</div>
-                <div style="font-size:10.5px; color:var(--text-sub); margin-top:2px;">${curr.today_trx_count || 0} transaksi${base ? ` · ${ach}% dari rata-rata` : ''}</div>
-              </div>
-              <div class="seasonal-stat-box">
-                <div class="seasonal-stat-label">Rata-rata Harian ${hasCurrent && !isActivePhase ? 'Masa Libur' : 'Masa Kuliah'}</div>
-                <div class="seasonal-stat-value">${rp(base)}</div>
-                <div style="font-size:10.5px; color:var(--text-sub); margin-top:2px;">Dari penjualan nyata toko</div>
-              </div>
-            </div>
-            <div class="seasonal-macro-pill">
-              <span class="text-sky-400 shrink-0">${_SEASONAL_SVG.trend}</span>
-              <div>Masa kuliah rata-rata <b>${rp(macro.avg_active_daily_revenue)}/hari</b>, masa libur <b>${rp(macro.avg_break_daily_revenue)}/hari</b>${macro.avg_break_daily_revenue ? ` (±${macro.ratio_multiplier || 1}× lebih ramai saat kuliah)` : ''}.</div>
-            </div>
-          </div>`;
-
       const bannerHtml = `
         <div class="font-sans">
           ${periodCardHtml}
@@ -9720,17 +9505,15 @@
               <details class="restock-formula">
                 <summary>Cara menghitung</summary>
                 <div class="restock-formula-body">
-                  <div><b>Laju jual</b> = jumlah barang terjual sejak awal masa kuliah (saat libur: 60 hari terakhir) ÷ jumlah hari toko ada transaksi.</div>
-                  <div><b>Stok habis dalam</b> = stok sekarang ÷ laju jual.</div>
+                  <div class="rf-row"><span class="rf-key">Perkiraan habis</span><span>stok ÷ rata-rata terjual per hari</span></div>
                   <div class="restock-formula-rules">
-                    <span><i class="dot red"></i><b>Mendesak</b>: habis &lt; 3 hari</span>
-                    <span><i class="dot amber"></i><b>Sedang</b>: 3–6 hari</span>
-                    <span><i class="dot green"></i><b>Aman</b>: ≥ 6 hari</span>
+                    <span><i class="dot red"></i>Mendesak &lt; 3 hari</span>
+                    <span><i class="dot amber"></i>Sedang 3–6 hari</span>
+                    <span><i class="dot green"></i>Aman ≥ 6 hari</span>
                   </div>
-                  <div><b>Saran pesan</b> = (laju jual × 14 hari) − stok sekarang.</div>
-                  <div><b>Tahan Beli</b>: stok ≥ 80 pcs atau cukup untuk ≥ 6 hari, supaya modal tidak tertahan menjelang libur.</div>
-                  <div><b>Sembako Stabil</b>: kategori Sembako &amp; kebutuhan pokok (beras, minyak, gula, telur, dll.) yang tetap laku saat libur.</div>
-                  <div class="restock-formula-note">Berbeda dengan daftar <b>Stok Kritis</b> di Ringkasan: di sana barang kritis bila stok ≤ Stok Minimal (minimal 5) atau habis &lt; 3 hari menurut penjualan 30 hari terakhir.</div>
+                  <div class="rf-row"><span class="rf-key">Saran pesan</span><span>cukup untuk 14 hari ke depan</span></div>
+                  <div class="rf-row"><span class="rf-key">Tahan Beli</span><span>stok cukup ≥ 6 hari atau ≥ 80 pcs</span></div>
+                  <div class="rf-row"><span class="rf-key">Sembako Stabil</span><span>barang pokok, tetap laku saat libur</span></div>
                 </div>
               </details>
             </div>
@@ -9760,8 +9543,6 @@
               ${renderSeasonalTabItems(data)}
             </div>
           </div>
-
-          ${compareHtml}
         </div>
       `;
 
@@ -10190,6 +9971,8 @@
     }
 
     let seasonsCache = [];
+    let showAllPastSeasons = false;
+    const SEASON_PAST_VISIBLE = 2;
 
     const SEASON_TYPES = {
       active: { icon: '🎓', label: 'Masa Kuliah' },
@@ -10304,7 +10087,17 @@
 
         const todayStr = _isoDate(new Date());
         const sorted = [...seasonsCache].sort((a, b) => (a.start_date || '').localeCompare(b.start_date || ''));
-        container.innerHTML = sorted.map(sz => {
+        // Periode selesai: tampilkan 2 terakhir saja, sisanya disembunyikan (data tetap disimpan
+        // karena rata-rata omzet libur memakai periode lama).
+        const past = sorted.filter(sz => sz.end_date < todayStr);
+        const hiddenOld = showAllPastSeasons ? [] : past.slice(0, Math.max(0, past.length - SEASON_PAST_VISIBLE));
+        const hiddenIds = new Set(hiddenOld.map(sz => sz.id));
+        const visible = sorted.filter(sz => !hiddenIds.has(sz.id));
+        const toggleHtml = past.length > SEASON_PAST_VISIBLE
+          ? `<button type="button" class="season-more-btn" onclick="showAllPastSeasons = !showAllPastSeasons; loadSeasonsList();">${
+              showAllPastSeasons ? 'Sembunyikan periode lama' : `Tampilkan ${hiddenOld.length} periode lama`}</button>`
+          : '';
+        container.innerHTML = toggleHtml + visible.map(sz => {
           const isCurrent = sz.start_date <= todayStr && todayStr <= sz.end_date;
           const isPast = sz.end_date < todayStr;
           const t = SEASON_TYPES[sz.phase_type] || SEASON_TYPES.active;
@@ -12406,10 +12199,6 @@
       validateAllNumericInputs(ctx);
     }
 
-    async function loadStoreScheduleData() {
-      return null;
-    }
-
     async function loadConsignmentReport(btnEl = null) {
       const btn = btnEl || document.getElementById('btn-refresh-consignment');
       if (btn && btnEl) btn.classList.add('is-refreshing');
@@ -13017,10 +12806,6 @@
     function renderVariantC() {
       renderVarCFinancialTable();
       renderVarCMasterTable();
-      renderVarCTimeline();
-      if (seasonalData && seasonalData.macro_comparison) {
-        updateMacroRevBoxes(seasonalData.macro_comparison);
-      }
     }
 
     function renderVarCFinancialTable() {
@@ -13129,14 +12914,21 @@
           rwHtml = `<b style="color:#ef4444;">${rw.toFixed(1)} hr</b>`;
         } else if (rw < 7) {
           rwHtml = `<span style="color:#f59e0b; font-weight:700;">${rw.toFixed(1)} hr</span>`;
-        } else {
+        } else if (rw <= 30) {
           rwHtml = `<span style="color:var(--brand-green);">${rw.toFixed(1)} hr</span>`;
+        } else {
+          rwHtml = `<span style="color:#38bdf8;">${rw.toFixed(1)} hr</span>`;
         }
 
-        let badgeStyle = 'background:rgba(255,255,255,0.06); color:var(--text-sub);';
-        if (item.stock_label === 'Kritis' || item.stock_label === 'Habis') badgeStyle = 'background:rgba(239,68,68,0.15); color:#ef4444;';
-        else if (item.class === 'Laris') badgeStyle = 'background:rgba(34,197,94,0.15); color:var(--brand-green);';
-        else if (item.stock_label === 'Menipis') badgeStyle = 'background:rgba(245,158,11,0.15); color:#f59e0b;';
+        // Warna badge mengikuti status stok yang ditampilkan (bukan kelas Laris), sama seperti backend _stock_health.
+        const BADGE_STYLES = {
+          'Kritis': 'background:rgba(239,68,68,0.15); color:#ef4444;',
+          'Habis': 'background:rgba(239,68,68,0.15); color:#ef4444;',
+          'Menipis': 'background:rgba(245,158,11,0.15); color:#f59e0b;',
+          'Aman': 'background:rgba(34,197,94,0.15); color:var(--brand-green);',
+          'Berlebih': 'background:rgba(56,189,248,0.15); color:#38bdf8;',
+        };
+        const badgeStyle = BADGE_STYLES[item.stock_label] || 'background:rgba(255,255,255,0.06); color:var(--text-sub);';
 
         return `
           <tr onclick="openProductAnalytics(${item.id})">
@@ -13164,112 +12956,6 @@
       }).join('');
     }
 
-
-    // ════ ACADEMIC SEASON CONFIGURATION (Variasi C: Grid 2 Baris 8x2) ════
-    let seasonConfig = JSON.parse(localStorage.getItem('season_tracker_config')) || {
-      enabled: true,
-      semester_name: 'Semester Ganjil 2026/2027',
-      total_weeks: 16,
-      current_week: 14
-    };
-
-    function toggleSeasonEnabled(forceState) {
-      if (typeof forceState === 'boolean') {
-        seasonConfig.enabled = forceState;
-      } else {
-        seasonConfig.enabled = !seasonConfig.enabled;
-      }
-      localStorage.setItem('season_tracker_config', JSON.stringify(seasonConfig));
-      renderVarCTimeline();
-    }
-
-    function openEditSeasonModal() {
-      const elEn = document.getElementById('cfg-season-enabled');
-      if (elEn) elEn.value = seasonConfig.enabled ? 'true' : 'false';
-      const elWk = document.getElementById('cfg-season-weeks');
-      if (elWk) elWk.value = seasonConfig.total_weeks || 16;
-      const elCur = document.getElementById('cfg-season-current');
-      if (elCur) elCur.value = seasonConfig.current_week || 14;
-      const modal = document.getElementById('modal-edit-season');
-      if (modal) modal.classList.add('active');
-    }
-
-    function closeEditSeasonModal() {
-      const modal = document.getElementById('modal-edit-season');
-      if (modal) modal.classList.remove('active');
-    }
-
-    function saveSeasonConfig() {
-      const enabled = document.getElementById('cfg-season-enabled')?.value === 'true';
-      const totalWeeks = parseInt(document.getElementById('cfg-season-weeks')?.value) || 16;
-      const currentWeek = parseInt(document.getElementById('cfg-season-current')?.value) || 1;
-
-      seasonConfig = {
-        enabled: enabled,
-        total_weeks: totalWeeks,
-        current_week: Math.min(Math.max(currentWeek, 1), totalWeeks)
-      };
-
-      localStorage.setItem('season_tracker_config', JSON.stringify(seasonConfig));
-      closeEditSeasonModal();
-      renderVarCTimeline();
-    }
-
-    function renderVarCTimeline() {
-      const viewContainer = document.getElementById('season-widget-dynamic-view');
-      if (!viewContainer) return;
-
-      // If disabled, render calm disabled placeholder
-      if (!seasonConfig.enabled) {
-        viewContainer.innerHTML = `
-          <div style="padding: 16px 14px; background: rgba(255,255,255,0.02); border: 1px dashed var(--border-card); border-radius: 8px; text-align: center; margin: 8px 0;">
-            <div style="font-size: 13px; font-weight: 700; color: var(--text-white);">Jadwal Siklus Akademik Dinonaktifkan</div>
-            <div style="font-size: 11px; color: var(--text-sub); margin-top: 4px; line-height: 1.4;">
-              Sesuai untuk masa libur panjang antar-semester atau jadwal perkuliahan fleksibel. Penjualan beroperasi dengan pola harian standar warga sekitar.
-            </div>
-            <div style="display:flex; justify-content:center; gap:8px; margin-top:10px;">
-              <button type="button" class="btn-pos-mode" style="padding:6px 14px; font-size:11.5px; border-radius:6px; background:var(--surface2); border:1px solid var(--border-card); color:var(--text-white); font-weight:700; cursor:pointer;" onclick="openEditSeasonModal()">
-                Atur Siklus
-              </button>
-            </div>
-          </div>
-        `;
-        return;
-      }
-
-      // ── VARIAN C: Grid 2 Baris (Row 1: W1-W8, Row 2: W9-W16, Angka Bersih Tanpa Overlap) ──
-      const total = seasonConfig.total_weeks || 16;
-      const current = seasonConfig.current_week || 14;
-      const half = Math.ceil(total / 2);
-      let row1Html = '', row2Html = '';
-
-      for (let w = 1; w <= half; w++) {
-        let cls = 'timeline-grid-cell';
-        if (w < current) cls += ' passed';
-        else if (w === current) cls += ' active';
-        row1Html += `<div class="${cls}">W${w}</div>`;
-      }
-
-      for (let w = half + 1; w <= total; w++) {
-        let cls = 'timeline-grid-cell';
-        if (w < current) cls += ' passed';
-        else if (w === current) cls += ' active';
-        row2Html += `<div class="${cls}">W${w}</div>`;
-      }
-
-      viewContainer.innerHTML = `
-        <div class="season-timeline-box" style="margin-top:6px;">
-          <div style="font-size: 11.5px; margin-bottom: 6px;">
-            <span><b>Minggu ${current}</b> dari ${total} Minggu Perkuliahan</span>
-          </div>
-
-          <div class="timeline-grid-2rows">
-            <div class="timeline-row-8">${row1Html}</div>
-            <div class="timeline-row-8">${row2Html}</div>
-          </div>
-        </div>
-      `;
-    }
 
     document.addEventListener('DOMContentLoaded', () => {
       renderVariantC();
