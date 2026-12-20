@@ -2723,6 +2723,29 @@
     body.light-mode .season-item-icon { background: #e2e8f0; }
     body.light-mode .season-btn-primary { color: #ffffff; background: var(--brand-green-hover); }
 
+
+    /* Penjelasan rumus Saran Belanja Stok */
+    .restock-formula { margin-top: 8px; }
+    .restock-formula summary {
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
+      font-size: 11.5px; font-weight: 700; color: var(--blue); user-select: none;
+    }
+    .restock-formula summary::-webkit-details-marker { display: none; }
+    .restock-formula summary::before { content: 'ⓘ'; font-size: 12px; }
+    .restock-formula[open] summary { margin-bottom: 8px; }
+    .restock-formula-body {
+      display: flex; flex-direction: column; gap: 6px; padding: 11px 12px; border-radius: 12px;
+      background: var(--surface2); border: 1px solid var(--border-card);
+      font-size: 11.5px; line-height: 1.5; color: var(--text-sub);
+    }
+    .restock-formula-body b { color: var(--text-white); }
+    .restock-formula-rules { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+    .restock-formula-rules .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+    .restock-formula-rules .dot.red { background: #ef4444; }
+    .restock-formula-rules .dot.amber { background: #f59e0b; }
+    .restock-formula-rules .dot.green { background: #22c55e; }
+    .restock-formula-note { padding-top: 6px; border-top: 1px dashed var(--border-card); font-size: 11px; }
+
     .btn-manage-season {
       display: inline-flex;
       align-items: center;
@@ -7160,17 +7183,16 @@
           <div class="stat-card" style="padding:11px 12px;">
             <div style="font-size:10.5px; font-weight:700; color:var(--text-sub);">Keuntungan Hari Ini</div>
             <div style="font-size:16px; font-weight:800; color:var(--brand-green); margin-top:3px;" id="rep-kpi-today-profit">Rp0</div>
-            <div style="font-size:10px; color:var(--text-dim); margin-top:2px;">Est. laba bersih</div>
+            <div style="font-size:10px; color:var(--text-dim); margin-top:2px;">Omzet − harga beli</div>
           </div>
           <div class="stat-card" style="padding:11px 12px;">
             <div style="font-size:10.5px; font-weight:700; color:var(--text-sub);">Omzet Bulan Ini</div>
             <div style="font-size:16px; font-weight:800; color:var(--text-white); margin-top:3px;" id="rep-kpi-month-rev">Rp0</div>
-            <div style="font-size:10px; color:var(--danger); margin-top:2px;">Stok kritis: <span id="rep-kpi-low-stock">0</span></div>
           </div>
           <div class="stat-card" style="padding:11px 12px;">
             <div style="font-size:10.5px; font-weight:700; color:var(--text-sub);">Keuntungan Bulan Ini</div>
             <div style="font-size:16px; font-weight:800; color:var(--brand-green); margin-top:3px;" id="rep-kpi-month-profit">Rp0</div>
-            <div style="font-size:10px; color:var(--text-dim); margin-top:2px;">Laba / margin penjualan</div>
+            <div style="font-size:10px; color:var(--text-dim); margin-top:2px;">Omzet − harga beli</div>
           </div>
         </div>
         <div class="report-export-card">
@@ -7214,7 +7236,7 @@
                   <th>Periode</th>
                   <th style="text-align:right;">Trx</th>
                   <th style="text-align:right;">Omzet</th>
-                  <th style="text-align:right;" id="var-c-profit-header">Untung (18%)</th>
+                  <th style="text-align:right;" id="var-c-profit-header">Untung</th>
                 </tr>
               </thead>
               <tbody id="var-c-financial-body">
@@ -7224,6 +7246,7 @@
               </tbody>
             </table>
           </div>
+          <div id="var-c-profit-note" style="font-size:11px; color:var(--text-sub); line-height:1.5; margin-top:8px;">Untung = omzet − harga beli barang.</div>
         </div>
 
         <!-- Ringkasan Omzet, Modal & Untung + Konsinyasi per Supplier -->
@@ -9691,14 +9714,25 @@
 
           <!-- Saran Belanja & Stok -->
           <div style="margin-top:16px;">
-            <div class="flex items-start gap-2.5 mb-3">
-              <div class="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-500 flex items-center justify-center shrink-0 mt-0.5">
-                ${_SEASONAL_SVG.pkg}
-              </div>
-              <div class="min-w-0">
-                <h3 class="seasonal-fintech-title text-[15px] font-bold tracking-tight leading-snug">Saran Belanja Stok</h3>
-                <p class="seasonal-fintech-muted text-xs mt-0.5 leading-relaxed">Daftar barang yang perlu ditambah, ditahan, atau aman stoknya.</p>
-              </div>
+            <div class="mb-3">
+              <h3 class="seasonal-fintech-title text-[15px] font-bold tracking-tight leading-snug">Saran Belanja Stok</h3>
+              <p class="seasonal-fintech-muted text-xs mt-0.5 leading-relaxed">Daftar barang yang perlu ditambah, ditahan, atau aman stoknya.</p>
+              <details class="restock-formula">
+                <summary>Cara menghitung</summary>
+                <div class="restock-formula-body">
+                  <div><b>Laju jual</b> = jumlah barang terjual sejak awal masa kuliah (saat libur: 60 hari terakhir) ÷ jumlah hari toko ada transaksi.</div>
+                  <div><b>Stok habis dalam</b> = stok sekarang ÷ laju jual.</div>
+                  <div class="restock-formula-rules">
+                    <span><i class="dot red"></i><b>Mendesak</b>: habis &lt; 3 hari</span>
+                    <span><i class="dot amber"></i><b>Sedang</b>: 3–6 hari</span>
+                    <span><i class="dot green"></i><b>Aman</b>: ≥ 6 hari</span>
+                  </div>
+                  <div><b>Saran pesan</b> = (laju jual × 14 hari) − stok sekarang.</div>
+                  <div><b>Tahan Beli</b>: stok ≥ 80 pcs atau cukup untuk ≥ 6 hari, supaya modal tidak tertahan menjelang libur.</div>
+                  <div><b>Sembako Stabil</b>: kategori Sembako &amp; kebutuhan pokok (beras, minyak, gula, telur, dll.) yang tetap laku saat libur.</div>
+                  <div class="restock-formula-note">Berbeda dengan daftar <b>Stok Kritis</b> di Ringkasan: di sana barang kritis bila stok ≤ Stok Minimal (minimal 5) atau habis &lt; 3 hari menurut penjualan 30 hari terakhir.</div>
+                </div>
+              </details>
             </div>
 
             <div class="flex gap-2 overflow-x-auto pb-1 mb-3" style="scrollbar-width:none;">
@@ -12190,20 +12224,19 @@
       validateConsignSupplier(ctx);
     }
 
+    function _consignMissing(ctx) {
+      const ids = _mIds(ctx);
+      const chk = document.getElementById(ids.consign);
+      return !!(chk && chk.checked && !(document.getElementById(ids.sup)?.value || '').trim());
+    }
+
     function validateConsignSupplier(ctx) {
       const ids = _mIds(ctx);
       const chk = document.getElementById(ids.consign);
       const supEl = document.getElementById(ids.sup);
-      const errEl = document.getElementById(ids.err);
-      if (!chk || !chk.checked) {
-        return true;
-      }
-      const supName = (supEl?.value || '').trim();
-      if (!supName && errEl) {
-        errEl.innerHTML = '❌ <b>Exception Konsinyasi:</b> Nama supplier/penitip wajib diisi.';
-        errEl.style.display = 'block';
-        return false;
-      }
+      // Hanya rapikan pesan saat mengetik/mencentang. Nama supplier yang kosong baru dicek saat Simpan,
+      // jadi pesan tidak langsung muncul begitu kotak dicentang dan ikut hilang bila centang dilepas.
+      if (supEl && (!chk?.checked || (supEl.value || '').trim())) supEl.style.borderColor = '';
       return validateAllNumericInputs(ctx);
     }
 
@@ -12246,7 +12279,7 @@
       return validateAllNumericInputs(ctx);
     }
 
-    function validateAllNumericInputs(ctx) {
+    function validateAllNumericInputs(ctx, forSave = false) {
       const ids = _mIds(ctx);
       const errEl = document.getElementById(ids.err);
       const sumEl = document.getElementById(ids.summary);
@@ -12259,7 +12292,7 @@
       if (!_isStrictDigits(costRaw) || !_isStrictDigits(priceRaw) || !_isStrictDigits(stockRaw) ||
         !_isStrictDigits(pctRaw, true) || !_isStrictDigits(rpRaw)) {
         if (errEl) {
-          errEl.innerHTML = '❌ <b>Exception Input Tidak Valid:</b> Harga Beli, Harga Jual, Untung, dan Stok harus berupa <b>angka</b> (tidak boleh huruf atau simbol).';
+          errEl.innerHTML = 'Harga Beli, Harga Jual, Untung, dan Stok harus berupa <b>angka</b>.';
           errEl.style.display = 'block';
         }
         return false;
@@ -12267,10 +12300,11 @@
 
       const chk = document.getElementById(ids.consign);
       const supVal = (document.getElementById(ids.sup)?.value || '').trim();
-      if (chk && chk.checked && !supVal) {
-        if (errEl) {
-          errEl.innerHTML = '❌ <b>Exception Konsinyasi:</b> Nama supplier/penitip wajib diisi.';
-          errEl.style.display = 'block';
+      if (forSave && chk && chk.checked && !supVal) {
+        const supEl = document.getElementById(ids.sup);
+        if (supEl) {
+          supEl.style.borderColor = 'var(--danger)';
+          supEl.focus();
         }
         return false;
       }
@@ -12626,8 +12660,8 @@
     }
 
     async function saveEditProduct() {
-      if (!validateAllNumericInputs('edit')) {
-        return alert('❌ Periksa kembali input angka dan data supplier konsinyasi Anda.');
+      if (!validateAllNumericInputs('edit', true)) {
+        return alert(_consignMissing('edit') ? 'Isi nama supplier/penitip untuk produk konsinyasi.' : 'Periksa kembali input angka.');
       }
       const id = parseInt(document.getElementById('edit-prod-id').value);
       const name = document.getElementById('edit-prod-name').value.trim();
@@ -12995,7 +13029,9 @@
 
       const profHeader = document.getElementById('var-c-profit-header');
       const marginPct = financialLedgerMarginPct || 18;
-      if (profHeader) profHeader.textContent = `Untung (${marginPct}%)`;
+      if (profHeader) profHeader.textContent = 'Untung';
+      const profNote = document.getElementById('var-c-profit-note');
+      if (profNote) profNote.textContent = `Untung = omzet − harga beli barang. Barang yang harga belinya masih 0 dan Penjualan Cepat memakai perkiraan untung ${marginPct}%.`;
 
       if (!financialLedgerData) {
         tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:16px;">Memuat data buku besar...</td></tr>';
@@ -14288,8 +14324,8 @@
     }
 
     async function saveNewMasterProduct() {
-      if (!validateAllNumericInputs('add')) {
-        return alert('❌ Periksa kembali input angka dan nama supplier konsinyasi Anda.');
+      if (!validateAllNumericInputs('add', true)) {
+        return alert(_consignMissing('add') ? 'Isi nama supplier/penitip untuk produk konsinyasi.' : 'Periksa kembali input angka.');
       }
       const name = document.getElementById('m-prod-name').value.trim();
       const skuInput = (document.getElementById('m-prod-sku')?.value || '').trim();

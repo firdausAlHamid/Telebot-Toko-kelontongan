@@ -916,6 +916,49 @@ def _compute_product_analytics(db, tenant_id: int, now: datetime | None = None):
     return len(products), out
 
 
+FALLBACK_MARGIN_PCT = 18  # dipakai hanya untuk barang yang belum punya Harga Beli
+
+
+def _transaction_profits(db, txns) -> dict[int, int]:
+    """Laba per transaksi = omzet bersih - modal barang.
+
+    Modal = Harga Beli produk x jumlah. Barang tanpa Harga Beli (0) dan Penjualan Cepat
+    (tanpa rincian barang) memakai perkiraan margin FALLBACK_MARGIN_PCT.
+    """
+    if not txns:
+        return {}
+    ids = [t.id for t in txns]
+    items = db.query(TransactionItem).filter(TransactionItem.transaction_id.in_(ids)).all()
+    pids = {it.product_id for it in items}
+    cost_map = {
+        pid: int(c or 0)
+        for pid, c in db.query(Product.id, Product.cost_price).filter(Product.id.in_(pids)).all()
+    } if pids else {}
+    by_trx: dict[int, list] = {}
+    for it in items:
+        by_trx.setdefault(it.transaction_id, []).append(it)
+
+    keep = 1 - FALLBACK_MARGIN_PCT / 100.0
+    out = {}
+    for t in txns:
+        net = t.grand_total if t.grand_total is not None else (t.total_amount or 0)
+        its = by_trx.get(t.id, [])
+        if not its:
+            cost = net * keep
+        else:
+            cost = 0.0
+            for it in its:
+                c = cost_map.get(it.product_id, 0)
+                qty = int(it.quantity or 0)
+                if c > 0:
+                    cost += c * qty
+                else:
+                    sub = it.subtotal if it.subtotal is not None else int(it.unit_price or 0) * qty
+                    cost += sub * keep
+        out[t.id] = int(round(net - cost))
+    return out
+
+
 def _compute_period_financial_row(
     db, tenant_id: int, key: str, label: str, start: datetime | None, end: datetime | None
 ) -> dict:
@@ -935,7 +978,8 @@ def _compute_period_financial_row(
     disc = sum(t.total_discount or 0 for t in txns)
     net = sum((t.grand_total if t.grand_total is not None else (t.total_amount or 0)) for t in txns)
     avg_basket = int(net / trx_count) if trx_count > 0 else 0
-    est_profit = int(net * 0.18)  # Estimasi margin laba kotor retail 18%
+    profits = _transaction_profits(db, txns)
+    est_profit = sum(profits.values())
 
     return {
         "key": key,
@@ -971,7 +1015,7 @@ def _compute_financial_ledger(db, tenant_id: int, now: datetime | None = None, i
         _compute_period_financial_row(db, tenant_id, key, label, start, end)
         for key, label, start, end in periods_conf
     ]
-    return {"ledger": ledger, "margin_pct": 18}
+    return {"ledger": ledger, "margin_pct": FALLBACK_MARGIN_PCT}
 
 
 def _compute_peak_hours(db, tenant_id: int, days: int = 30, now: datetime | None = None):
@@ -1086,7 +1130,7 @@ async def mini_financial_ledger(request: Request):
     tenant_id = _analytics_tenant(request)
     db = SessionLocal()
     try:
-        return _compute_financial_ledger(db, tenant_id)
+        return _compute_financial_ledger(db, tenant_id, include_month=True)
     finally:
         db.close()
 
@@ -1153,11 +1197,11 @@ def _build_report_xlsx(
     ws_fin["A1"].font = title_font
     ws_fin["A2"] = f"Periode Ekspor: {period_label}"
     ws_fin["A3"] = f"Dicetak Pada: {generated_at.strftime('%d-%m-%Y %H:%M:%S')} WIB"
-    ws_fin["A4"] = f"Acuan Estimasi Laba: {margin_pct}%"
+    ws_fin["A4"] = f"Laba = Omzet Bersih - Harga Beli barang (barang tanpa Harga Beli: perkiraan {margin_pct}%)"
 
     fin_headers = [
         "Periode", "Jumlah Trx", "Omzet Kotor (Rp)", "Diskon (Rp)",
-        "Omzet Bersih (Rp)", "Rata-rata/Trx (Rp)", f"Est. Laba {margin_pct}% (Rp)"
+        "Omzet Bersih (Rp)", "Rata-rata/Trx (Rp)", "Laba (Rp)"
     ]
     start_row = 6
     for idx, h in enumerate(fin_headers, 1):
@@ -1211,7 +1255,7 @@ def _build_report_xlsx(
     trx_headers = [
         "No. Invoice", "Tanggal & Waktu", "Tipe Transaksi", "Metode Bayar",
         "Status", "Rincian Barang", "Subtotal (Rp)", "Diskon (Rp)",
-        "Grand Total (Rp)", f"Est. Laba {margin_pct}% (Rp)"
+        "Grand Total (Rp)", "Laba (Rp)"
     ]
     for idx, h in enumerate(trx_headers, 1):
         ws_trx.cell(row=1, column=idx, value=h)
@@ -1305,7 +1349,7 @@ def _build_report_csv(
     writer.writerow(["RINGKASAN KEUANGAN"])
     writer.writerow([
         "Periode", "Jumlah Trx", "Omzet Kotor (Rp)", "Diskon (Rp)",
-        "Omzet Bersih (Rp)", "Rata-rata/Trx (Rp)", f"Est. Laba {margin_pct}% (Rp)"
+        "Omzet Bersih (Rp)", "Rata-rata/Trx (Rp)", "Laba (Rp)"
     ])
     for row in ledger_rows:
         writer.writerow([
@@ -1318,7 +1362,7 @@ def _build_report_csv(
     writer.writerow([
         "No. Invoice", "Tanggal & Waktu", "Tipe Transaksi", "Metode Bayar",
         "Status", "Rincian Barang", "Subtotal (Rp)", "Diskon (Rp)",
-        "Grand Total (Rp)", f"Est. Laba {margin_pct}% (Rp)"
+        "Grand Total (Rp)", "Laba (Rp)"
     ])
     for t in trx_rows:
         writer.writerow([
@@ -1391,6 +1435,7 @@ def _prepare_report_payload(db, tid: int, period: str, now: datetime) -> dict[st
                 f"{it.product_name} x{it.quantity}"
             )
 
+    trx_profits = _transaction_profits(db, [t for t in txns if t.status == "completed"])
     trx_rows = []
     for t in txns:
         net = t.grand_total if t.grand_total is not None else (t.total_amount or 0)
@@ -1412,7 +1457,7 @@ def _prepare_report_payload(db, tid: int, period: str, now: datetime) -> dict[st
             "subtotal": sub,
             "discount": disc,
             "grand_total": net,
-            "est_profit": int(net * (margin_pct / 100.0)) if t.status == "completed" else 0,
+            "est_profit": trx_profits.get(t.id, 0) if t.status == "completed" else 0,
         })
 
     return {
