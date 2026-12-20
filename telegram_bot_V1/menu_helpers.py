@@ -32,7 +32,6 @@ def get_miniapp_urls():
         "jadwal": f"{base}/miniapp/laporan.html?sub=siklus",
         "transaksi": f"{base}/miniapp/pesanan.html",
         "kasir": f"{base}/miniapp/dashboard.html?tab=kasir&focused=1",
-        "qris": f"{base}/miniapp/dashboard.html?tab=qris&focused=1",
         "pos": f"{base}/miniapp/dashboard.html",
     }
 

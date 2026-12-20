@@ -409,7 +409,7 @@ async def _show_cust_quick_info(query, user_id: int):
         f"🕒 Jam Operasional: <b>{html.escape(hours_str)}</b>"
         f"{reason_str}\n\n"
         f"📦 Pengambilan: <b>Ambil Mandiri di Toko (Pickup)</b>\n"
-        f"💳 Pembayaran: <b>QRIS Toko</b>"
+        f"💳 Pembayaran: <b>QRIS</b>"
     )
     kb_rows = []
     s_btn = _webapp_btn("🛍️ Buka Toko", urls["store"])

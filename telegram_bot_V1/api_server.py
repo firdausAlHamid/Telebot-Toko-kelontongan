@@ -3511,7 +3511,6 @@ async def mini_create_order(req: CreateOrderRequest):
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     store_name = tenant.store_name if tenant else "Toko Kelontong"
     tenant_owner_id = tenant.owner_id if tenant else None
-    store_qris_url = tenant.qris_image_url if tenant else None
 
     try:
         resolved = _resolve_sale_products(db, req.items, tenant_id)
@@ -3609,7 +3608,7 @@ async def mini_create_order(req: CreateOrderRequest):
             logger.warning(f"Error initiating KlikQRIS transaction ({e}). Using internal sandbox fallback.")
             mock_sig = secrets.token_hex(16)
             mock_expired = (datetime.now() + timedelta(minutes=60)).strftime("%Y-%m-%d %H:%M:%S")
-            fallback_qr_image = store_qris_url if store_qris_url else f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={order_id}"
+            fallback_qr_image = f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={order_id}"
             qris_trx = QrisTransaction(
                 order_id=order_id,
                 invoice_no=trx_no,
@@ -3663,7 +3662,6 @@ async def mini_create_order(req: CreateOrderRequest):
         "grand_total": grand_total,
         "is_qris": is_qris,
         "qris": qris_info,
-        "store_qris_image_url": store_qris_url,
         "receipt_url": f"/api/receipt/{trx_no}",
         "message": "Pesanan Anda berhasil dibuat dan siap diproses!"
     }
