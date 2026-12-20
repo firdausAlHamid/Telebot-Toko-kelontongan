@@ -5665,8 +5665,13 @@
       user-select: none;
     }
 
-    .th-sortable:hover {
+    .th-sortable:hover,
+    .th-sortable.is-sorted {
       color: var(--brand-green);
+    }
+
+    .th-sortable .sort-arrow {
+      font-size: 9px;
     }
 
     /* Season Timeline Box */
@@ -7204,14 +7209,14 @@
             <table class="ledger-table" id="var-c-master-table">
               <thead style="position:sticky; top:0; z-index:2;">
                 <tr>
-                  <th class="th-sortable" onclick="sortVarCTable('rank')">#</th>
-                  <th class="th-sortable" onclick="sortVarCTable('name')">Nama Produk</th>
+                  <th class="th-sortable" data-sort="rank" onclick="sortVarCTable('rank')">#</th>
+                  <th class="th-sortable" data-sort="name" onclick="sortVarCTable('name')">Nama Produk</th>
                   <th>Kategori</th>
-                  <th class="th-sortable" style="text-align:right;" onclick="sortVarCTable('stock')">Stok</th>
-                  <th class="th-sortable" style="text-align:right;" onclick="sortVarCTable('qty')">Laku 30h</th>
-                  <th class="th-sortable" style="text-align:right;" onclick="sortVarCTable('runway')">Est. Habis</th>
-                  <th class="th-sortable" style="text-align:right;" onclick="sortVarCTable('rev')">Omzet 30h</th>
-                  <th style="text-align:center;">Status</th>
+                  <th class="th-sortable" data-sort="stock" style="text-align:right;" onclick="sortVarCTable('stock')">Stok</th>
+                  <th class="th-sortable" data-sort="qty" style="text-align:right;" onclick="sortVarCTable('qty')">Laku 30h</th>
+                  <th class="th-sortable" data-sort="runway" style="text-align:right;" onclick="sortVarCTable('runway')">Est. Habis</th>
+                  <th class="th-sortable" data-sort="rev" style="text-align:right;" onclick="sortVarCTable('rev')">Omzet 30h</th>
+                  <th class="th-sortable" data-sort="status" style="text-align:center;" onclick="sortVarCTable('status')">Status</th>
                   <th style="text-align:center;">Aksi</th>
                 </tr>
               </thead>
@@ -12601,6 +12606,22 @@
     let financialLedgerData = null;
     let varCSortColumn = 'rank';
     let varCSortAsc = true;
+    // Urutan Status dari paling gawat ke paling longgar
+    const STATUS_SORT_ORDER = { 'Habis': 0, 'Kritis': 1, 'Menipis': 2, 'Aman': 3, 'Berlebih': 4, 'Tidak Bergerak': 5 };
+
+    function updateVarCSortHeaders() {
+      document.querySelectorAll('#var-c-master-table th[data-sort]').forEach(th => {
+        const active = th.dataset.sort === varCSortColumn;
+        th.classList.toggle('is-sorted', active);
+        let arrow = th.querySelector('.sort-arrow');
+        if (!arrow) {
+          arrow = document.createElement('span');
+          arrow.className = 'sort-arrow';
+          th.appendChild(arrow);
+        }
+        arrow.textContent = active ? (varCSortAsc ? ' ▲' : ' ▼') : '';
+      });
+    }
     let financialLedgerMarginPct = 18;
 
     async function loadFinancialLedger() {
@@ -12849,7 +12870,8 @@
         varCSortAsc = !varCSortAsc;
       } else {
         varCSortColumn = col;
-        varCSortAsc = (col === 'rank' || col === 'name') ? true : false;
+        // Nama, peringkat, dan status mulai dari atas (A-Z / #1 / paling gawat) saat pertama diklik.
+        varCSortAsc = (col === 'rank' || col === 'name' || col === 'status');
       }
       renderVarCMasterTable();
     }
@@ -12879,6 +12901,7 @@
       });
 
       if (countEl) countEl.textContent = `${items.length} dari ${paItems.length} Produk`;
+      updateVarCSortHeaders();
 
       // Sort
       items.sort((a, b) => {
@@ -12896,6 +12919,14 @@
           valB = b.days_cover === null ? 999 : b.days_cover;
         } else if (varCSortColumn === 'rev') {
           valA = a.revenue_30d || 0; valB = b.revenue_30d || 0;
+        } else if (varCSortColumn === 'status') {
+          valA = STATUS_SORT_ORDER[a.stock_label] ?? 9;
+          valB = STATUS_SORT_ORDER[b.stock_label] ?? 9;
+          // Status sama: yang lebih cepat habis lebih dulu
+          if (valA === valB) {
+            valA += (a.days_cover ?? 9999) / 100000;
+            valB += (b.days_cover ?? 9999) / 100000;
+          }
         } else {
           valA = a.rank; valB = b.rank;
         }
@@ -12910,7 +12941,8 @@
         let rwHtml = '';
         if (rw === null || rw === undefined) {
           rwHtml = '<span style="color:var(--text-sub);">Stagnan</span>';
-        } else if (rw < 3) {
+        } else if (rw < 3 || item.stock_label === 'Kritis' || item.stock_label === 'Habis') {
+          // Kritis karena stok <= Stok Minimal: tetap merah walau perkiraan harinya panjang
           rwHtml = `<b style="color:#ef4444;">${rw.toFixed(1)} hr</b>`;
         } else if (rw < 7) {
           rwHtml = `<span style="color:#f59e0b; font-weight:700;">${rw.toFixed(1)} hr</span>`;

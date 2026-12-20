@@ -666,7 +666,7 @@ async def mini_dashboard(request: Request):
     low_stock_items = []
     for p in products_list:
         a = agg.get(p.id, {"qty": 0, "revenue": 0, "trx": set()})
-        sh = _stock_health(p.stock, a["qty"])
+        sh = _stock_health(p.stock, a["qty"], p.min_stock)
         cur_stock = int(p.stock or 0)
         threshold = max(int(p.min_stock or 0), 5)
         if cur_stock <= threshold or sh.get("label") in ["Kritis", "Habis"]:
@@ -855,17 +855,30 @@ def _perf_class(score):
     return "Tidak Terjual", "#64748b"
 
 
-def _stock_health(stock, qty_30):
-    """Days-of-cover → gauge score 0-10 + label."""
-    stock = stock or 0
+STOCK_FLOOR_DEFAULT = 5  # batas kritis minimal bila Stok Minimal kosong / di bawah 5
+
+
+def _stock_health(stock, qty_30, min_stock=None):
+    """Days-of-cover → gauge score 0-10 + label.
+
+    Stok yang sudah <= max(Stok Minimal, 5) selalu "Kritis" (atau "Habis" bila 0),
+    walau penjualannya pelan. Aturan ini sama dengan daftar Stok Kritis di dashboard
+    dan menu Stok Rendah di bot, jadi barang bersisa 2 tidak lagi tampil "Berlebih".
+    """
+    stock = int(stock or 0)
+    floor = max(int(min_stock or 0), STOCK_FLOOR_DEFAULT)
     avg_daily = qty_30 / 30.0
+    if stock <= 0:
+        return {"score": 0.0, "label": "Habis", "color": "#ef4444", "days_cover": 0, "avg_daily": round(avg_daily, 2)}
     if avg_daily <= 0:
-        if stock <= 0:
-            return {"score": 0.0, "label": "Habis", "color": "#ef4444", "days_cover": 0, "avg_daily": 0}
+        if stock <= floor:
+            return {"score": 1.0, "label": "Kritis", "color": "#ef4444", "days_cover": None, "avg_daily": 0}
         return {"score": 5.0, "label": "Tidak Bergerak", "color": "#94a3b8", "days_cover": None, "avg_daily": 0}
     days = stock / avg_daily
     score = round(min(days / 3.0, 10.0), 2)  # 30 hari stok = skor 10
-    if days < 3:
+    if stock <= floor:
+        score = min(score, 1.0)
+    if days < 3 or stock <= floor:
         label, color = "Kritis", "#ef4444"
     elif days < 7:
         label, color = "Menipis", "#f59e0b"
@@ -901,7 +914,7 @@ def _compute_product_analytics(db, tenant_id: int, now: datetime | None = None):
     for p in products:
         a = agg.get(p.id, {"qty": 0, "revenue": 0, "trx": set()})
         cls, color = _perf_class(scores[p.id])
-        sh = _stock_health(p.stock, a["qty"])
+        sh = _stock_health(p.stock, a["qty"], p.min_stock)
         out.append({
             "id": p.id, "name": p.item_name, "category": p.category or "Lainnya",
             "image_url": p.image_url, "stock": p.stock or 0, "price": p.price or 0,
@@ -910,7 +923,7 @@ def _compute_product_analytics(db, tenant_id: int, now: datetime | None = None):
             "class": cls, "class_color": color,
             "stock_label": sh["label"], "stock_color": sh["color"],
             "days_cover": sh.get("days_cover"),
-            "avg_daily": round(sh.get("avg_daily", 0), 1)
+            "avg_daily": round(sh.get("avg_daily", 0), 2)
         })
     out.sort(key=lambda x: x["rank"])
     return len(products), out
@@ -1245,7 +1258,10 @@ def _build_report_xlsx(
             if c_idx in (4, 5, 6, 9):
                 cell.number_format = "#,##0"
                 cell.alignment = Alignment(horizontal="right")
-            elif c_idx in (7, 12):
+            elif c_idx == 7:
+                cell.number_format = "0.00"
+                cell.alignment = Alignment(horizontal="right")
+            elif c_idx == 12:
                 cell.number_format = "0.0"
                 cell.alignment = Alignment(horizontal="right")
     _auto_fit(ws_sku)
@@ -1677,7 +1693,7 @@ async def mini_product_analytics_detail(product_id: int, request: Request):
         peak_hour = max(range(24), key=lambda h: hour_qty[h]) if any(hour_qty) else None
 
         # --- Kesehatan stok (gauge) ---
-        sh = _stock_health(product.stock, me["qty"])
+        sh = _stock_health(product.stock, me["qty"], product.min_stock)
 
         # --- Profil radar (dinormalisasi terhadap produk terbaik) ---
         max_qty = max([a["qty"] for a in agg_30.values()] + [1])
