@@ -2507,10 +2507,15 @@ async def _send_order_notifications(
     tenant_owner_id: int | None = None,
     tenant_id: int = 1,
     pickup_code: str | None = None,
-):
-    """Send Telegram notifications to customer and store staff/owner with quick chat buttons."""
+    defer_staff: bool = False,
+) -> dict | None:
+    """
+    Send Telegram notifications to customer and store staff/owner with quick chat buttons.
+    defer_staff=True (pesanan QRIS): notif kasir TIDAK dikirim sekarang; payload-nya
+    dikembalikan agar disimpan dan baru dikirim setelah pembayaran lunas.
+    """
     if not BOT_TOKEN:
-        return
+        return None
 
     from chat_relay_handlers import get_store_staff_ids
     from menu_helpers import get_miniapp_urls
@@ -2535,8 +2540,8 @@ async def _send_order_notifications(
     cust_uname = tg_user.get("username")
     if customer_tg_id:
         cust_msg = (
-            f"🎉 <b>PESANAN BERHASIL DIBUAT!</b>\n"
-            f"━━━━━━━━━━━━━━━━━━━━\n"
+            (f"🕒 <b>PESANAN DIBUAT — MENUNGGU PEMBAYARAN QRIS</b>\n" if defer_staff else f"🎉 <b>PESANAN BERHASIL DIBUAT!</b>\n")
+            + f"━━━━━━━━━━━━━━━━━━━━\n"
             f"🧾 No. Invoice: <b>{html.escape(str(trx_no))}</b>\n"
             f"🔐 Kode Bukti Bayar / Ambil: <code>{html.escape(str(p_code))}</code>\n"
             f"🏪 Toko: <b>{html.escape(str(store_name))}</b>\n"
@@ -2550,7 +2555,10 @@ async def _send_order_notifications(
             cust_msg += f"📍 <b>Alamat Antar:</b> {html.escape(str(req.customer_address))}\n"
         if req.notes:
             cust_msg += f"📝 <b>Catatan:</b> {html.escape(str(req.notes))}\n"
-        cust_msg += "\n<i>Sebutkan kode bukti di atas ke kasir saat mengambil barang di toko.</i>"
+        if defer_staff:
+            cust_msg += "\n<i>Selesaikan pembayaran QRIS di Mini App. Pesanan baru diteruskan ke kasir setelah lunas.</i>"
+        else:
+            cust_msg += "\n<i>Sebutkan kode bukti di atas ke kasir saat mengambil barang di toko.</i>"
 
         cust_kb = {
             "inline_keyboard": [[
@@ -2573,16 +2581,6 @@ async def _send_order_notifications(
                 logger.error(f"Failed to send customer notification: {e}")
 
     # 2. Notify Store Staff (Cashiers & Owner)
-    db = SessionLocal()
-    try:
-        recipients = set(get_store_staff_ids(db, tenant_id))
-    finally:
-        db.close()
-    if tenant_owner_id and tenant_owner_id > 0:
-        recipients.add(int(tenant_owner_id))
-    if OWNER_TELEGRAM_ID and OWNER_TELEGRAM_ID > 0:
-        recipients.add(int(OWNER_TELEGRAM_ID))
-
     contact_parts = []
     if cust_uname:
         contact_parts.append(f"@{cust_uname}")
@@ -2631,12 +2629,34 @@ async def _send_order_notifications(
     if staff_kb_rows:
         admin_payload_base["reply_markup"] = {"inline_keyboard": staff_kb_rows}
 
+    if defer_staff:
+        return {"tenant_id": tenant_id, "tenant_owner_id": tenant_owner_id, "payload": admin_payload_base}
+    await _send_staff_order_message(tenant_id, tenant_owner_id, admin_payload_base)
+    return None
+
+
+async def _send_staff_order_message(tenant_id: int, tenant_owner_id: int | None, payload: dict) -> None:
+    """Kirim pesan pesanan ke semua kasir + owner toko."""
+    if not BOT_TOKEN:
+        return
+    from chat_relay_handlers import get_store_staff_ids
+
+    db = SessionLocal()
+    try:
+        recipients = set(get_store_staff_ids(db, tenant_id))
+    finally:
+        db.close()
+    if tenant_owner_id and tenant_owner_id > 0:
+        recipients.add(int(tenant_owner_id))
+    if OWNER_TELEGRAM_ID and OWNER_TELEGRAM_ID > 0:
+        recipients.add(int(OWNER_TELEGRAM_ID))
+
     async with httpx.AsyncClient(timeout=10.0) as client:
         for chat_id in recipients:
             try:
                 await client.post(
                     f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-                    json={"chat_id": chat_id, **admin_payload_base},
+                    json={"chat_id": chat_id, **payload},
                 )
             except Exception as e:
                 logger.error(f"Failed to send admin notification to {chat_id}: {e}")
@@ -3641,9 +3661,9 @@ async def mini_create_order(req: CreateOrderRequest):
 
     pickup_code = _compute_pickup_code(trx_no, tenant_id)
 
-    # Send notifications in background
+    # Send notifications in background. Untuk QRIS, notif kasir ditahan sampai lunas.
     try:
-        await _send_order_notifications(
+        deferred = await _send_order_notifications(
             trx_no=trx_no,
             req=req,
             grand_total=grand_total,
@@ -3651,7 +3671,17 @@ async def mini_create_order(req: CreateOrderRequest):
             tenant_owner_id=tenant_owner_id,
             tenant_id=tenant_id,
             pickup_code=pickup_code,
+            defer_staff=bool(is_qris and qris_info),
         )
+        if deferred and qris_info:
+            ndb = SessionLocal()
+            try:
+                qt = ndb.query(QrisTransaction).filter(QrisTransaction.order_id == qris_info["order_id"]).first()
+                if qt:
+                    qt.staff_notify_payload = json.dumps(deferred)
+                    ndb.commit()
+            finally:
+                ndb.close()
     except Exception as e:
         logger.error(f"Error sending order notifications: {e}")
 
@@ -3764,6 +3794,33 @@ async def create_qris_manual(req: dict):
     return res
 
 
+async def _release_deferred_staff_notification(order_id: str | None) -> None:
+    """Kirim (sekali) notif pesanan ke kasir yang ditahan saat pesanan QRIS dibuat."""
+    if not order_id:
+        return
+    db = SessionLocal()
+    try:
+        qt = db.query(QrisTransaction).filter(QrisTransaction.order_id == order_id).first()
+        raw = qt.staff_notify_payload if qt else None
+        if not raw:
+            return
+        qt.staff_notify_payload = None  # klaim dulu agar tidak terkirim dua kali
+        db.commit()
+    finally:
+        db.close()
+    try:
+        data = json.loads(raw)
+        payload = dict(data.get("payload") or {})
+        payload["text"] = (payload.get("text") or "").replace(
+            "🚨 <b>PESANAN BARU PELANGGAN!</b>",
+            "🚨 <b>PESANAN BARU PELANGGAN!</b>\n✅ <b>SUDAH LUNAS via QRIS</b>",
+            1,
+        )
+        await _send_staff_order_message(data.get("tenant_id") or 1, data.get("tenant_owner_id"), payload)
+    except Exception as e:
+        logger.error(f"Failed to release deferred staff notification for {order_id}: {e}")
+
+
 @app.get("/api/qris/status/{order_id}")
 async def check_qris_status_endpoint(order_id: str):
     """Polling status transaksi QRIS ke KlikQRIS Sandbox dan update database."""
@@ -3782,8 +3839,11 @@ async def check_qris_status_endpoint(order_id: str):
 
 
 async def _notify_qris_paid(result: dict) -> None:
-    """Kirim notifikasi Telegram ke pembeli, sekali saja, saat pesanan QRIS baru lunas."""
-    if not (result.get("ok") and not result.get("already") and BOT_TOKEN and result.get("user_id")):
+    """Saat pesanan QRIS baru lunas (sekali saja): teruskan notif ke kasir yang ditahan, lalu kabari pembeli."""
+    if not (result.get("ok") and not result.get("already") and BOT_TOKEN):
+        return
+    await _release_deferred_staff_notification(result.get("order_id"))
+    if not result.get("user_id"):
         return
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
@@ -4605,6 +4665,60 @@ async def mini_customer_orders(
             "dibatalkan": dibatalkan,
             "orders": all_orders,
         }
+    finally:
+        db.close()
+
+
+@app.post("/api/mini/customer/orders/{invoice_no}/cancel")
+async def mini_customer_cancel_order(invoice_no: str, request: Request, tenant_id: int | None = None):
+    """
+    Pelanggan membatalkan sendiri pesanan QRIS yang BELUM dibayar.
+    Pesanan yang sudah lunas tidak bisa dibatalkan dari sini (perlu pengembalian dana lewat kasir).
+    """
+    init_data = request.headers.get("X-Telegram-Init-Data") or request.query_params.get("init_data", "")
+    tg_uid = None
+    if init_data and "hash=" in init_data:
+        tg_user = validate_telegram_init_data(init_data)
+        if not (tg_user and tg_user.get("id")):
+            raise HTTPException(status_code=401, detail="Sesi Telegram tidak valid. Buka ulang Mini App.")
+        tg_uid = int(tg_user["id"])
+
+    db = SessionLocal()
+    try:
+        q = db.query(Transaction).filter(Transaction.invoice_no == invoice_no.strip())
+        if tenant_id:
+            q = q.filter(Transaction.tenant_id == tenant_id)
+        trx = q.first()
+        if not trx:
+            raise HTTPException(status_code=404, detail="Pesanan tidak ditemukan.")
+        if not _is_customer_online_order(trx.payment_method):
+            raise HTTPException(status_code=403, detail="Transaksi ini bukan pesanan pelanggan.")
+
+        owner_uid = int(trx.user_id or 0)
+        if owner_uid > 0 and owner_uid != tg_uid:
+            raise HTTPException(status_code=403, detail="Anda tidak berhak membatalkan pesanan milik pengguna lain.")
+
+        cur_st = (trx.status or "").lower()
+        if cur_st in ("cancelled", "void", "voided"):
+            return {"success": True, "already": True, "status": "cancelled", "message": "Pesanan ini sudah dibatalkan."}
+        if not (cur_st == "pending" and "QRIS" in (trx.payment_method or "").upper()):
+            raise HTTPException(
+                status_code=400,
+                detail="Pesanan yang sudah dibayar tidak bisa dibatalkan di sini. Silakan hubungi kasir lewat Chat.",
+            )
+
+        qts = db.query(QrisTransaction).filter(QrisTransaction.invoice_no == trx.invoice_no).all()
+        if any((qt.status or "").upper() in QRIS_PAID_STATUSES for qt in qts):
+            raise HTTPException(status_code=400, detail="Pembayaran pesanan ini sudah masuk. Hubungi kasir lewat Chat.")
+
+        trx.status = "cancelled"
+        trx.voided_at = datetime.now()
+        trx.void_reason = "Dibatalkan pelanggan sebelum pembayaran QRIS"
+        for qt in qts:
+            qt.status = "CANCELLED"
+            qt.staff_notify_payload = None
+        db.commit()
+        return {"success": True, "status": "cancelled", "status_label": "Dibatalkan", "message": "Pesanan berhasil dibatalkan."}
     finally:
         db.close()
 

@@ -129,6 +129,27 @@
       }
     }
 
+    async function cancelOrder(inv, btnEl) {
+      if (!confirm(`Batalkan pesanan ${inv}?\n\nPesanan yang dibatalkan tidak bisa dibayar lagi.`)) return;
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Membatalkan...'; }
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/customer/orders/${encodeURIComponent(inv)}/cancel?tenant_id=${activeTenantId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
+        });
+        const d = await res.json().catch(() => ({}));
+        if (res.ok && d.success) {
+          await loadPurchased();
+        } else {
+          alert(d.detail || 'Gagal membatalkan pesanan.');
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Batal'; }
+        }
+      } catch (e) {
+        alert('Koneksi bermasalah.');
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Batal'; }
+      }
+    }
+
     function render() {
       const list = activeTab === 'sudah'
         ? (dataCache.sudah_diambil || [])
@@ -169,9 +190,10 @@
             </div>
             <div class="acts">
               ${isBayar ? `<a href="index.html?view=customer&pay=${encodeURIComponent(o.invoice_no)}" class="btn btn-confirm" style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center; background:#f59e0b; border-color:#f59e0b; color:#111827;">Bayar Sekarang</a>` : ''}
+              ${isBayar ? `<button type="button" class="btn" style="color:#f87171; border-color:rgba(239,68,68,0.35);" onclick="cancelOrder('${esc(o.invoice_no)}', this)">Batal</button>` : ''}
               ${isBelum ? `<button type="button" class="btn btn-confirm" onclick="confirmPickup('${esc(o.invoice_no)}', this)">Sudah Diambil</button>` : ''}
               <a href="index.html?view=customer&chat_order=${encodeURIComponent(o.invoice_no)}" class="btn" style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center;">Chat</a>
-              <button type="button" class="btn" onclick="openRec('${esc(o.invoice_no)}')">Lihat Struk</button>
+              ${isBayar ? '' : `<button type="button" class="btn" onclick="openRec('${esc(o.invoice_no)}')">Lihat Struk</button>`}
             </div>
           </div>
         </div>
