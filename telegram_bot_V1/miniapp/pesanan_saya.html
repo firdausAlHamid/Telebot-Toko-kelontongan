@@ -142,7 +142,8 @@
         return;
       }
       box.innerHTML = list.map(o => {
-        const isBelum = (o.pickup_state !== 'sudah_diambil' && o.pickup_state !== 'dibatalkan');
+        const isBayar = (o.pickup_state === 'menunggu_bayar');
+        const isBelum = (o.pickup_state === 'belum_diambil');
         return `
         <div class="card">
           <div class="card-top">
@@ -150,7 +151,7 @@
               <div class="inv">${esc(o.invoice_no)}</div>
               <div style="font-size:11px; color:var(--sub); margin-top:2px;">${esc(o.created_at)}</div>
             </div>
-            <span class="badge b-${esc(o.status)}">${o.pickup_state === 'sudah_diambil' ? 'Sudah Diambil' : (o.pickup_state === 'dibatalkan' ? 'Dibatalkan' : 'Belum Diambil')}</span>
+            <span class="badge b-${esc(o.status)}">${esc(o.status_label || (o.pickup_state === 'sudah_diambil' ? 'Sudah Diambil' : (o.pickup_state === 'dibatalkan' ? 'Dibatalkan' : 'Belum Diambil')))}</span>
           </div>
           <div class="items">
             ${(o.items || []).map(it => `<div class="item-row"><span>${esc(it.name)}</span><b style="color:var(--sub);">x${it.qty}</b></div>`).join('')}
@@ -167,6 +168,7 @@
               <b style="color:var(--text); font-size:14.5px;">${fmtRp(o.grand_total)}</b>
             </div>
             <div class="acts">
+              ${isBayar ? `<a href="index.html?view=customer&pay=${encodeURIComponent(o.invoice_no)}" class="btn btn-confirm" style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center; background:#f59e0b; border-color:#f59e0b; color:#111827;">Bayar Sekarang</a>` : ''}
               ${isBelum ? `<button type="button" class="btn btn-confirm" onclick="confirmPickup('${esc(o.invoice_no)}', this)">Sudah Diambil</button>` : ''}
               <a href="index.html?view=customer&chat_order=${encodeURIComponent(o.invoice_no)}" class="btn" style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center;">Chat</a>
               <button type="button" class="btn" onclick="openRec('${esc(o.invoice_no)}')">Lihat Struk</button>
