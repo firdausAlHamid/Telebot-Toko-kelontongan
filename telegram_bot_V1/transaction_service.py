@@ -314,6 +314,8 @@ def settle_qris_paid(order_id, paid_at=None):
         return {
             "ok": True,
             "order_id": order_id,
+            "tenant_id": (trx.tenant_id if trx else qris_trx.tenant_id),
+            "is_customer_order": bool(trx and is_customer_pickup_transaction(trx)),
             "already": already,
             "trx_id": trx.id if trx else None,
             "invoice_no": (trx.invoice_no if trx else qris_trx.invoice_no),

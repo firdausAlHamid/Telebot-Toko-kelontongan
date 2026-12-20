@@ -2499,6 +2499,14 @@ def _compute_pickup_code(invoice_no: str, tenant_id: int | None = None) -> str:
     return compute_pickup_code(invoice_no, tenant_id)
 
 
+def _rp(n) -> str:
+    """Format Rupiah gaya Indonesia: 38500 -> 'Rp38.500'."""
+    try:
+        return "Rp" + f"{int(n or 0):,}".replace(",", ".")
+    except (TypeError, ValueError):
+        return f"Rp{n}"
+
+
 async def _send_order_notifications(
     trx_no: str,
     req: CreateOrderRequest,
@@ -2522,49 +2530,47 @@ async def _send_order_notifications(
 
     urls = get_miniapp_urls()
     p_code = pickup_code or _compute_pickup_code(trx_no, tenant_id)
-    delivery_label = "🏪 Ambil Mandiri di Toko (Pickup)"
-    payment_label = {
-        "cod": "💵 Bayar saat Ambil (Tunai/COD)",
-        "transfer": "🏦 Transfer Bank",
-        "qris": "📱 QRIS"
-    }.get(req.payment_method.lower(), req.payment_method.upper())
+    inv = html.escape(str(trx_no))
+    line = "━━━━━━━━━━━━━━━━"
 
-    item_lines = []
-    for it in req.items:
-        item_lines.append(f"▪️ {html.escape(str(it.name))} x{it.quantity} — Rp{it.price * it.quantity:,}")
-    items_text = "\n".join(item_lines)
+    items_text = "\n".join(
+        f"• {html.escape(str(it.name))} ×{it.quantity} — {_rp(it.price * it.quantity)}"
+        for it in req.items
+    )
+    notes_text = f"\n📝 <i>{html.escape(str(req.notes))}</i>" if req.notes else ""
 
     # 1. Notify Customer (if telegram user id exists)
     tg_user = req.telegram_user or {}
     customer_tg_id = tg_user.get("id")
     cust_uname = tg_user.get("username")
     if customer_tg_id:
-        cust_msg = (
-            (f"🕒 <b>PESANAN DIBUAT — MENUNGGU PEMBAYARAN QRIS</b>\n" if defer_staff else f"🎉 <b>PESANAN BERHASIL DIBUAT!</b>\n")
-            + f"━━━━━━━━━━━━━━━━━━━━\n"
-            f"🧾 No. Invoice: <b>{html.escape(str(trx_no))}</b>\n"
-            f"🔐 Kode Bukti Bayar / Ambil: <code>{html.escape(str(p_code))}</code>\n"
-            f"🏪 Toko: <b>{html.escape(str(store_name))}</b>\n"
-            f"📦 Pengiriman: <b>{html.escape(delivery_label)}</b>\n"
-            f"💳 Pembayaran: <b>{html.escape(payment_label)}</b>\n\n"
-            f"📋 <b>Rincian Pesanan:</b>\n{items_text}\n\n"
-            f"💰 <b>Total Pembayaran: Rp{grand_total:,}</b>\n"
-            f"━━━━━━━━━━━━━━━━━━━━\n"
-        )
-        if req.delivery_type == "delivery" and req.customer_address:
-            cust_msg += f"📍 <b>Alamat Antar:</b> {html.escape(str(req.customer_address))}\n"
-        if req.notes:
-            cust_msg += f"📝 <b>Catatan:</b> {html.escape(str(req.notes))}\n"
         if defer_staff:
-            cust_msg += "\n<i>Selesaikan pembayaran QRIS di Mini App. Pesanan baru diteruskan ke kasir setelah lunas.</i>"
+            cust_msg = (
+                f"🛒 <b>Pesanan kamu sudah dibuat!</b>\n"
+                f"Satu langkah lagi: selesaikan pembayaran QRIS di Mini App.\n\n"
+                f"🧾 <code>{inv}</code>\n"
+                f"{items_text}{notes_text}\n"
+                f"{line}\n"
+                f"💰 <b>Total {_rp(grand_total)}</b>\n\n"
+                f"⏳ <i>Pesanan diteruskan ke kasir setelah pembayaran lunas.</i>"
+            )
         else:
-            cust_msg += "\n<i>Sebutkan kode bukti di atas ke kasir saat mengambil barang di toko.</i>"
+            cust_msg = (
+                f"🎉 <b>Pesanan kamu diterima!</b>\n\n"
+                f"🧾 <code>{inv}</code>\n"
+                f"{items_text}{notes_text}\n"
+                f"{line}\n"
+                f"💰 <b>Total {_rp(grand_total)}</b>\n\n"
+                f"🔐 Kode ambil: <code>{html.escape(str(p_code))}</code>\n"
+                f"<i>Tunjukkan kode ini ke kasir saat mengambil pesanan.</i>"
+            )
 
-        cust_kb = {
-            "inline_keyboard": [[
-                {"text": "💬 Chat Kasir / Toko", "callback_data": f"chat_start_{tenant_id}"}
-            ]]
-        }
+        cust_rows = []
+        store_url = str(urls.get("store") or "")
+        if defer_staff and store_url.startswith("https://"):
+            cust_rows.append([{"text": "💳 Bayar Sekarang", "web_app": {"url": f"{store_url}?view=customer&pay={trx_no}"}}])
+        cust_rows.append([{"text": "💬 Chat Kasir", "callback_data": f"chat_start_{tenant_id}"}])
+        cust_kb = {"inline_keyboard": cust_rows}
 
         async with httpx.AsyncClient(timeout=10.0) as client:
             try:
@@ -2580,30 +2586,25 @@ async def _send_order_notifications(
             except Exception as e:
                 logger.error(f"Failed to send customer notification: {e}")
 
-    # 2. Notify Store Staff (Cashiers & Owner)
-    contact_parts = []
+    # 2. Notify Store Staff (Cashiers & Owner). Untuk QRIS pesan ini baru terkirim setelah lunas.
+    who = f"👤 <b>{html.escape(str(req.customer_name or 'Pelanggan'))}</b>"
     if cust_uname:
-        contact_parts.append(f"@{cust_uname}")
+        who += f" · @{html.escape(str(cust_uname))}"
     if req.customer_phone:
-        contact_parts.append(str(req.customer_phone))
-    contact_str = f" ({html.escape(', '.join(contact_parts))})" if contact_parts else ""
+        who += f" · {html.escape(str(req.customer_phone))}"
+    header = "🛍️ <b>Pesanan Baru</b> · ✅ <b>Lunas QRIS</b>" if defer_staff else "🛍️ <b>Pesanan Baru</b>"
 
     admin_msg = (
-        f"🚨 <b>PESANAN BARU PELANGGAN!</b>\n"
-        f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"🧾 Invoice: <b>{html.escape(str(trx_no))}</b>\n"
-        f"🔐 Kode Bukti Ambil: <code>{html.escape(str(p_code))}</code>\n"
-        f"👤 Pemesan: <b>{html.escape(str(req.customer_name or 'Pelanggan'))}</b>{contact_str}\n"
-        f"📦 Pengiriman: <b>{html.escape(delivery_label)}</b>\n"
-        f"💳 Pembayaran: <b>{html.escape(payment_label)}</b>\n\n"
-        f"📋 <b>Item Dipesan:</b>\n{items_text}\n\n"
-        f"💵 <b>Total: Rp{grand_total:,}</b>\n"
+        f"{header}\n"
+        f"{line}\n"
+        f"{who}\n"
+        f"🧾 <code>{inv}</code> · {datetime.now().strftime('%H:%M')}\n\n"
+        f"{items_text}{notes_text}\n\n"
+        f"💰 <b>Total {_rp(grand_total)}</b>\n"
+        f"🔐 Kode ambil: <code>{html.escape(str(p_code))}</code>\n"
+        f"{line}\n"
+        f"<i>Siapkan barangnya, lalu cocokkan kode saat pelanggan datang.</i>"
     )
-    if req.delivery_type == "delivery" and req.customer_address:
-        admin_msg += f"📍 <b>Alamat:</b> {html.escape(str(req.customer_address))}\n"
-    if req.notes:
-        admin_msg += f"📝 <b>Catatan:</b> {html.escape(str(req.notes))}\n"
-    admin_msg += f"━━━━━━━━━━━━━━━━━━━━\n<i>Cocokkan kode bukti di atas saat pelanggan mengambil pesanan!</i>"
 
     staff_kb_rows = []
     if customer_tg_id:
@@ -3811,11 +3812,6 @@ async def _release_deferred_staff_notification(order_id: str | None) -> None:
     try:
         data = json.loads(raw)
         payload = dict(data.get("payload") or {})
-        payload["text"] = (payload.get("text") or "").replace(
-            "🚨 <b>PESANAN BARU PELANGGAN!</b>",
-            "🚨 <b>PESANAN BARU PELANGGAN!</b>\n✅ <b>SUDAH LUNAS via QRIS</b>",
-            1,
-        )
         await _send_staff_order_message(data.get("tenant_id") or 1, data.get("tenant_owner_id"), payload)
     except Exception as e:
         logger.error(f"Failed to release deferred staff notification for {order_id}: {e}")
@@ -3838,6 +3834,21 @@ async def check_qris_status_endpoint(order_id: str):
     return res
 
 
+def _qris_paid_customer_text(result: dict) -> str:
+    """Pesan 'pembayaran berhasil' untuk pembeli (dengan kode ambil bila pesanan Mini App)."""
+    inv = html.escape(str(result.get("invoice_no") or "-"))
+    total = _rp(result.get("grand_total") or 0)
+    if not result.get("is_customer_order"):
+        return f"✅ <b>Pembayaran QRIS berhasil</b>\n\n🧾 <code>{inv}</code>\n💰 <b>{total}</b> lunas."
+    code = html.escape(_compute_pickup_code(result.get("invoice_no") or "", result.get("tenant_id")))
+    return (
+        f"✅ <b>Pembayaran berhasil!</b>\n"
+        f"Pesanan <code>{inv}</code> sudah lunas · <b>{total}</b>\n\n"
+        f"🔐 Kode ambil: <code>{code}</code>\n"
+        f"<i>Tunjukkan kode ini ke kasir saat mengambil pesanan di toko.</i> 🏪"
+    )
+
+
 async def _notify_qris_paid(result: dict) -> None:
     """Saat pesanan QRIS baru lunas (sekali saja): teruskan notif ke kasir yang ditahan, lalu kabari pembeli."""
     if not (result.get("ok") and not result.get("already") and BOT_TOKEN):
@@ -3851,13 +3862,8 @@ async def _notify_qris_paid(result: dict) -> None:
                 f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
                 json={
                     "chat_id": result["user_id"],
-                    "text": (
-                        f"✅ *PEMBAYARAN QRIS TERVERIFIKASI!*\n\n"
-                        f"Pesanan `{result.get('invoice_no')}` sebesar "
-                        f"*Rp{result.get('grand_total') or 0:,}* telah berhasil dibayar.\n"
-                        f"Silakan datang ke toko untuk mengambil pesanan Anda."
-                    ),
-                    "parse_mode": "Markdown"
+                    "text": _qris_paid_customer_text(result),
+                    "parse_mode": "HTML",
                 }
             )
     except Exception as e:
