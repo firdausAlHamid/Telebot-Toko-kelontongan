@@ -61,7 +61,7 @@ from transaction_service import (
     settle_qris_paid,
     mark_qris_terminal,
     find_insufficient_stock,
-    complete_draft_product,
+    sync_product_details,
     format_stock_error,
     generate_invoice_no,
     VOID_STATUSES,
@@ -169,7 +169,7 @@ class ProductManageRequest(BaseModel):
     subcategory: str | None = None
     price: int
     cost_price: int = 0
-    stock: int = 0
+    stock: int | None = None       # None = tidak diubah
     min_stock: int | None = None   # None = tidak diubah (pemanggil lama tidak mengirim kolom ini)
     image_url: str | None = None
     tenant_id: int | None = None
@@ -5448,7 +5448,7 @@ async def mini_quick_product(
 
 class FillCostItem(BaseModel):
     product_id: int
-    cost_price: int
+    cost_price: int = 0
     stock: int | None = None
 
 
@@ -5462,7 +5462,7 @@ async def mini_stock_fill_cost(
     req: FillCostRequest,
     current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
 ):
-    """Isi Harga Beli banyak barang sekaligus. Stok hanya diisi untuk barang baru dari transaksi."""
+    """Isi Harga Beli banyak barang sekaligus. Stok hanya dipakai untuk barang baru yang stoknya belum diisi."""
     if not req.items:
         raise HTTPException(status_code=400, detail="Belum ada Harga Beli yang diisi.")
     tid = req.tenant_id or current_user.tenant_id or 2
@@ -5475,23 +5475,23 @@ async def mini_stock_fill_cost(
             ).first()
             if not prod:
                 raise HTTPException(status_code=404, detail="Ada barang yang sudah tidak ada di katalog. Muat ulang lalu coba lagi.")
-            if not 0 < it.cost_price <= 100_000_000:
+            fill_stock = bool(prod.is_draft) and it.stock is not None
+            if not (0 if fill_stock else 1) <= it.cost_price <= 100_000_000:
                 raise HTTPException(status_code=400, detail=f"Harga Beli '{prod.item_name}' harus lebih dari 0.")
-            prod.cost_price = it.cost_price
-            if prod.is_draft:
-                if it.stock is None:
-                    raise HTTPException(status_code=400, detail=f"Isi juga stok '{prod.item_name}'.")
+            if it.cost_price:
+                prod.cost_price = it.cost_price
+            if fill_stock:
                 old_stock = prod.stock or 0
                 prod.stock = max(0, min(it.stock, 99999))
-                complete_draft_product(db, prod)
                 if prod.stock != old_stock:
                     diff = prod.stock - old_stock
                     db.add(StockMovement(
                         product_id=prod.id, tenant_id=tid, movement_type="in" if diff > 0 else "out",
                         quantity=diff, created_by=current_user.telegram_id,
                     ))
+            sync_product_details(db, prod, stock_counted=fill_stock)
         db.commit()
-        return {"success": True, "message": f"Harga Beli {len(req.items)} barang tersimpan.", "updated": len(req.items)}
+        return {"success": True, "message": f"Data {len(req.items)} barang tersimpan.", "updated": len(req.items)}
     finally:
         db.close()
 
@@ -5510,7 +5510,7 @@ async def mini_update_product(
         raise HTTPException(status_code=404, detail="Produk tidak ditemukan.")
 
     clean_name = req.item_name.strip()
-    clean_stock = max(0, min(int(req.stock or 0), 99999))
+    clean_stock = max(0, min(int(prod.stock or 0) if req.stock is None else int(req.stock), 99999))
     clean_price = max(0, int(req.price or 0))
     clean_cat = (req.category or prod.category or "Lainnya").strip()
 
@@ -5599,7 +5599,7 @@ async def mini_update_product(
             prod.image_url = None
     else:
         prod.image_url = req.image_url
-    complete_draft_product(db, prod)
+    sync_product_details(db, prod, stock_counted=req.stock is not None)
 
     diff_stock = clean_stock - old_stock
     if diff_stock != 0:
@@ -6153,7 +6153,7 @@ async def mini_stock_save_batch(
                 existing.is_consignment = True
                 existing.consignment_supplier = clean_supplier
             existing.stock = min(99999, (existing.stock or 0) + clean_stock)
-            complete_draft_product(db, existing)
+            sync_product_details(db, existing, stock_counted=clean_stock > 0)
             if cat_name:
                 existing.category = cat_name
             if clean_stock > 0:
@@ -6828,7 +6828,7 @@ async def mini_stock_import_excel(
                 if raw_stock_val is None:
                     stock = old_s
                 existing.stock = stock
-                complete_draft_product(db, existing)
+                sync_product_details(db, existing, stock_counted=raw_stock_val is not None)
                 if cat_given or not existing.category:
                     existing.category = cat
                 if stock > old_s:
@@ -6898,6 +6898,7 @@ async def mini_stock_opname(
     diff = new_stock - old_stock
 
     product.stock = new_stock
+    sync_product_details(db, product, stock_counted=True)
 
     opname_notes = req.notes.strip() if req.notes and req.notes.strip() else f"Stock Opname: fisik={new_stock}, sistem={old_stock}, selisih={diff:+d}"
     movement = StockMovement(
@@ -6953,6 +6954,7 @@ async def mini_quick_add_stock(
         old_stock = int(product.stock or 0)
         new_stock = min(old_stock + add_qty, 99999)
         product.stock = new_stock
+        sync_product_details(db, product, stock_counted=True)
         db.add(StockMovement(
             tenant_id=tid,
             product_id=product.id,

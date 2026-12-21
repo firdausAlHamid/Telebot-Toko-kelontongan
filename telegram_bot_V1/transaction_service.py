@@ -109,23 +109,22 @@ def find_insufficient_stock(db, product_qty: dict):
     return missing
 
 
-def complete_draft_product(db, prod) -> bool:
-    """Barang baru dianggap lengkap setelah Harga Beli terisi.
+def sync_product_details(db, prod, stock_counted: bool) -> None:
+    """Panggil setelah data produk diubah.
 
-    Penjualan yang terjadi sebelum dilengkapi ikut diberi harga beli dan penitipnya,
-    supaya untung dan setoran titipannya terhitung.
+    - Harga Beli yang baru diisi dikunci ke penjualan lama yang belum punya harga beli.
+    - Barang baru dari transaksi (is_draft) mulai dihitung stoknya begitu stoknya diisi.
+      Harga Beli boleh menyusul.
     """
-    if not prod.is_draft or int(prod.cost_price or 0) <= 0:
-        return False
-    prod.is_draft = False
-    supplier = ((prod.consignment_supplier or "").strip() or NO_SUPPLIER_NAME) if prod.is_consignment else None
-    db.query(TransactionItem).filter(
-        TransactionItem.product_id == prod.id, TransactionItem.cost_price == None  # noqa: E711
-    ).update({
-        TransactionItem.cost_price: int(prod.cost_price),
-        TransactionItem.consignment_supplier: supplier,
-    }, synchronize_session=False)
-    return True
+    items = db.query(TransactionItem).filter(TransactionItem.product_id == prod.id)
+    if prod.is_draft:
+        supplier = ((prod.consignment_supplier or "").strip() or NO_SUPPLIER_NAME) if prod.is_consignment else None
+        items.update({TransactionItem.consignment_supplier: supplier}, synchronize_session=False)
+    if int(prod.cost_price or 0) > 0:
+        items.filter(TransactionItem.cost_price == None).update(  # noqa: E711
+            {TransactionItem.cost_price: int(prod.cost_price)}, synchronize_session=False)
+    if prod.is_draft and stock_counted:
+        prod.is_draft = False
 
 
 def format_stock_error(missing):

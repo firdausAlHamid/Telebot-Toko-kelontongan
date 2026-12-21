@@ -7393,7 +7393,7 @@
           onclick="document.getElementById('low-stock-alert-card')?.scrollIntoView({behavior:'smooth', block:'nearest'})">
           <b id="dash-low-stock">0</b><span>Kritis / Habis</span></button>
         <button type="button" class="stk-stat" onclick="openDraftListModal()">
-          <b id="stk-incomplete">0</b><span>Belum Lengkap</span></button>
+          <b id="stk-incomplete">0</b><span>Tanpa Harga Beli</span></button>
       </div>
 
       <div class="stk-card">
@@ -8150,7 +8150,7 @@
       </div>
 
       <input type="hidden" id="edit-prod-id" value="" />
-      <div class="tp-warn" id="edit-prod-draft-note" style="display:none;">Barang ini ditambahkan saat transaksi. Isi <b>Harga Beli</b> dan <b>Stok Fisik</b> yang ada di toko sekarang. Setelah itu barangnya tampil di halaman pelanggan.</div>
+      <div class="tp-warn" id="edit-prod-draft-note" style="display:none;">Barang ini ditambahkan saat transaksi. Isi <b>Stok Fisik</b> yang ada di toko sekarang supaya tampil di halaman pelanggan. Harga Beli boleh menyusul.</div>
 
       <!-- Foto & Avatar Preview -->
       <div
@@ -10920,7 +10920,7 @@
 
         const editSvg = `<svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>`;
         const stockBadgeClass = p.is_draft ? 'is-draft' : isOutOfStock ? 'is-empty' : (isLowStock ? 'is-low' : '');
-        const stockText = p.is_draft ? 'Belum lengkap' : isOutOfStock ? 'Habis (0)' : `Stok ${currentStock}`;
+        const stockText = p.is_draft ? 'Stok belum diisi' : isOutOfStock ? 'Habis (0)' : `Stok ${currentStock}`;
 
         const topContent = isPosImageMode ? `
           <div style="position:relative;">
@@ -10983,15 +10983,13 @@
       return `<button type="button" class="quick-new-card" onclick="openQuickProductModal(posSearchText())">+ Jual "${escHtml(posSearchText())}" sebagai barang baru</button>`;
     }
 
-    // Barang yang Harga Belinya belum diisi, termasuk barang baru dari transaksi
-    function incompleteProducts() {
-      return allCatalogProducts
-        .filter(p => p.is_draft || !(Number(p.cost_price) > 0))
-        .sort((a, b) => Number(b.is_draft || 0) - Number(a.is_draft || 0));
+    // Harga Beli opsional, daftar ini hanya pengingat
+    function noCostProducts() {
+      return allCatalogProducts.filter(p => !(Number(p.cost_price) > 0));
     }
 
     function renderDraftStrip() {
-      const n = incompleteProducts().length;
+      const n = noCostProducts().length;
       document.querySelectorAll('.draft-strip').forEach(el => {
         el.classList.toggle('visible', n > 0);
         el.innerHTML = `<span>${n} barang belum ada Harga Beli</span><span>Isi ›</span>`;
@@ -11028,14 +11026,14 @@
     }
 
     function renderFillCost() {
-      const list = incompleteProducts();
+      const list = noCostProducts();
       document.getElementById('fill-cost-search').style.display = list.length > 6 ? '' : 'none';
       document.getElementById('draft-list-body').innerHTML = list.length ? list.map(p => {
         const v = fillCostValues[p.id] || {};
         return `<div class="bulk-row" data-fill-id="${p.id}" data-name="${escHtml(p.item_name.toLowerCase())}">
           <div class="bulk-head">
             <button type="button" class="bulk-link" onclick="closeDraftListModal(); openEditProductModal(${p.id})">${escHtml(p.item_name)}</button>
-            ${p.is_draft ? '<span class="pos-stock-pill is-draft">Barang baru</span>' : `<span class="pos-stock-pill">Stok ${Number(p.stock) || 0}</span>`}
+            ${p.is_draft ? '<span class="pos-stock-pill is-draft">Stok belum diisi</span>' : `<span class="pos-stock-pill">Stok ${Number(p.stock) || 0}</span>`}
           </div>
           <div class="bulk-grid" style="grid-template-columns:${p.is_draft ? '1fr 1fr 64px' : '1fr 1fr'};">
             <label>Harga Beli<input class="bulk-in" type="text" inputmode="numeric" autocomplete="off" maxlength="11" placeholder="0" value="${escHtml(v.cost || '')}" oninput="onFillCost(${p.id}, 'cost', this)" /></label>
@@ -11066,17 +11064,13 @@
       const note = document.querySelector(`[data-fill-id="${id}"] .bulk-note`);
       const v = fillCostValues[id] || {};
       profitNote(note, digitsOf(v.cost), Number(p?.price) || 0);
-      if (p?.is_draft && digitsOf(v.cost) && !v.stock) {
-        note.className = 'bulk-note is-info';
-        note.textContent = 'Isi juga stok yang ada di toko sekarang.';
-      }
     }
 
     function fillCostItems() {
-      return incompleteProducts()
+      return noCostProducts()
         .map(p => ({ p, v: fillCostValues[p.id] || {} }))
-        .filter(({ p, v }) => digitsOf(v.cost) > 0 && (!p.is_draft || v.stock))
-        .map(({ p, v }) => ({ product_id: p.id, cost_price: digitsOf(v.cost), stock: p.is_draft ? digitsOf(v.stock) : null }));
+        .filter(({ p, v }) => digitsOf(v.cost) > 0 || (p.is_draft && v.stock))
+        .map(({ p, v }) => ({ product_id: p.id, cost_price: digitsOf(v.cost), stock: p.is_draft && v.stock ? digitsOf(v.stock) : null }));
     }
 
     function updateFillCostSave() {
@@ -11115,7 +11109,7 @@
         await loadDashboardData();
       }
       fillCostSaving = false;
-      if (data && !incompleteProducts().length) closeDraftListModal();
+      if (data && !noCostProducts().length) closeDraftListModal();
       if (data) { renderFillCost(); filterFillCost(); } else updateFillCostSave();
     }
 
@@ -11204,7 +11198,7 @@
       const found = allCatalogProducts.find(p => normName(p.item_name) === name);
       if (found) {
         if (!cost && !price && !stock) return { found, error: 'Sudah ada di katalog. Isi stok atau harga yang mau diubah.' };
-        if (found.is_draft && !cost) return { found, error: 'Barang ini belum lengkap. Isi Harga Belinya juga.' };
+        if (found.is_draft && !stock) return { found, info: 'Sudah ada di katalog. Harga diperbarui, stoknya masih belum diisi.' };
         const old = Number(found.stock) || 0;
         return { found, info: `Sudah ada di katalog. Stok ${old} jadi ${old + stock}${cost || price ? ', harga ikut diperbarui' : ''}.` };
       }
@@ -12575,6 +12569,7 @@
       document.addEventListener('focusout', (e) => {
         const el = e.target;
         if (!el || !zeroDefaultIds.has(el.id)) return;
+        if (el.id === 'edit-prod-stock' && editProdIsDraft) return; // kosong = stok belum diisi
         if (String(el.value || '').trim() === '') {
           el.value = '0';
         }
@@ -13053,7 +13048,7 @@
       const consign = Boolean(document.getElementById('edit-prod-consign')?.checked);
       return JSON.stringify([
         val('edit-prod-name'), val('edit-prod-sku').toUpperCase(), val('edit-prod-cat'),
-        num('edit-prod-price'), num('edit-prod-cost'), num('edit-prod-stock'), num('edit-prod-minstock'),
+        num('edit-prod-price'), num('edit-prod-cost'), editProdIsDraft ? val('edit-prod-stock') : num('edit-prod-stock'), num('edit-prod-minstock'),
         consign, consign ? val('edit-prod-supplier') : '',
         editProdCurrentImageUrl || '', Boolean(selectedEditProdFile)
       ]);
@@ -13086,10 +13081,6 @@
 
       if (!name || price <= 0) {
         return alert('Nama produk dan harga wajib diisi.');
-      }
-      if (editProdIsDraft && costPrice > 0 && stockVal.trim() === '') {
-        document.getElementById('edit-prod-stock').focus();
-        return alert('Isi Stok Fisik yang ada di toko sekarang. Kalau sudah habis, isi 0.');
       }
 
       const saveBtn = document.getElementById('btn-save-edit-prod');
@@ -13131,7 +13122,7 @@
           category: cat,
           price: price,
           cost_price: costPrice,
-          stock: stock,
+          stock: editProdIsDraft && stockVal.trim() === '' ? null : stock,
           min_stock: minStock,
           image_url: finalImageUrl,
           tenant_id: activeTenantId,
@@ -13163,7 +13154,7 @@
         if (res.ok && data.success) {
           const savedSku = data?.product?.sku ? `\nSKU: ${data.product.sku}` : '';
           alert(data?.product?.is_draft
-            ? `Perubahan "${name}" tersimpan, tapi masih perlu Harga Beli.`
+            ? `✅ "${name}" tersimpan. Stoknya belum diisi, jadi belum tampil ke pelanggan.`
             : `✅ Produk "${name}" berhasil diperbarui!${savedSku}`);
           closeEditProdModal();
           await loadPosCatalog();
@@ -14081,7 +14072,7 @@
       tbody.innerHTML = rows.slice(0, 100).map(p => {
         const st = Number(p.stock ?? 0);
         const stCls = st <= 0 && !p.is_draft ? 'is-zero' : '';
-        const stLabel = p.is_draft ? 'Belum lengkap' : st <= 0 ? 'Habis (0)' : `Stok ${st}`;
+        const stLabel = p.is_draft ? 'Stok belum diisi' : st <= 0 ? 'Habis (0)' : `Stok ${st}`;
         const safeName = escHtml(p.item_name).replace(/'/g, "\\'");
         return `<div class="sku-modern-card">
           <div class="sku-modern-top">
@@ -14100,7 +14091,7 @@
           <div class="sku-modern-bottom">
             <span class="low-stock-badge ${stCls}" style="${st > 5 ? 'color:var(--brand-green);' : ''}">${stLabel}</span>
             <div class="sku-modern-actions">
-              ${p.is_draft ? `<button type="button" class="sku-act-btn" onclick="openEditProductModal(${p.id})">Lengkapi</button>` : `<button type="button" class="sku-act-btn" onclick="quickAddStock(${p.id}, '${safeName}', ${st})">+ Stok</button>`}
+              ${p.is_draft ? `<button type="button" class="sku-act-btn" onclick="openEditProductModal(${p.id})">Isi Stok</button>` : `<button type="button" class="sku-act-btn" onclick="quickAddStock(${p.id}, '${safeName}', ${st})">+ Stok</button>`}
               <button type="button" class="sku-act-btn icon-only" onclick="openEditProductModal(${p.id})" title="Edit Produk">${editSvg}</button>
               <button type="button" class="sku-act-btn icon-only danger" onclick="deleteSkuProduct(${p.id}, '${safeName}')" title="Hapus Produk">${trashSvg}</button>
             </div>
