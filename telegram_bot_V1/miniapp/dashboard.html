@@ -1498,7 +1498,9 @@
 
     .orders-subfilter-bar {
       display: flex;
-      gap: 5px;
+      gap: 3px;
+      overflow-x: auto;
+      scrollbar-width: none;
       padding: 4px;
       background: var(--surface-card);
       border: 1px solid var(--border-card);
@@ -1506,15 +1508,19 @@
       margin-bottom: 12px;
     }
 
+    .orders-subfilter-bar::-webkit-scrollbar {
+      display: none;
+    }
+
     .orders-subfilter-btn {
-      flex: 1;
+      flex: 1 0 auto;
       border: none;
       background: transparent;
       color: var(--text-sub);
       font-family: var(--font-main);
       font-size: 11.5px;
       font-weight: 700;
-      padding: 7px 8px;
+      padding: 7px 6px;
       border-radius: 8px;
       cursor: pointer;
       white-space: nowrap;
@@ -2647,13 +2653,13 @@
       width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
       background: var(--surface-card); color: var(--text-white);
       border: 1px solid var(--border-card); border-bottom: none;
-      border-radius: 22px 22px 0 0; padding: 8px 16px calc(18px + env(safe-area-inset-bottom));
+      border-radius: 22px 22px 0 0; padding: 0 16px calc(18px + env(safe-area-inset-bottom));
       box-shadow: 0 -18px 50px rgba(0,0,0,0.45); animation: seasonSheetUp .22s ease-out; box-sizing: border-box;
     }
     @keyframes seasonSheetUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
     .season-sheet *, .season-sheet *::before, .season-sheet *::after { box-sizing: border-box; }
-    .season-sheet-grip { width: 38px; height: 4px; border-radius: 4px; background: var(--border-card); margin: 2px auto 10px; filter: brightness(1.8); }
-    .season-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .season-sheet-grip { width: 38px; height: 4px; border-radius: 4px; background: var(--border-card); margin: 8px auto 2px; filter: brightness(1.8); }
+    .season-sheet-head { position: sticky; top: 0; z-index: 5; background: inherit; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 -16px 14px; padding: 8px 16px 10px; border-bottom: 1px solid var(--border-card); }
     .season-sheet-title { font-size: 17px; font-weight: 800; letter-spacing: -0.2px; }
     .season-sheet-sub { font-size: 12px; color: var(--text-sub); margin-top: 3px; line-height: 1.45; }
     .season-sheet-close {
@@ -3171,28 +3177,134 @@
       background: #e2e8f0;
     }
 
-    .pos-prod-add-btn {
-      min-width: 28px;
-      height: 28px;
-      padding: 0 7px;
-      border-radius: 8px;
-      background: rgba(34, 197, 94, 0.14);
-      border: 1px solid rgba(34, 197, 94, 0.28);
-      color: var(--brand-green);
+    /* Tombol + dan − 1 + di kartu POS: sama dengan halaman pelanggan (index.html) */
+    .pos-card-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px 2px;
+      margin: 10px -3px 0 0;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-card);
+    }
+
+    .pos-card-footer .pos-prod-price {
+      margin-top: 0;
+      white-space: nowrap;
+    }
+
+    .btn-card-add {
+      width: 30px;
+      height: 30px;
+      background: var(--surface2);
+      color: var(--text-white);
+      border: 1px solid var(--border-card);
+      border-radius: 50%;
+      font-family: var(--font-main);
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 15px;
-      font-weight: 800;
       flex-shrink: 0;
-      transition: all 0.15s ease;
+      margin-left: auto;
     }
 
-    .pos-prod-item.in-cart .pos-prod-add-btn {
-      background: var(--brand-green);
-      border-color: var(--brand-green);
+    .btn-card-add.is-disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .card-stepper-wrap {
+      display: none;
+      align-items: center;
+      gap: 1px;
+      height: 30px;
+      background: #16a34a;
+      border-radius: 9999px;
+      padding: 0 3px;
+      flex-shrink: 0;
+      margin-left: auto;
+      cursor: default;
+    }
+
+    .pos-prod-item.in-cart .card-stepper-wrap {
+      display: inline-flex;
+    }
+
+    .pos-prod-item.in-cart .btn-card-add {
+      display: none;
+    }
+
+    .btn-step-act {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.18);
       color: #ffffff;
-      font-size: 11.5px;
+      border: none;
+      font-family: var(--font-main);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-count-val {
+      min-width: 16px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    body.light-mode .btn-card-add {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+
+    /* Judul + tombol × tetap terlihat saat isi form digeser */
+    .modal-card.has-sticky-head {
+      padding-top: 0 !important;
+    }
+
+    .modal-sticky-head {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin: 0 -18px 12px;
+      padding: 14px 18px 10px;
+      background: inherit;
+      border-bottom: 1px solid var(--border-card);
+    }
+
+    .modal-sticky-head .btn-close-x {
+      float: none;
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border-card);
+    }
+
+    #btn-save-edit-prod:disabled {
+      background: var(--surface2) !important;
+      color: var(--text-dim) !important;
+      cursor: not-allowed !important;
+      box-shadow: none;
     }
 
     /* ══════════════════════════════════════════════════════════════════════
@@ -3336,18 +3448,6 @@
 
     body.light-mode .pos-prod-stock {
       color: #64748b;
-    }
-
-    body.light-mode .pos-prod-add-btn {
-      background: #ecfdf5;
-      color: #16a34a;
-      border: 1px solid #a7f3d0;
-    }
-
-    body.light-mode .pos-prod-item.in-cart .pos-prod-add-btn {
-      background: #16a34a;
-      border-color: #16a34a;
-      color: #ffffff;
     }
 
     body.light-mode .pos-prod-img-box {
@@ -7038,7 +7138,7 @@
 
       <div class="orders-subfilter-bar" id="customer-orders-subfilter" role="tablist">
         <button type="button" class="orders-subfilter-btn active" data-cust-filter="all"
-          onclick="switchCustomerOrderFilter('all')">Keseluruhan (<span id="cust-filter-all-cnt">0</span>)</button>
+          onclick="switchCustomerOrderFilter('all')">Semua (<span id="cust-filter-all-cnt">0</span>)</button>
         <button type="button" class="orders-subfilter-btn" data-cust-filter="belum"
           onclick="switchCustomerOrderFilter('belum')">Belum Diambil (<span
             id="cust-filter-belum-cnt">0</span>)</button>
@@ -7756,8 +7856,8 @@
 
   <!-- ── MODAL TAMBAH PRODUK BARU ── -->
   <div class="modal-overlay" id="add-prod-modal">
-    <div class="modal-card" style="text-align:left; max-height:90vh; overflow-y:auto; padding:18px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+    <div class="modal-card has-sticky-head" style="text-align:left; max-height:90vh; overflow-y:auto; padding:18px;">
+      <div class="modal-sticky-head">
         <h3 style="font-size:16px; font-weight:800; color:var(--text-white); margin:0;">Tambah Produk</h3>
         <button class="btn-close-x" onclick="closeAddProdModal()">✕</button>
       </div>
@@ -8062,17 +8162,15 @@
   <!-- ════ MODAL EDIT PRODUK LENGKAP ════ -->
 
   <div class="modal-overlay" id="edit-prod-modal">
-    <div class="modal-card" style="max-width: 420px; padding: 18px; text-align: left;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+    <div class="modal-card has-sticky-head" style="max-width: 420px; padding: 18px; text-align: left;">
+      <div class="modal-sticky-head">
         <div style="display: flex; align-items: center; gap: 8px;">
           <span style="font-size: 15px; font-weight: 800; color: var(--text-white);">Edit Produk</span>
           <span id="edit-prod-id-badge"
             style="font-size: 10px; font-weight: 800; background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 4px; color: var(--text-sub);">ID
             #0</span>
         </div>
-        <button type="button"
-          style="background: none; border: none; color: var(--text-sub); font-size: 18px; cursor: pointer;"
-          onclick="closeEditProdModal()">&times;</button>
+        <button type="button" class="btn-close-x" onclick="closeEditProdModal()" aria-label="Tutup">✕</button>
       </div>
 
       <input type="hidden" id="edit-prod-id" value="" />
@@ -8305,8 +8403,8 @@
 
   <!-- ── MODAL OCR FOTO CATATAN KERTAS (AI VISION) ── -->
   <div class="modal-overlay" id="ocr-photo-modal">
-    <div class="modal-card" style="text-align:left; max-width:440px; padding:18px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+    <div class="modal-card has-sticky-head" style="text-align:left; max-width:440px; padding:18px;">
+      <div class="modal-sticky-head">
         <h3 style="font-size:15px; font-weight:800; color:var(--text-white);">Tambah via Foto Catatan (AI)</h3>
         <button class="btn-close-x" onclick="closeOcrPhotoModal()">✕</button>
       </div>
@@ -8458,8 +8556,8 @@
 
   <!-- ── MODAL IMPORT / EKSPOR SPREADSHEET (EXCEL/CSV) ── -->
   <div class="modal-overlay" id="spreadsheet-modal">
-    <div class="modal-card" style="text-align:left; max-width:440px; padding:18px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+    <div class="modal-card has-sticky-head" style="text-align:left; max-width:440px; padding:18px;">
+      <div class="modal-sticky-head">
         <h3 style="font-size:15px; font-weight:800; color:var(--text-white);">Kelola Spreadsheet (Excel / CSV)</h3>
         <button class="btn-close-x" onclick="closeSpreadsheetModal()">✕</button>
       </div>
@@ -10730,11 +10828,9 @@
         const pid = Number(card.getAttribute('data-prod-id'));
         const entry = posCart[pid];
         const qty = entry ? entry.qty : 0;
-        const addBtn = card.querySelector('.pos-prod-add-btn:not(.disabled)');
+        const qtyEl = card.querySelector('.step-count-val');
         card.classList.toggle('in-cart', qty > 0);
-        if (addBtn) {
-          addBtn.textContent = qty > 0 ? `${qty}×` : '+';
-        }
+        if (qtyEl) qtyEl.textContent = qty;
       });
     }
 
@@ -10866,12 +10962,14 @@
         return `
           <div class="pos-prod-item ${isOutOfStock ? 'is-out-of-stock' : ''} ${inCartQty > 0 ? 'in-cart' : ''}" data-prod-id="${p.id}" onclick="${isOutOfStock ? `alertOutOfStock('${escHtml(p.item_name)}')` : `addPosItem(${p.id})`}">
             ${topContent}
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:8px; border-top:1px solid var(--border-card);">
-              <div class="pos-prod-price" style="margin-top:0;">${fmtRp(p.price)}</div>
-              ${isOutOfStock
-            ? `<div class="pos-prod-add-btn disabled" title="Stok Habis" style="background:rgba(239,68,68,0.12); color:#f87171; border:1px solid rgba(239,68,68,0.28); font-size:11px; cursor:not-allowed;">✕</div>`
-            : `<div class="pos-prod-add-btn">${inCartQty > 0 ? `${inCartQty}×` : '+'}</div>`
-          }
+            <div class="pos-card-footer">
+              <div class="pos-prod-price">${fmtRp(p.price)}</div>
+              <button type="button" class="btn-card-add ${isOutOfStock ? 'is-disabled' : ''}" aria-label="Tambah">+</button>
+              <div class="card-stepper-wrap" onclick="event.stopPropagation()">
+                <button type="button" class="btn-step-act" onclick="changePosQty(${p.id}, -1)" aria-label="Kurangi">−</button>
+                <span class="step-count-val">${inCartQty}</span>
+                <button type="button" class="btn-step-act" onclick="changePosQty(${p.id}, 1)" aria-label="Tambah">+</button>
+              </div>
             </div>
           </div>
         `;
@@ -12428,8 +12526,15 @@
       editProdCurrentImageUrl = prod.image_url || null;
       document.getElementById('edit-prod-file-hint').textContent = '';
 
+      const editFileInput = document.getElementById('edit-prod-file-input');
+      if (editFileInput) editFileInput.value = '';
+
       renderEditProdPreview(prod.item_name || prod.name || 'P', prod.image_url);
-      document.getElementById('edit-prod-modal').classList.add('active');
+      editProdSnapshot = editProdFormState();
+      updateEditSaveState();
+      const editModal = document.getElementById('edit-prod-modal');
+      editModal.classList.add('active');
+      editModal.querySelector('.modal-card').scrollTop = 0;
     }
 
     function updateEditProdPhotoButtons(hasPhoto) {
@@ -12488,6 +12593,32 @@
       selectedEditProdFile = null;
     }
 
+    // Tombol Simpan hanya aktif bila isi form berbeda dari data saat dibuka.
+    // Persen/nominal untung tidak ikut dibandingkan karena tidak disimpan (dihitung dari harga).
+    let editProdSnapshot = '';
+    let editProdSaving = false;
+
+    function editProdFormState() {
+      const val = (id) => String(document.getElementById(id)?.value ?? '').trim();
+      const num = (id) => val(id).replace(/^0+(?=\d)/, '') || '0';
+      const consign = Boolean(document.getElementById('edit-prod-consign')?.checked);
+      return JSON.stringify([
+        val('edit-prod-name'), val('edit-prod-sku').toUpperCase(), val('edit-prod-cat'),
+        num('edit-prod-price'), num('edit-prod-cost'), num('edit-prod-stock'), num('edit-prod-minstock'),
+        consign, consign ? val('edit-prod-supplier') : '',
+        editProdCurrentImageUrl || '', Boolean(selectedEditProdFile)
+      ]);
+    }
+
+    function updateEditSaveState() {
+      const btn = document.getElementById('btn-save-edit-prod');
+      if (btn) btn.disabled = editProdSaving || editProdFormState() === editProdSnapshot;
+    }
+
+    ['input', 'change', 'click', 'focusout'].forEach((ev) => {
+      document.getElementById('edit-prod-modal')?.addEventListener(ev, updateEditSaveState);
+    });
+
     async function saveEditProduct() {
       if (!validateAllNumericInputs('edit', true)) {
         return alert(_consignMissing('edit') ? 'Isi nama supplier/penitip untuk produk konsinyasi.' : 'Periksa kembali input angka.');
@@ -12510,6 +12641,7 @@
 
       const saveBtn = document.getElementById('btn-save-edit-prod');
       const origText = saveBtn ? saveBtn.textContent : '';
+      editProdSaving = true;
       if (saveBtn) {
         saveBtn.disabled = true;
         saveBtn.textContent = 'Menyimpan...';
@@ -12589,10 +12721,9 @@
       } catch (err) {
         alert('Terjadi kesalahan koneksi saat menyimpan produk.');
       } finally {
-        if (saveBtn) {
-          saveBtn.disabled = false;
-          saveBtn.textContent = origText;
-        }
+        editProdSaving = false;
+        if (saveBtn) saveBtn.textContent = origText;
+        updateEditSaveState();
       }
     }
 
