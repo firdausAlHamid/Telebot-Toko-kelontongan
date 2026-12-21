@@ -1560,6 +1560,30 @@ async def mini_report_export(
     )
 
 
+async def _send_xlsx_to_chat(target_chat_id: int, buf: io.BytesIO, filename: str, caption: str) -> None:
+    """Kirim file .xlsx ke chat lewat bot, karena unduhan sering diblokir di dalam Telegram."""
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client_http:
+            resp = await client_http.post(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/sendDocument",
+                data={"chat_id": str(target_chat_id), "caption": caption},
+                files={
+                    "document": (
+                        filename,
+                        buf.getvalue(),
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    )
+                },
+            )
+        if resp.status_code != 200 or not resp.json().get("ok"):
+            raise HTTPException(status_code=502, detail="Bot gagal mengirim file ke Telegram.")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning(f"Gagal mengirim Excel ke Telegram chat={target_chat_id}: {exc}")
+        raise HTTPException(status_code=502, detail="Koneksi ke API Telegram gagal.")
+
+
 @app.post("/api/mini/report/send-telegram")
 async def mini_report_send_telegram(
     request: Request,
@@ -1604,26 +1628,7 @@ async def mini_report_send_telegram(
     filename = f"laporan_{slug}_{payload['period_key']}_{date_tag}.xlsx"
     caption = f"📊 Laporan Toko ({payload['period_label']})\n🏪 {payload['store_name']}"
 
-    try:
-        async with httpx.AsyncClient(timeout=15.0) as client_http:
-            resp = await client_http.post(
-                f"https://api.telegram.org/bot{BOT_TOKEN}/sendDocument",
-                data={"chat_id": str(target_chat_id), "caption": caption},
-                files={
-                    "document": (
-                        filename,
-                        buf.getvalue(),
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    )
-                },
-            )
-        if resp.status_code != 200 or not resp.json().get("ok"):
-            raise HTTPException(status_code=502, detail="Bot gagal mengirim file ke Telegram.")
-    except HTTPException:
-        raise
-    except Exception as exc:
-        logger.warning(f"Gagal mengirim laporan ke Telegram chat={target_chat_id}: {exc}")
-        raise HTTPException(status_code=502, detail="Koneksi ke API Telegram gagal.")
+    await _send_xlsx_to_chat(target_chat_id, buf, filename, caption)
 
     return {"ok": True, "filename": filename, "sent_to_telegram": True}
 
@@ -6548,11 +6553,12 @@ async def mini_stock_logs(
     return {"logs": logs, "total": len(logs)}
 
 
-@app.get("/api/mini/stock/export-excel")
-async def mini_stock_export_excel(tenant_id: int | None = 1):
-    """Ekspor seluruh stok produk ke spreadsheet Excel (.xlsx) / template."""
+STOCK_XLSX_NAME = "stok_toko_ciamis.xlsx"
+
+
+def _build_stock_xlsx(tid: int) -> io.BytesIO:
+    """Seluruh stok produk dalam format yang bisa diunggah lagi, atau contoh isi bila toko masih kosong."""
     db = SessionLocal()
-    tid = tenant_id or 2
     products = db.query(Product).filter(
         (Product.tenant_id == tid) | (Product.tenant_id == None)
     ).order_by(Product.category, Product.item_name).all()
@@ -6572,7 +6578,7 @@ async def mini_stock_export_excel(tenant_id: int | None = 1):
                 "Untung (Rp)": profit_rp,
                 "Untung (%)": profit_pct,
                 "Harga Jual": sell_p,
-                "Stok": p.stock or 0,
+                "Stok": None if p.is_draft else (p.stock or 0),  # kosong = belum diisi
                 "Konsinyasi": "Ya" if p.is_consignment else "Tidak",
                 "Supplier": p.consignment_supplier or "",
             })
@@ -6594,13 +6600,33 @@ async def mini_stock_export_excel(tenant_id: int | None = 1):
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
-    
-    filename = f"stok_toko_ciamis.xlsx"
+    return buf
+
+
+@app.post("/api/mini/stock/export-telegram")
+async def mini_stock_export_telegram(
+    request: Request,
+    tenant_id: int | None = None,
+    current_user: AuthUser = Depends(require_roles(["owner", "kasir"])),
+):
+    """Kirim file Excel stok ke chat Telegram pengguna melalui bot."""
+    if not BOT_TOKEN:
+        raise HTTPException(status_code=503, detail="BOT_TOKEN belum dikonfigurasi.")
+    if not current_user.telegram_id or current_user.telegram_id <= 0:
+        raise HTTPException(status_code=400, detail="Telegram ID penerima tidak ditemukan.")
+    tid = _resolve_target_tenant_id(request, tenant_id, current_user)
+    await _send_xlsx_to_chat(current_user.telegram_id, _build_stock_xlsx(tid), STOCK_XLSX_NAME, "📦 Daftar stok toko")
+    return {"ok": True, "filename": STOCK_XLSX_NAME}
+
+
+@app.get("/api/mini/stock/export-excel")
+async def mini_stock_export_excel(tenant_id: int | None = 1):
+    """Ekspor seluruh stok produk ke spreadsheet Excel (.xlsx) / template."""
     return StreamingResponse(
-        buf,
+        _build_stock_xlsx(tenant_id or 2),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Disposition": f'attachment; filename="{STOCK_XLSX_NAME}"',
             "Cache-Control": "no-cache"
         }
     )
