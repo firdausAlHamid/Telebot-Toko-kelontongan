@@ -8797,8 +8797,36 @@
       } else {
         inject('X-Dev-Role', currentRole);
       }
-      return _origFetch.call(this, input, init);
+      return _origFetch.call(this, input, init).then((res) => {
+        if (res.status === 401 && hasTgInit) {
+          res.clone().json().then((d) => {
+            if (String(d?.detail || '').startsWith('Sesi sudah habis')) showSessionExpired();
+          }).catch(() => { });
+        }
+        return res;
+      });
     };
+
+    // Tanda masuk dari Telegram berlaku 24 jam dan hanya diperbarui saat Mini App dibuka ulang.
+    function showSessionExpired() {
+      if (document.getElementById('session-expired-modal')) return;
+      const el = document.createElement('div');
+      el.id = 'session-expired-modal';
+      el.className = 'modal-overlay active';
+      el.style.zIndex = '9600';
+      el.innerHTML = `
+        <div class="modal-card" style="max-width:340px; padding:18px; text-align:left;">
+          <div style="font-size:15px; font-weight:800; color:var(--text-white); margin-bottom:8px;">Sesi sudah habis</div>
+          <div style="font-size:13px; color:var(--text-sub); line-height:1.5; margin-bottom:14px;">Mini App sudah terbuka lebih dari 24 jam. Tutup lalu buka lagi dari bot untuk melanjutkan. Perubahan terakhir belum tersimpan.</div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" data-act="later" style="flex:1; height:38px; border-radius:10px; border:1px solid var(--border-card); background:var(--surface2); color:var(--text-white); font-weight:700; font-size:12.5px; cursor:pointer; font-family:var(--font-main);">Nanti</button>
+            <button type="button" data-act="close" style="flex:1; height:38px; border-radius:10px; border:none; background:#16a34a; color:#ffffff; font-weight:800; font-size:12.5px; cursor:pointer; font-family:var(--font-main);">Tutup Mini App</button>
+          </div>
+        </div>`;
+      el.querySelector('[data-act="later"]').onclick = () => el.remove();
+      el.querySelector('[data-act="close"]').onclick = () => window.Telegram?.WebApp?.close?.();
+      document.body.appendChild(el);
+    }
 
     let currentDataMode = localStorage.getItem('pos_data_mode') || 'simulasi';
     let activeTenantId = (currentDataMode === 'asli') ? 3 : 2;
@@ -12120,8 +12148,10 @@
 
       if (sumEl) {
         const profit = price - cost;
-        const pct = cost > 0 ? ((profit / cost) * 100).toFixed(1) : '0';
-        sumEl.textContent = price > 0 ? `Untung per item: ${fmtRp(profit)} (${pct}%)` : '';
+        const noCost = price > 0 && cost <= 0;
+        sumEl.style.color = noCost ? '#f59e0b' : 'var(--brand-green)';
+        if (noCost) sumEl.textContent = 'Isi Harga Beli dulu supaya untungnya bisa dihitung.';
+        else sumEl.textContent = price > 0 ? `Untung per item: ${fmtRp(profit)} (${((profit / cost) * 100).toFixed(1)}%)` : '';
       }
       return true;
     }
@@ -12382,7 +12412,12 @@
       if (editSup) editSup.value = prod.consignment_supplier || '';
       toggleConsignSupplierInput('edit');
       manualPriceEdited.edit = Boolean(prod.price && prod.price > 0);
+      // Mulai dari 0 supaya untung produk yang dibuka sebelumnya tidak terbawa.
+      const editPct = document.getElementById('edit-prod-margin-pct');
+      const editRp = document.getElementById('edit-prod-margin-rp');
+      if (editPct) editPct.value = '0';
       onMarginInputChange('edit', 'price');
+      if (editRp && !(Number(prod.cost_price) > 0)) editRp.value = '0';
 
       const catSelect = document.getElementById('edit-prod-cat');
       if (catSelect && prod.category) {
@@ -12837,7 +12872,7 @@
       const marginPct = financialLedgerMarginPct || 18;
       if (profHeader) profHeader.textContent = 'Untung';
       const profNote = document.getElementById('var-c-profit-note');
-      if (profNote) profNote.textContent = `Untung = omzet − harga beli barang. Barang yang harga belinya masih 0 dan Penjualan Cepat memakai perkiraan untung ${marginPct}%.`;
+      if (profNote) profNote.textContent = `Untung = omzet − harga beli barang. Barang yang harga belinya masih 0 memakai perkiraan untung ${marginPct}%.`;
 
       if (!financialLedgerData) {
         tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:16px;">Memuat data buku besar...</td></tr>';
@@ -12874,6 +12909,13 @@
         varCSortAsc = (col === 'rank' || col === 'name' || col === 'status');
       }
       renderVarCMasterTable();
+    }
+
+    // Perkiraan stok habis dalam hari: "1,5 hari", "12 hari", "> 1 tahun"
+    function fmtDaysLeft(d) {
+      if (d > 365) return '&gt; 1 tahun';
+      if (d < 10) return `${d.toLocaleString('id-ID', { maximumFractionDigits: 1 })} hari`;
+      return `${Math.round(d).toLocaleString('id-ID')} hari`;
     }
 
     function renderVarCMasterTable() {
@@ -12943,13 +12985,13 @@
           rwHtml = '<span style="color:var(--text-sub);">Stagnan</span>';
         } else if (rw < 3 || item.stock_label === 'Kritis' || item.stock_label === 'Habis') {
           // Kritis karena stok <= Stok Minimal: tetap merah walau perkiraan harinya panjang
-          rwHtml = `<b style="color:#ef4444;">${rw.toFixed(1)} hr</b>`;
+          rwHtml = `<b style="color:#ef4444;">${fmtDaysLeft(rw)}</b>`;
         } else if (rw < 7) {
-          rwHtml = `<span style="color:#f59e0b; font-weight:700;">${rw.toFixed(1)} hr</span>`;
+          rwHtml = `<span style="color:#f59e0b; font-weight:700;">${fmtDaysLeft(rw)}</span>`;
         } else if (rw <= 30) {
-          rwHtml = `<span style="color:var(--brand-green);">${rw.toFixed(1)} hr</span>`;
+          rwHtml = `<span style="color:var(--brand-green);">${fmtDaysLeft(rw)}</span>`;
         } else {
-          rwHtml = `<span style="color:#38bdf8;">${rw.toFixed(1)} hr</span>`;
+          rwHtml = `<span style="color:#38bdf8;">${fmtDaysLeft(rw)}</span>`;
         }
 
         // Warna badge mengikuti status stok yang ditampilkan (bukan kelas Laris), sama seperti backend _stock_health.
