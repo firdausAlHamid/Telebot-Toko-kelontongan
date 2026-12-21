@@ -26,7 +26,7 @@ import re
 import secrets
 from datetime import datetime, timedelta, date
 from typing import Optional, List, Dict, Any
-from urllib.parse import unquote, parse_qsl
+from urllib.parse import unquote, parse_qsl, urlencode
 
 from fastapi import (
     FastAPI, HTTPException, Header, Request, Response,
@@ -716,31 +716,6 @@ async def mini_dashboard(request: Request):
             "low_stock_items": low_stock_items,
         }
     }
-
-
-@app.get("/api/mini/stock-summary")
-async def mini_stock_summary(request: Request):
-    """Return total stock per category."""
-    init_data = request.headers.get("X-Telegram-Init-Data", "")
-    tg_user, bot_user = get_user_from_init_data(init_data, request)
-    if not bot_user:
-        raise HTTPException(status_code=403, detail="User belum terdaftar.")
-
-    db = SessionLocal()
-    tenant_id = bot_user.tenant_id
-    override_tid = request.query_params.get("tenant_id") or request.headers.get("X-Tenant-Id")
-    if override_tid:
-        try:
-            tenant_id = int(override_tid)
-        except ValueError:
-            pass
-
-    summary = db.query(Product.category, func.sum(Product.stock), func.count(Product.id)).filter(
-        Product.tenant_id == tenant_id
-    ).group_by(Product.category).order_by(func.sum(Product.stock).desc()).all()
-    db.close()
-
-    return [{"category": s[0] or "Lainnya", "total_stock": int(s[1] or 0), "product_count": int(s[2] or 0)} for s in summary]
 
 
 @app.get("/api/mini/top-products")
@@ -7013,6 +6988,20 @@ _base_dir = os.path.dirname(os.path.abspath(__file__))
 _uploads_dir = os.path.join(_base_dir, "uploads")
 os.makedirs(_uploads_dir, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=_uploads_dir), name="uploads")
+
+# Halaman lama sudah digabung ke dashboard; tombol di pesan bot yang lama tetap diarahkan ke tab yang sesuai
+_OLD_STAFF_PAGES = {"stok": "stok", "pesanan": "pesanan", "laporan": "ringkasan", "chat": "chat"}
+
+
+def _old_page_redirect(tab: str):
+    async def handler(request: Request):
+        params = {**request.query_params, "tab": tab}
+        return RedirectResponse(url=f"/miniapp/dashboard.html?{urlencode(params)}")
+    return handler
+
+
+for _page, _tab in _OLD_STAFF_PAGES.items():
+    app.add_api_route(f"/miniapp/{_page}.html", _old_page_redirect(_tab), methods=["GET"], include_in_schema=False)
 
 _miniapp_dir = os.path.join(_base_dir, "miniapp")
 if os.path.isdir(_miniapp_dir):

@@ -23,15 +23,15 @@ def get_miniapp_urls():
         "cust_history": f"{base}/miniapp/pesanan_saya.html",
         "cust_chat": f"{base}/miniapp/index.html?view=chat&focused=1",
         "dashboard": f"{base}/miniapp/dashboard.html",
-        "stok": f"{base}/miniapp/stok.html",
-        "stok_foto": f"{base}/miniapp/stok.html?action=ocr",
-        "stok_excel": f"{base}/miniapp/stok.html?action=excel",
-        "laporan": f"{base}/miniapp/laporan.html",
-        "pesanan": f"{base}/miniapp/pesanan.html",
-        "chat": f"{base}/miniapp/chat.html",
-        "jadwal": f"{base}/miniapp/laporan.html?sub=siklus",
-        "transaksi": f"{base}/miniapp/pesanan.html",
-        "kasir": f"{base}/miniapp/dashboard.html?tab=kasir&focused=1",
+        "stok": f"{base}/miniapp/dashboard.html?tab=stok",
+        "stok_foto": f"{base}/miniapp/dashboard.html?tab=stok&action=ocr",
+        "stok_excel": f"{base}/miniapp/dashboard.html?tab=stok&action=excel",
+        "laporan": f"{base}/miniapp/dashboard.html?tab=ringkasan",
+        "pesanan": f"{base}/miniapp/dashboard.html?tab=pesanan",
+        "chat": f"{base}/miniapp/dashboard.html?tab=chat",
+        "jadwal": f"{base}/miniapp/dashboard.html?tab=ringkasan&sub=siklus",
+        "transaksi": f"{base}/miniapp/dashboard.html?tab=pesanan",
+        "kasir": f"{base}/miniapp/dashboard.html?tab=kasir",
         "pos": f"{base}/miniapp/dashboard.html",
     }
 
@@ -79,7 +79,7 @@ def build_customer_menu_keyboard():
 
 
 def build_main_menu_keyboard(user_id: int):
-    """Build streamlined hybrid menu: full app, essential inline chat actions, and a dedicated mini-web picker."""
+    """Build streamlined hybrid menu: full app, essential inline chat actions, and a shortcut picker."""
     urls = get_miniapp_urls()
     if not (is_kasir(user_id) or is_owner(user_id)):
         return build_customer_menu_keyboard()
@@ -96,7 +96,7 @@ def build_main_menu_keyboard(user_id: int):
         ],
         [
             InlineKeyboardButton("💬 Chat Pelanggan", callback_data="tg_quick_chats"),
-            InlineKeyboardButton("🧩 Mini-Web Khusus ▾", callback_data="tg_miniweb_menu"),
+            InlineKeyboardButton("🧩 Buka Menu Tertentu", callback_data="tg_miniweb_menu"),
         ],
     ]
     return InlineKeyboardMarkup(kb)
@@ -128,7 +128,7 @@ async def show_main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
         f"👋 Halo, *{tg_user.first_name}*!\n"
         f"🏪 Toko: *{store_name}*\n\n"
-        f"Pilih *menu cepat langsung di chat* atau buka *Mini-Web khusus fitur* di bawah ini:"
+        f"Pilih *menu cepat langsung di chat* atau buka aplikasinya lewat tombol di bawah ini:"
     )
 
     if not (is_kasir(user_id) or is_owner(user_id)):

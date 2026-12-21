@@ -717,7 +717,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"👋 Halo, *{tg_user.first_name}*!\n"
         f"🏪 Toko: *{store_name}*\n\n"
         f"Pilih *menu cepat langsung di chat* (omzet, pesanan masuk, stok kritis, chat pelanggan), "
-        f"buka *Mini-Web khusus fitur*, atau jalankan *Kasir (POS) Utuh*:",
+        f"*buka menu tertentu*, atau jalankan *Kasir (POS) Utuh*:",
         parse_mode="Markdown",
         reply_markup=build_main_menu_keyboard(user_id=user_id)
     )
