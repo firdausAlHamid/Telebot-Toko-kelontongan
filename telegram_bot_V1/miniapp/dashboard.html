@@ -3268,6 +3268,38 @@
       color: #0f172a;
     }
 
+    /* ── Kotak harga (form Tambah & Edit Produk) ── */
+    .price-box { margin-bottom: 14px; padding: 14px; border-radius: 14px; background: var(--surface2); border: 1px solid var(--border-card); }
+    .price-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .price-grid > div { min-width: 0; }
+    .price-label { display: block; margin-bottom: 6px; font-size: 11.5px; font-weight: 700; color: var(--text-sub); }
+    .price-field, .price-stepper { display: flex; align-items: center; height: 44px; border-radius: 12px; background: var(--surface-card); border: 1px solid var(--border-card); transition: border-color 0.15s ease; }
+    .price-field:focus-within, .price-stepper:focus-within { border-color: var(--brand-green); }
+    .price-field > span { padding-left: 12px; font-size: 12.5px; font-weight: 700; color: var(--text-sub); }
+    .price-box .price-field input, .price-box .price-stepper input { flex: 1; width: 100%; min-width: 0; height: 100%; border: none !important; outline: none; background: transparent !important; color: var(--text-white) !important; font-family: var(--font-main); font-size: 15px; font-weight: 800; }
+    .price-field input { padding: 0 12px 0 6px; }
+    .price-stepper input { padding: 0; text-align: center; }
+    .price-stepper { padding: 0 5px; }
+    .price-stepper button { width: 34px; height: 34px; flex-shrink: 0; border: none; border-radius: 9px; background: rgba(148, 163, 184, 0.16); color: var(--text-white); font-size: 17px; font-weight: 700; line-height: 1; cursor: pointer; }
+    .price-margin-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+    .price-margin-input { flex: 1; min-width: 0; }
+    .price-seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--surface-card); border: 1px solid var(--border-card); }
+    .price-seg button { min-width: 36px; height: 30px; border: none; border-radius: 7px; background: transparent; color: var(--text-sub); font-family: var(--font-main); font-size: 12.5px; font-weight: 800; cursor: pointer; }
+    .price-seg button.active { background: #16a34a; color: #ffffff; }
+    .price-result { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.45; font-weight: 600; background: rgba(34, 197, 94, 0.12); color: var(--brand-green); }
+    .price-result:empty { display: none; }
+    .price-result b { font-weight: 800; }
+    .price-result.is-loss { background: rgba(239, 68, 68, 0.13); color: #f87171; }
+    .price-result.is-warn { background: rgba(245, 158, 11, 0.13); color: #fbbf24; }
+    body.light-mode .price-box .price-field input, body.light-mode .price-box .price-stepper input { background: transparent !important; }
+    body.light-mode .price-field, body.light-mode .price-stepper { border-color: #cbd5e1; }
+    body.light-mode .price-field:focus-within, body.light-mode .price-stepper:focus-within { border-color: #16a34a; }
+    body.light-mode .price-result { background: #dcfce7; color: #166534; }
+    body.light-mode .price-result.is-loss { background: #fee2e2; color: #b91c1c; }
+    body.light-mode .price-result.is-warn { background: #fef3c7; color: #92400e; }
+    /* Isian otomatis browser jangan mengubah latar jadi putih */
+    input:-webkit-autofill, input:-webkit-autofill:focus { -webkit-text-fill-color: var(--text-white); caret-color: var(--text-white); transition: background-color 99999s ease-out; }
+
     /* ── Barang baru saat transaksi ── */
     .pos-stock-pill.is-draft { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
     body.light-mode .pos-stock-pill.is-draft { background: #fef3c7; color: #b45309; }
@@ -7953,71 +7985,49 @@
         <option value="">-- Lihat Daftar SKU Terdaftar --</option>
       </select>
 
-      <div
-        style="margin-bottom:10px; padding:10px; border-radius:10px; background:var(--surface2); border:1px solid var(--border-card);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <span style="font-size:11px; font-weight:800; color:var(--text-white);">Harga Beli, Untung &amp; Harga
-            Jual</span>
-          <div
-            style="display:inline-flex; background:var(--surface-card); border:1px solid var(--border-card); border-radius:8px; padding:2px;">
-            <button type="button" id="m-margin-mode-pct" class="mode-seg-btn active"
-              style="padding:3px 8px; font-size:10.5px;" onclick="setMarginMode('add','pct')">% Persen</button>
-            <button type="button" id="m-margin-mode-rp" class="mode-seg-btn" style="padding:3px 8px; font-size:10.5px;"
-              onclick="setMarginMode('add','rp')">Rp Nominal</button>
+      <div class="price-box">
+        <div class="price-grid">
+          <div>
+            <label class="price-label" for="m-prod-cost">Harga Beli</label>
+            <div class="price-field"><span>Rp</span>
+              <input type="text" inputmode="numeric" autocomplete="off" id="m-prod-cost" placeholder="0" value="0"
+                oninput="onMarginInputChange('add','cost')" /></div>
+          </div>
+          <div>
+            <label class="price-label" for="m-prod-price">Harga Jual</label>
+            <div class="price-field"><span>Rp</span>
+              <input type="text" inputmode="numeric" autocomplete="off" id="m-prod-price" placeholder="15000"
+                oninput="onMarginInputChange('add','price')" /></div>
           </div>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
-          <div>
-            <label
-              style="font-size:10.5px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Harga
-              Beli / Modal (Rp)</label>
-            <input type="text" inputmode="numeric" id="m-prod-cost" class="custom-input" style="margin-bottom:0;"
-              placeholder="0" value="0" oninput="onMarginInputChange('add','cost')" />
+        <div class="price-margin-row">
+          <span class="price-label" style="margin:0;">Untung</span>
+          <div class="price-seg">
+            <button type="button" id="m-margin-mode-pct" class="active" onclick="setMarginMode('add','pct')" aria-label="Untung dalam persen">%</button>
+            <button type="button" id="m-margin-mode-rp" onclick="setMarginMode('add','rp')" aria-label="Untung dalam rupiah">Rp</button>
           </div>
-          <div id="m-margin-pct-wrap">
-            <label
-              style="font-size:10.5px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Untung
-              (%)</label>
-            <div style="display:flex; gap:4px; align-items:center;">
-              <button type="button" class="btn-pos-mode" style="height:36px; width:34px; padding:0; font-weight:800;"
-                onclick="stepMarginPct('add', -1)">▼</button>
-              <input type="text" inputmode="decimal" id="m-prod-margin-pct" class="custom-input"
-                style="margin-bottom:0; text-align:center; font-weight:800;" value="20"
-                oninput="onMarginInputChange('add','pct')" />
-              <button type="button" class="btn-pos-mode" style="height:36px; width:34px; padding:0; font-weight:800;"
-                onclick="stepMarginPct('add', 1)">▲</button>
+          <div class="price-margin-input" id="m-margin-pct-wrap">
+            <div class="price-stepper">
+              <button type="button" onclick="stepMarginPct('add', -1)" aria-label="Kurangi untung">−</button>
+              <input type="text" inputmode="decimal" autocomplete="off" id="m-prod-margin-pct" placeholder="–" value="20"
+                aria-label="Untung (%)" oninput="onMarginInputChange('add','pct')" />
+              <button type="button" onclick="stepMarginPct('add', 1)" aria-label="Tambah untung">+</button>
             </div>
           </div>
-          <div id="m-margin-rp-wrap" style="display:none;">
-            <label
-              style="font-size:10.5px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Untung
-              (Rp)</label>
-            <input type="text" inputmode="numeric" id="m-prod-margin-rp" class="custom-input" style="margin-bottom:0;"
-              placeholder="0" value="0" oninput="onMarginInputChange('add','rp')" />
+          <div class="price-margin-input" id="m-margin-rp-wrap" style="display:none;">
+            <div class="price-field"><span>Rp</span>
+              <input type="text" inputmode="numeric" autocomplete="off" id="m-prod-margin-rp" placeholder="–" value="0"
+                aria-label="Untung (Rp)" oninput="onMarginInputChange('add','rp')" /></div>
           </div>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <div>
-            <label
-              style="font-size:10.5px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Harga
-              Jual (Rp)</label>
-            <input type="text" inputmode="numeric" id="m-prod-price" class="custom-input"
-              style="margin-bottom:0; font-weight:800;" placeholder="Misal: 15000"
-              oninput="onMarginInputChange('add','price')" />
-          </div>
-          <div>
-            <label id="m-prod-stock-label"
-              style="font-size:10.5px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Stok
-              Awal</label>
-            <input type="text" inputmode="numeric" id="m-prod-stock" class="custom-input" style="margin-bottom:0;"
-              placeholder="Misal: 10" value="0" oninput="validateNumericFieldOnly(this, 'add')" />
-          </div>
-        </div>
-        <div id="m-prod-margin-summary"
-          style="font-size:10.5px; color:var(--brand-green); font-weight:700; margin-top:6px;"></div>
-        <div id="m-prod-price-error"
-          style="display:none; margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.45); color:#f87171; font-size:10.5px;">
-        </div>
+        <div class="price-result" id="m-prod-margin-summary"></div>
+        <div class="price-result is-loss" id="m-prod-price-error" style="display:none;"></div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <label id="m-prod-stock-label" class="price-label" for="m-prod-stock">Stok Awal</label>
+        <input type="text" inputmode="numeric" autocomplete="off" id="m-prod-stock" class="custom-input"
+          style="height:42px; margin-bottom:0;" placeholder="Misal: 10" value="0" oninput="validateNumericFieldOnly(this, 'add')" />
       </div>
 
       <div style="margin-bottom:12px;">
@@ -8293,61 +8303,43 @@
           <div style="font-size:10.5px; color:var(--text-sub); line-height:1.4;">Barang ditandai <b style="color:var(--danger);">kritis</b> saat stok mencapai angka ini. Kosong atau di bawah 5 = memakai batas standar 5.</div>
         </div>
 
-      <div
-        style="margin-bottom:12px; padding:10px; border-radius:10px; background:var(--surface2); border:1px solid var(--border-card);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <span style="font-size:11px; font-weight:800; color:var(--text-white);">Harga Beli, Untung &amp; Harga
-            Jual</span>
-          <div
-            style="display:inline-flex; background:var(--surface-card); border:1px solid var(--border-card); border-radius:8px; padding:2px;">
-            <button type="button" id="edit-margin-mode-pct" class="mode-seg-btn active"
-              style="padding:3px 8px; font-size:10.5px;" onclick="setMarginMode('edit','pct')">% Persen</button>
-            <button type="button" id="edit-margin-mode-rp" class="mode-seg-btn"
-              style="padding:3px 8px; font-size:10.5px;" onclick="setMarginMode('edit','rp')">Rp Nominal</button>
+      <div class="price-box">
+        <div class="price-grid">
+          <div>
+            <label class="price-label" for="edit-prod-cost">Harga Beli</label>
+            <div class="price-field"><span>Rp</span>
+              <input type="text" inputmode="numeric" autocomplete="off" id="edit-prod-cost" placeholder="0" value="0"
+                oninput="onMarginInputChange('edit','cost')" /></div>
+          </div>
+          <div>
+            <label class="price-label" for="edit-prod-price">Harga Jual</label>
+            <div class="price-field"><span>Rp</span>
+              <input type="text" inputmode="numeric" autocomplete="off" id="edit-prod-price" placeholder="0"
+                oninput="onMarginInputChange('edit','price')" /></div>
           </div>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
-          <div>
-            <label
-              style="font-size:10.5px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Harga
-              Beli (Rp)</label>
-            <input type="text" inputmode="numeric" id="edit-prod-cost" class="custom-input" style="margin-bottom:0;"
-              placeholder="0" value="0" oninput="onMarginInputChange('edit','cost')" />
+        <div class="price-margin-row">
+          <span class="price-label" style="margin:0;">Untung</span>
+          <div class="price-seg">
+            <button type="button" id="edit-margin-mode-pct" class="active" onclick="setMarginMode('edit','pct')" aria-label="Untung dalam persen">%</button>
+            <button type="button" id="edit-margin-mode-rp" onclick="setMarginMode('edit','rp')" aria-label="Untung dalam rupiah">Rp</button>
           </div>
-          <div id="edit-margin-pct-wrap">
-            <label
-              style="font-size:10.5px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Untung
-              (%)</label>
-            <div style="display:flex; gap:4px; align-items:center;">
-              <button type="button" class="btn-pos-mode" style="height:36px; width:34px; padding:0; font-weight:800;"
-                onclick="stepMarginPct('edit', -1)">▼</button>
-              <input type="text" inputmode="decimal" id="edit-prod-margin-pct" class="custom-input"
-                style="margin-bottom:0; text-align:center; font-weight:800;" value="0"
-                oninput="onMarginInputChange('edit','pct')" />
-              <button type="button" class="btn-pos-mode" style="height:36px; width:34px; padding:0; font-weight:800;"
-                onclick="stepMarginPct('edit', 1)">▲</button>
+          <div class="price-margin-input" id="edit-margin-pct-wrap">
+            <div class="price-stepper">
+              <button type="button" onclick="stepMarginPct('edit', -1)" aria-label="Kurangi untung">−</button>
+              <input type="text" inputmode="decimal" autocomplete="off" id="edit-prod-margin-pct" placeholder="–" value="0"
+                aria-label="Untung (%)" oninput="onMarginInputChange('edit','pct')" />
+              <button type="button" onclick="stepMarginPct('edit', 1)" aria-label="Tambah untung">+</button>
             </div>
           </div>
-          <div id="edit-margin-rp-wrap" style="display:none;">
-            <label
-              style="font-size:10.5px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Untung
-              (Rp)</label>
-            <input type="text" inputmode="numeric" id="edit-prod-margin-rp" class="custom-input"
-              style="margin-bottom:0;" placeholder="0" value="0" oninput="onMarginInputChange('edit','rp')" />
+          <div class="price-margin-input" id="edit-margin-rp-wrap" style="display:none;">
+            <div class="price-field"><span>Rp</span>
+              <input type="text" inputmode="numeric" autocomplete="off" id="edit-prod-margin-rp" placeholder="–" value="0"
+                aria-label="Untung (Rp)" oninput="onMarginInputChange('edit','rp')" /></div>
           </div>
         </div>
-        <div>
-          <label
-            style="font-size:10.5px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:4px;">Harga
-            Jual (Rp)</label>
-          <input type="text" inputmode="numeric" class="custom-input" id="edit-prod-price" placeholder="Rp"
-            style="margin-bottom:0; font-weight:800;" oninput="onMarginInputChange('edit','price')" />
-        </div>
-        <div id="edit-prod-margin-summary"
-          style="font-size:10.5px; color:var(--brand-green); font-weight:700; margin-top:6px;"></div>
-        <div id="edit-prod-price-error"
-          style="display:none; margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.45); color:#f87171; font-size:10.5px;">
-        </div>
+        <div class="price-result" id="edit-prod-margin-summary"></div>
+        <div class="price-result is-loss" id="edit-prod-price-error" style="display:none;"></div>
       </div>
 
       <div
@@ -12431,6 +12423,7 @@
           errEl.innerHTML = 'Harga Beli, Harga Jual, Untung, dan Stok harus berupa <b>angka</b>.';
           errEl.style.display = 'block';
         }
+        if (sumEl) sumEl.innerHTML = '';
         return false;
       }
 
@@ -12447,21 +12440,18 @@
 
       const cost = parseInt(costRaw || '0', 10) || 0;
       const price = parseInt(priceRaw || '0', 10) || 0;
-      if (price > 0 && cost > 0 && price < cost) {
-        if (errEl) {
-          errEl.innerHTML = '⚠️ <b>Peringatan:</b> Harga Jual lebih rendah dari Harga Beli (rugi ' + fmtRp(cost - price) + '/pcs).';
-          errEl.style.display = 'block';
-        }
-      } else if (errEl) {
-        errEl.style.display = 'none';
-      }
+      if (errEl) errEl.style.display = 'none';
 
       if (sumEl) {
         const profit = price - cost;
-        const noCost = price > 0 && cost <= 0;
-        sumEl.style.color = noCost ? '#f59e0b' : 'var(--brand-green)';
-        if (noCost) sumEl.textContent = 'Isi Harga Beli dulu supaya untungnya bisa dihitung.';
-        else sumEl.textContent = price > 0 ? `Untung per item: ${fmtRp(profit)} (${((profit / cost) * 100).toFixed(1)}%)` : '';
+        const noCost = cost <= 0;
+        sumEl.classList.toggle('is-warn', noCost || profit === 0);
+        sumEl.classList.toggle('is-loss', !noCost && profit < 0);
+        if (price <= 0) sumEl.innerHTML = '';
+        else if (noCost) sumEl.innerHTML = 'Isi Harga Beli supaya untungnya bisa dihitung.';
+        else if (profit < 0) sumEl.innerHTML = `<b>Rugi ${fmtRp(-profit)}</b> per barang. Harga Jual lebih rendah dari Harga Beli.`;
+        else if (profit === 0) sumEl.innerHTML = 'Belum ada untung. Harga Jual sama dengan Harga Beli.';
+        else sumEl.innerHTML = `Untung <b>${fmtRp(profit)}</b> per barang (${((profit / cost) * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%)`;
       }
       return true;
     }
@@ -12540,6 +12530,12 @@
         const diff = Math.max(0, price - cost);
         if (rpEl) rpEl.value = String(diff);
         if (pctEl && cost > 0) pctEl.value = String(Math.round((diff / cost) * 1000) / 10);
+      }
+      // Rugi: kosongkan untung supaya tidak terbaca 0%
+      const nowPrice = parseInt(priceEl?.value || '0', 10) || 0;
+      if ((source === 'cost' || source === 'price') && nowPrice > 0 && nowPrice < cost) {
+        if (pctEl) pctEl.value = '';
+        if (rpEl) rpEl.value = '';
       }
       validateAllNumericInputs(ctx);
     }
