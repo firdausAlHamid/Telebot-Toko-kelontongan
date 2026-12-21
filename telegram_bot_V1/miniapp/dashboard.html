@@ -108,36 +108,47 @@
       gap: 10px;
     }
 
-    .header-meta {
+    .header-name {
       min-width: 0;
       flex: 1;
-      font-size: 11px;
-      color: var(--text-sub);
       display: flex;
       align-items: center;
-      gap: 5px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .header-meta-dot {
-      opacity: 0.45;
-      flex-shrink: 0;
-    }
-
-    .header-name {
-      font-size: 17.5px;
+      gap: 8px;
+      font-size: 17px;
       font-weight: 800;
       letter-spacing: -0.015em;
       color: var(--text-white);
-      line-height: 1.25;
-      margin-top: 4px;
-      margin-bottom: 10px;
+      line-height: 1.3;
+    }
+
+    #store-badge {
+      min-width: 0;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .mode-tag {
+      flex-shrink: 0;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    body.light-mode .mode-tag {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .role-pop-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+      padding: 3px 9px 6px;
     }
 
     .header-actions-row {
@@ -1591,115 +1602,6 @@
     }
 
     /* ── TAB 4: STOK & KELOLA PRODUK (Sesuai Gambar Referensi) ── */
-    /* ── RINGKASAN STOK PER KATEGORI (PROGRESS BAR 2D) ── */
-    .cat-stock-card-title {
-      font-size: 14px;
-      font-weight: 800;
-      margin-bottom: 14px;
-      color: #ffffff;
-      letter-spacing: -0.2px;
-    }
-
-    .cat-stock-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .cat-stock-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .cat-stock-name {
-      width: 84px;
-      min-width: 84px;
-      font-size: 13px;
-      font-weight: 700;
-      color: #f1f5f9;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .cat-stock-bar-track {
-      flex: 1;
-      height: 14px;
-      background: #182232;
-      border-radius: 9999px;
-      overflow: hidden;
-      position: relative;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
-    }
-
-    .cat-stock-bar-fill {
-      height: 100%;
-      border-radius: 9999px;
-      transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-
-    .cat-stock-count {
-      width: 80px;
-      min-width: 80px;
-      text-align: right;
-      font-size: 13px;
-      font-weight: 700;
-      color: #cbd5e1;
-    }
-
-    .cat-stock-more-wrapper {
-      overflow: hidden;
-      max-height: 0;
-      transition: max-height 0.35s ease;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .cat-stock-more-wrapper.open {
-      max-height: 420px;
-      overflow-y: auto;
-      margin-top: 12px;
-      padding-right: 4px;
-    }
-
-    .cat-stock-more-wrapper::-webkit-scrollbar {
-      width: 4px;
-    }
-
-    .cat-stock-more-wrapper::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.2);
-      border-radius: 4px;
-    }
-
-    .btn-cat-expand {
-      width: 100%;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      color: #94a3b8;
-      font-size: 12px;
-      font-weight: 700;
-      border-radius: 10px;
-      padding: 9px 12px;
-      margin-top: 12px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      font-family: var(--font-main);
-    }
-
-    .btn-cat-expand:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: #ffffff;
-      border-color: rgba(255, 255, 255, 0.2);
-    }
-
-    /* ── MODALS (QRIS, STRUK, KELOLA PRODUK) ── */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -3239,6 +3141,13 @@
     .stk-stat span { display: block; margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--text-sub); }
     .stk-card { padding: 14px; margin-bottom: 12px; border-radius: 16px; background: var(--surface-card); border: 1px solid var(--border-card); }
     .stk-card-title { margin-bottom: 10px; font-size: 14px; font-weight: 800; color: var(--text-white); }
+    .peak-head { display: flex; align-items: center; gap: 8px; margin: 0; list-style: none; cursor: pointer; }
+    .peak-head::-webkit-details-marker { display: none; }
+    .peak-head span:first-child { flex: 1; }
+    .peak-head svg { flex-shrink: 0; color: var(--text-sub); transition: transform 0.15s ease; }
+    details[open] > .peak-head svg { transform: rotate(180deg); }
+    .stk-add-btn { width: 100%; height: 44px; margin-bottom: 12px; border: none; border-radius: 12px; background: #16a34a; color: #ffffff; font-family: var(--font-main); font-size: 13.5px; font-weight: 800; cursor: pointer; }
+    .stk-add-btn:active { transform: scale(0.99); }
     .stk-add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .stk-add { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--border-card); background: var(--surface2); color: var(--text-white); font-family: var(--font-main); text-align: left; cursor: pointer; }
     .stk-add svg { margin-bottom: 6px; color: var(--brand-green); }
@@ -3382,10 +3291,6 @@
 
     body.light-mode .header-name {
       color: #1e293b;
-    }
-
-    body.light-mode .header-meta {
-      color: #475569;
     }
 
     body.light-mode .btn-customer-switch-pill {
@@ -4208,8 +4113,18 @@
     }
 
     .owner-sec-head {
-      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      list-style: none;
+      cursor: pointer;
     }
+
+    .owner-sec-head::-webkit-details-marker { display: none; }
+    .owner-sec-card[open] .owner-sec-head { margin-bottom: 12px; }
+    .owner-sec-chev { flex-shrink: 0; color: var(--text-sub); transition: transform 0.15s ease; }
+    .owner-sec-card[open] .owner-sec-chev { transform: rotate(180deg); }
 
     .owner-sec-title {
       font-size: 14.5px;
@@ -4895,34 +4810,6 @@
       background: #f1f5f9;
       border-color: rgba(15, 23, 42, 0.12);
       color: #dc2626;
-    }
-
-    body.light-mode .cat-stock-card-title {
-      color: #0f172a !important;
-    }
-
-    body.light-mode .cat-stock-name {
-      color: #0f172a;
-    }
-
-    body.light-mode .cat-stock-bar-track {
-      background: #e2e8f0;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
-    }
-
-    body.light-mode .cat-stock-count {
-      color: #475569;
-    }
-
-    body.light-mode .btn-cat-expand {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-      color: #475569;
-    }
-
-    body.light-mode .btn-cat-expand:hover {
-      background: #e2e8f0;
-      color: #0f172a;
     }
 
     body.light-mode .view-toggle-btn {
@@ -6425,38 +6312,6 @@
       cursor: pointer;
     }
 
-    .cat-modern-row {
-      padding: 8px 10px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    .cat-modern-top {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 6px;
-    }
-
-    .cat-modern-bar-track {
-      width: 100%;
-      height: 7px;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.07);
-      overflow: hidden;
-    }
-
-    body.light-mode .cat-modern-row {
-      background: #f8fafc;
-      border-color: rgba(15, 23, 42, 0.07);
-    }
-
-    body.light-mode .cat-modern-bar-track {
-      background: #e2e8f0;
-    }
-
     body.light-mode .btn-quick-restock {
       color: #0f172a;
       background: #f1f5f9;
@@ -6566,74 +6421,6 @@
     body.light-mode .report-subtab-btn.active {
       background: #16a34a;
       color: #ffffff;
-    }
-
-    /* ─── FOCUSED MINI-WEB MODE (?focused=1) ─── */
-    body.focused-mode .tabs-bar,
-    body.focused-mode .header-actions-row {
-      display: none !important;
-    }
-
-    .focused-banner-bar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 9px 14px;
-      background: var(--surface2);
-      border-bottom: 1px solid var(--border-card);
-    }
-
-    body.focused-mode .focused-banner-bar {
-      display: flex !important;
-    }
-
-    .focused-banner-title {
-      font-size: 12.5px;
-      font-weight: 800;
-      color: var(--text-white);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .btn-open-full-miniapp {
-      flex-shrink: 0;
-      padding: 6px 12px;
-      border-radius: 9999px;
-      border: 1px solid rgba(34, 197, 94, 0.35);
-      background: rgba(34, 197, 94, 0.14);
-      color: #4ade80;
-      font-family: var(--font-main);
-      font-size: 11.5px;
-      font-weight: 800;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background 0.15s ease;
-    }
-
-    .btn-open-full-miniapp:hover {
-      background: #16a34a;
-      color: #ffffff;
-      border-color: #16a34a;
-    }
-
-    body.light-mode .focused-banner-bar {
-      background: #f1f5f9;
-    }
-
-    body.light-mode .focused-banner-title {
-      color: #0f172a;
-    }
-
-    body.light-mode .btn-open-full-miniapp {
-      background: #dcfce7;
-      color: #15803d;
-      border-color: #86efac;
     }
 
     /* ─── DAFTAR BARANG & BARANG MASUK ─── */
@@ -6785,12 +6572,9 @@
   <!-- ── Top Header Seragam (Meta di Atas Nama + Simulasi Penuh) ── -->
   <header class="header">
     <div class="header-top-row">
-      <div class="header-meta">
+      <div class="header-name">
         <span id="store-badge">Toko Ciamis</span>
-        <span class="header-meta-dot">·</span>
-        <span id="current-role-pill">Kasir</span>
-        <span class="header-meta-dot">·</span>
-        <span id="clock-display">00:00 WIB</span>
+        <span id="data-mode-tag" class="mode-tag" style="display:none;">Simulasi</span>
       </div>
       <!-- Switch Panduan & Mode Terang / Gelap -->
       <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
@@ -6813,20 +6597,11 @@
       </div>
     </div>
 
-    <div class="header-name" id="user-greeting">Halo, Kasir!</div>
-
-    <!-- ── Mode Data Switcher (Seragam di semua role) ── -->
-    <div class="mode-seg-control" id="data-mode-bar">
-      <button type="button" class="mode-seg-btn active" id="btn-mode-simulasi"
-        onclick="switchDataMode('simulasi')">Simulasi</button>
-      <button type="button" class="mode-seg-btn" id="btn-mode-asli" onclick="switchDataMode('asli')">Toko Asli</button>
-    </div>
-
     <div class="header-actions-row">
       <!-- Pemilih Tampilan Role & Mode Pembeli -->
       <div class="role-picker-wrap" id="role-picker-wrap">
         <button type="button" class="btn-role-picker" id="btn-role-picker" onclick="toggleRolePopover(event)"
-          title="Pilih tampilan Kasir, Owner, atau Pembeli">
+          title="Pilih tampilan dan data yang dipakai">
           <span class="role-dot" id="role-picker-dot"></span>
           <span id="role-picker-label">Kasir</span>
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -6836,7 +6611,7 @@
         </button>
 
         <div class="role-popover" id="role-switch-popover">
-          <div class="role-pop-note" id="role-popover-account-note">Akun terdaftar: Kasir</div>
+          <div class="role-pop-note" id="role-popover-account-note">Akun Kasir</div>
 
           <button type="button" class="role-pop-item" id="btn-role-kasir" data-role-target="kasir"
             onclick="setStaffPreviewRole('kasir'); closeRolePopover();">
@@ -6868,6 +6643,15 @@
             </div>
             <span style="font-size:12px; color:var(--text-sub); font-weight:700;">↗</span>
           </a>
+
+          <div class="role-pop-divider"></div>
+          <div class="role-pop-label">Data yang dipakai</div>
+          <div class="mode-seg-control" id="data-mode-bar">
+            <button type="button" class="mode-seg-btn active" id="btn-mode-simulasi"
+              onclick="switchDataMode('simulasi'); closeRolePopover();">Simulasi</button>
+            <button type="button" class="mode-seg-btn" id="btn-mode-asli"
+              onclick="switchDataMode('asli'); closeRolePopover();">Toko Asli</button>
+          </div>
         </div>
       </div>
 
@@ -6882,12 +6666,6 @@
       </button>
     </div>
   </header>
-
-  <!-- ── Focused Mini-Web Bar (?focused=1) ── -->
-  <div id="focused-mode-bar" class="focused-banner-bar" style="display:none;">
-    <span class="focused-banner-title" id="focused-mode-label">Menu Fokus</span>
-    <button type="button" class="btn-open-full-miniapp" onclick="openFullMiniApp()">← Semua Menu</button>
-  </div>
 
   <!-- ── Navigation Tabs (Rapi & Scrollable Halus Tanpa Icon) ── -->
   <nav class="tabs-bar">
@@ -7088,8 +6866,6 @@
           &amp; Laris</button>
         <button type="button" class="report-subtab-btn" data-report-sub="siklus"
           onclick="switchReportSubTab('siklus')">Jadwal &amp; Restok</button>
-        <button type="button" class="report-subtab-btn" data-report-sub="jamsibuk"
-          onclick="switchReportSubTab('jamsibuk')">Jam Ramai</button>
       </div>
 
       <div class="report-sub-intro" id="report-sub-desc">
@@ -7177,10 +6953,6 @@
 
       <!-- SUB-TAB: TITIPAN (KONSINYASI) -->
       <div class="report-subpane" id="report-sub-titipan">
-        <div style="margin-bottom:8px;">
-          <button type="button" class="sku-act-btn" onclick="switchReportSubTab('keuangan')"
-            style="padding:5px 11px; font-size:11.5px;">← Kembali ke Keuangan</button>
-        </div>
         <div class="ledger-section" style="margin-top:0;">
           <div class="ledger-section-title" style="margin-bottom:10px;">
             <span>Barang Titipan</span>
@@ -7201,10 +6973,6 @@
 
       <!-- SUB-TAB 2: STOK & LARIS -->
       <div class="report-subpane" id="report-sub-sku">
-        <div style="margin-bottom:8px;">
-          <button type="button" class="sku-act-btn" onclick="switchReportSubTab('keuangan')"
-            style="padding:5px 11px; font-size:11.5px;">← Kembali ke Keuangan</button>
-        </div>
         <div class="ledger-section" style="margin-top:0;">
           <div class="ledger-section-title" style="margin-bottom:10px;">
             <span id="var-c-sku-title">Stok &amp; Penjualan</span>
@@ -7252,25 +7020,13 @@
 
       <!-- SUB-TAB 3: JADWAL & RESTOK -->
       <div class="report-subpane" id="report-sub-siklus">
-        <div style="margin-bottom:8px;">
-          <button type="button" class="sku-act-btn" onclick="switchReportSubTab('keuangan')"
-            style="padding:5px 11px; font-size:11.5px;">← Kembali ke Keuangan</button>
-        </div>
-        <div id="seasonal-analytics-container" style="margin-top:4px;"></div>
-      </div>
-
-      <!-- SUB-TAB 4: JAM RAMAI -->
-      <div class="report-subpane" id="report-sub-jamsibuk">
-        <div style="margin-bottom:8px;">
-          <button type="button" class="sku-act-btn" onclick="switchReportSubTab('keuangan')"
-            style="padding:5px 11px; font-size:11.5px;">← Kembali ke Keuangan</button>
-        </div>
-        <div class="ledger-section" id="peak-hours-section" style="margin-top:0;">
-          <div class="ledger-section-title">
-            <span>Jam Ramai Toko</span>
+        <details class="ledger-section" id="peak-hours-section" style="margin-top:0;" ontoggle="if (this.open) loadPeakHoursChart()">
+          <summary class="ledger-section-title peak-head">
+            <span>Jam Ramai</span>
             <span style="font-size:11px; font-weight:700; color:var(--brand-green);"
               id="peak-hour-badge">Memuat...</span>
-          </div>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </summary>
 
           <div style="position:relative; height:240px; margin-top:12px; width:100%;">
             <canvas id="peak-hours-canvas"></canvas>
@@ -7279,7 +7035,8 @@
             style="font-size:11.5px; color:var(--text-sub); margin-top:10px; line-height:1.5; padding:10px 12px; background:rgba(255,255,255,0.03); border:1px solid var(--border-card); border-radius:8px;">
             Memuat grafik...
           </div>
-        </div>
+        </details>
+        <div id="seasonal-analytics-container" style="margin-top:12px;"></div>
       </div>
     </div>
 
@@ -7294,23 +7051,7 @@
           <b id="stk-incomplete">0</b><span>Tanpa Harga Beli</span></button>
       </div>
 
-      <div class="stk-card">
-        <div class="stk-card-title">Tambah Barang</div>
-        <div class="stk-add-grid">
-          <button type="button" class="stk-add is-main" onclick="openBulkAddModal()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11M3 12h11M3 18h7M18 14v6M15 17h6"></path></svg>
-            <b>Banyak Sekaligus</b><small>Isi beberapa barang, simpan sekali</small></button>
-          <button type="button" class="stk-add" onclick="openAddProductModal()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
-            <b>Satu Barang</b><small>Lengkap dengan foto dan titipan</small></button>
-          <button type="button" class="stk-add" onclick="openOcrPhotoModal()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-            <b>Foto Catatan</b><small>Dibaca otomatis oleh AI</small></button>
-          <button type="button" class="stk-add" onclick="openSpreadsheetModal()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path></svg>
-            <b>File Excel</b><small>Unggah dari .xlsx atau .csv</small></button>
-        </div>
-      </div>
+      <button type="button" class="stk-add-btn" onclick="toggleStockAddMenu(true)">+ Tambah Barang</button>
 
       <!-- Daftar Stok Kritis / Habis + Tambah Stok Langsung -->
       <div class="low-stock-card" id="low-stock-alert-card" style="display:none;">
@@ -7328,7 +7069,7 @@
           <span id="sku-directory-count" style="font-size:11px; font-weight:700; color:var(--text-sub);"></span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 125px; gap:8px; margin-bottom:6px;">
-          <input type="text" id="sku-table-search" class="pos-search-box" style="margin-bottom:0;"
+          <input type="text" id="sku-table-search" class="pos-search-box" style="margin-bottom:0; padding-left:14px;"
             placeholder="Cari barang..." oninput="renderSkuDirectoryTable()" />
           <select id="sku-table-cat-filter" class="pa-sort-select" style="width:100%;" aria-label="Kategori"
             onchange="renderSkuDirectoryTable()">
@@ -7338,19 +7079,8 @@
         <div id="sku-directory-tbody"><div class="tp-empty">Memuat daftar barang...</div></div>
       </div>
 
-      <!-- Ringkasan per Kategori (Modern Progress List) -->
-      <div class="stat-card" style="padding:16px 18px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px;">
-          <div class="cat-stock-card-title" style="margin-bottom:0;">Ringkasan per Kategori</div>
-          <span id="cat-total-stock-pill" style="font-size:11px; font-weight:700; color:var(--brand-green);"></span>
-        </div>
-        <div id="category-stock-list-container">
-          <div class="pa-skeleton" style="height:120px;">Memuat ringkasan kategori...</div>
-        </div>
-      </div>
-
       <!-- Barang masuk -->
-      <div class="stk-card" id="stock-logs-card" style="margin-top:12px;">
+      <div class="stk-card" id="stock-logs-card">
         <div class="stk-card-title">Barang Masuk</div>
         <div id="stock-logs-list"><div class="tp-empty">Memuat catatan barang masuk...</div></div>
       </div>
@@ -7405,11 +7135,15 @@
       <div id="kasir-members-list">Memuat daftar kasir...</div>
 
       <!-- Panel Akun Owner: Pemulihan Darurat & Pindah Perangkat -->
-      <div class="owner-sec-card">
-        <div class="owner-sec-head">
+      <details class="owner-sec-card">
+        <summary class="owner-sec-head">
+          <div>
           <div class="owner-sec-title">Akun &amp; Keamanan Owner</div>
           <div class="owner-sec-sub">Cadangan akses darurat jika HP hilang atau pemindahan perangkat.</div>
-        </div>
+          </div>
+          <svg class="owner-sec-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </summary>
 
         <div id="owner-preview-lock-note" class="owner-preview-banner">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -7467,7 +7201,7 @@
             </button>
           </div>
         </div>
-      </div>
+      </details>
     </div>
 
     <!-- Modal Peringatan Hapus Role Owner Sendiri ("KONFIRMASI") -->
@@ -8375,6 +8109,29 @@
   </div>
 
   <!-- ── MODAL TAMBAH BANYAK BARANG ── -->
+  <div class="modal-overlay" id="stock-add-menu">
+    <div class="modal-card" style="text-align:left; max-width:400px; padding:18px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="font-size:16px; font-weight:800; color:var(--text-white); margin:0;">Tambah Barang</h3>
+        <button type="button" class="btn-close-x" onclick="toggleStockAddMenu(false)" aria-label="Tutup">✕</button>
+      </div>
+      <div class="stk-add-grid">
+        <button type="button" class="stk-add is-main" onclick="toggleStockAddMenu(false); openBulkAddModal()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11M3 12h11M3 18h7M18 14v6M15 17h6"></path></svg>
+          <b>Banyak Sekaligus</b><small>Isi beberapa barang, simpan sekali</small></button>
+        <button type="button" class="stk-add" onclick="toggleStockAddMenu(false); openAddProductModal()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          <b>Satu Barang</b><small>Lengkap dengan foto dan titipan</small></button>
+        <button type="button" class="stk-add" onclick="toggleStockAddMenu(false); openOcrPhotoModal()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+          <b>Foto Catatan</b><small>Dibaca otomatis oleh AI</small></button>
+        <button type="button" class="stk-add" onclick="toggleStockAddMenu(false); openSpreadsheetModal()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path></svg>
+          <b>File Excel</b><small>Unggah dari .xlsx atau .csv</small></button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="bulk-add-modal">
     <div class="modal-card has-sticky-head" style="text-align:left; max-width:460px; padding:18px;">
       <div class="modal-sticky-head">
@@ -8812,6 +8569,9 @@
         btnAsli.classList.toggle('active', currentDataMode === 'asli');
       }
 
+      const modeTag = document.getElementById('data-mode-tag');
+      if (modeTag) modeTag.style.display = currentDataMode === 'simulasi' ? '' : 'none';
+
       if (typeof renderAsliSetupGuide === 'function') {
         renderAsliSetupGuide();
       }
@@ -8825,7 +8585,6 @@
           loadDashboardData(),
           loadRecentPosTransactions(),
           loadOnlineOrders(),
-          loadStockChart(),
           loadTopProducts(),
           loadProductAnalyticsList(),
           loadFinancialLedger(),
@@ -9313,19 +9072,6 @@
     }
 
     function fmtRp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
-
-    function startRealTimeClock() {
-      const clockEl = document.getElementById('clock-display');
-      if (!clockEl) return;
-      function tick() {
-        const now = new Date();
-        const hours = String(now.getHours()).padStart(2, '0');
-        const minutes = String(now.getMinutes()).padStart(2, '0');
-        clockEl.textContent = `${hours}:${minutes} WIB`;
-      }
-      tick();
-      setInterval(tick, 10000);
-    }
 
     function makeScrollableHorizontal(el) {
       if (!el) return;
@@ -10237,7 +9983,6 @@
         return;
       }
 
-      startRealTimeClock();
       updatePosImageModeUI();
       setupTabNavigation();
       makeScrollableHorizontal(document.querySelector('.tabs-bar'));
@@ -10249,7 +9994,6 @@
       const rawTabParam = urlParams.get('tab');
       const subParam = urlParams.get('sub');
       const actionParam = urlParams.get('action');
-      const isFocusedMode = urlParams.get('focused') === '1' && Boolean(rawTabParam || actionParam);
 
       const TAB_ALIAS_MAP = {
         analisis: 'ringkasan',
@@ -10259,64 +10003,12 @@
       };
       const targetTab = TAB_ALIAS_MAP[rawTabParam] || rawTabParam || (actionParam ? 'stok' : 'pos');
 
-      const FOCUSED_TITLES = {
-        pos: 'Kasir POS',
-        pesanan: 'Daftar Pesanan',
-        chat: 'Chat Pelanggan',
-        stok: actionParam === 'ocr' ? 'Tambah via Foto' : (actionParam === 'excel' ? 'Spreadsheet Excel' : 'Kelola Stok'),
-        kasir: 'Kelola Kasir',
-        ringkasan: subParam === 'siklus' ? 'Jadwal & Restok' : 'Laporan Toko'
+      const showTab = tab => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === `tab-${tab}`));
       };
-
-      if (isFocusedMode) {
-        document.body.classList.add('focused-mode');
-        const focusLbl = document.getElementById('focused-mode-label');
-        if (focusLbl) focusLbl.textContent = FOCUSED_TITLES[targetTab] || 'Menu Mini App';
-
-        // Aktifkan tab target langsung sebelum fetch sehingga tidak menunggu modul lain
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-        document.querySelector(`.tab-btn[data-tab="${targetTab}"]`)?.classList.add('active');
-        document.getElementById(`tab-${targetTab}`)?.classList.add('active');
-        if (targetTab === 'ringkasan' && subParam) {
-          switchReportSubTab(subParam);
-        }
-
-        // Hanya muat API yang benar-benar diperlukan di mode fokus ini
-        try { await loadDashboardData(); } catch (e) { console.error('loadDashboardData failed:', e); }
-
-        if (targetTab === 'stok') {
-          try { await loadDbCategories(); } catch (e) { console.error('loadDbCategories failed:', e); }
-          try { await loadPosCatalog(); } catch (e) { console.error('loadPosCatalog failed:', e); }
-          try { await loadStockChart(); } catch (e) { console.error('loadStockChart failed:', e); }
-          try { await loadStockLogs(); } catch (e) { console.error('loadStockLogs failed:', e); }
-          if (actionParam === 'ocr') openOcrPhotoModal();
-          else if (actionParam === 'excel') openSpreadsheetModal();
-        } else if (targetTab === 'ringkasan') {
-          try {
-            await Promise.allSettled([
-              loadFinancialLedger(),
-              loadProductAnalyticsList(),
-              loadSeasonalAnalytics(),
-              loadStoreScheduleData(),
-              loadPeakHoursChart(),
-              loadConsignmentReport()
-            ]);
-            renderVariantC();
-          } catch (e) { console.error('ringkasan load failed:', e); }
-        } else if (targetTab === 'pesanan') {
-          try { await loadOnlineOrders(); } catch (e) { console.error('loadOnlineOrders failed:', e); }
-        } else if (targetTab === 'chat') {
-          try { await loadKasirChatThreads(); startKasirChatPoll(); } catch (e) { console.error('loadKasirChatThreads failed:', e); }
-        } else if (targetTab === 'kasir') {
-          try { await loadKasirList(); } catch (e) { console.error('loadKasirList failed:', e); }
-        } else {
-          try { await loadDbCategories(); } catch (e) { }
-          try { await loadPosCatalog(); } catch (e) { }
-          try { await loadRecentPosTransactions(); } catch (e) { }
-        }
-        return;
-      }
+      // Tab Kelola Kasir menunggu peran akun diketahui dulu
+      if (targetTab !== 'pos' && targetTab !== 'kasir' && document.getElementById(`tab-${targetTab}`)) showTab(targetTab);
 
       // Full Mini App mode: load primary catalog & dashboard in parallel, then background tabs in parallel
       await Promise.allSettled([
@@ -10337,17 +10029,18 @@
         loadConsignmentReport()
       ]);
       setInterval(() => {
-        if (document.body.classList.contains('focused-mode')) return;
         const chatTabActive = document.getElementById('tab-chat')?.classList.contains('active');
         if (!chatTabActive) loadKasirChatThreads();
       }, 8000);
 
-      if (rawTabParam) {
+      if (rawTabParam || actionParam) {
         const targetTabBtn = document.querySelector(`.tab-btn[data-tab="${targetTab}"]`);
-        if (targetTabBtn) targetTabBtn.click();
+        // Lewati kalau pengguna sudah pindah tab selagi memuat, atau tab itu bukan haknya
+        const stillThere = targetTab === 'kasir' || targetTabBtn?.classList.contains('active');
+        if (targetTabBtn && stillThere && targetTabBtn.style.display !== 'none') targetTabBtn.click();
       }
       if (targetTab === 'ringkasan' && subParam) {
-        switchReportSubTab(subParam);
+        switchReportSubTab(subParam === 'jamsibuk' ? 'siklus' : subParam);
       }
       if (actionParam === 'ocr') {
         openOcrPhotoModal();
@@ -10356,17 +10049,11 @@
       }
     });
 
-    function openFullMiniApp() {
-      // Arahkan langsung ke Mini App Dashboard utuh (bukan mode pecahan)
-      window.location.href = 'dashboard.html';
-    }
-
     const REPORT_SUB_DESCRIPTIONS = {
       keuangan: 'Unduh laporan Excel dan cek ringkasan omzet serta perkiraan laba toko.',
       titipan: 'Barang milik orang lain yang dijual di toko. Setelah laku, uangnya disetor ke penitip sebesar Harga Beli.',
       sku: 'Lihat barang paling laku, sisa stok, dan perkiraan berapa hari stok akan habis. Ketuk baris barang untuk detail.',
-      siklus: 'Bandingkan omzet masa ramai vs libur serta lihat saran barang yang perlu ditambah atau dikurangi stoknya.',
-      jamsibuk: 'Lihat jam paling ramai pembeli dalam 30 hari terakhir untuk membantu atur jam jaga kasir.'
+      siklus: 'Bandingkan omzet masa ramai vs libur serta lihat saran barang yang perlu ditambah atau dikurangi stoknya.'
     };
 
     function switchReportSubTab(subKey) {
@@ -10385,15 +10072,6 @@
         descEl.textContent = REPORT_SUB_DESCRIPTIONS[subKey];
       }
       if (subKey === 'titipan') loadConsignmentReport();
-      if (subKey === 'jamsibuk') {
-        setTimeout(() => {
-          if (typeof peakHoursChart !== 'undefined' && peakHoursChart && typeof peakHoursChart.resize === 'function') {
-            peakHoursChart.resize();
-          } else {
-            loadPeakHoursChart();
-          }
-        }, 40);
-      }
     }
 
     // Data dimuat ulang otomatis saat tab dibuka atau saat kembali ke aplikasi
@@ -10414,7 +10092,6 @@
       if (tab === 'stok') {
         loadPosCatalog();
         loadDashboardData();
-        loadStockChart();
         loadStockLogs();
       }
       if (tab === 'kasir') loadKasirList();
@@ -10997,6 +10674,10 @@
     let bulkRowSeq = 0;
     let bulkSaving = false;
     const normName = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+    function toggleStockAddMenu(open) {
+      document.getElementById('stock-add-menu').classList.toggle('active', open);
+    }
 
     function openBulkAddModal() {
       if (!bulkRows.length) for (let i = 0; i < 3; i++) addBulkRow(false);
@@ -11951,19 +11632,10 @@
         realRole = data.real_role || data.role || 'kasir';
         const effectiveRole = data.role || realRole;
 
-        const curRolePill = document.getElementById('current-role-pill');
-        if (curRolePill) {
-          if (realRole === 'owner') {
-            curRolePill.textContent = (effectiveRole !== realRole) ? 'Owner (Kasir)' : 'Owner';
-          } else {
-            curRolePill.textContent = (effectiveRole !== realRole) ? 'Kasir (Owner)' : 'Kasir';
-          }
-        }
         const popNote = document.getElementById('role-popover-account-note');
         if (popNote) {
-          popNote.textContent = (realRole === 'owner')
-            ? 'Akun terdaftar: Owner'
-            : 'Akun terdaftar: Kasir';
+          const account = `Akun ${realRole === 'owner' ? 'Owner' : 'Kasir'}`;
+          popNote.textContent = data.full_name ? `${data.full_name} · ${account}` : account;
         }
         updateRoleSegmentedUI(effectiveRole);
 
@@ -11979,8 +11651,6 @@
           el.style.opacity = isTrueOwner ? '1' : '0.45';
           el.style.cursor = isTrueOwner ? 'pointer' : 'not-allowed';
         });
-
-        if (data.full_name) document.getElementById('user-greeting').textContent = `Halo, ${data.full_name}!`;
 
         currentRole = effectiveRole;
         if (typeof loadStoreRequests === 'function') loadStoreRequests();
@@ -12060,43 +11730,6 @@
       } catch (e) { }
     }
 
-    // ── Palet Warna Kategori (Matte Modern, Tanpa Neon) ──
-    const CAT_GRADIENTS = {
-      'Sembako': '#16a34a',
-      'Minuman': '#0d9488',
-      'Makanan': '#2563eb',
-      'Rokok': '#4f46e5',
-      'Kebersihan': '#0284c7',
-      'Obat & Mandi': '#64748b'
-    };
-    const FALLBACK_GRADIENTS = [
-      '#16a34a',
-      '#0d9488',
-      '#2563eb',
-      '#4f46e5',
-      '#64748b',
-      '#d97706',
-      '#475569'
-    ];
-
-    let allCatStockData = [];
-    let isAllCatsExpanded = false;
-
-    function toggleAllCategoryStock() {
-      isAllCatsExpanded = !isAllCatsExpanded;
-      const moreWrap = document.getElementById('cat-stock-more-wrapper');
-      const label = document.getElementById('cat-expand-label');
-
-      if (moreWrap) {
-        moreWrap.classList.toggle('open', isAllCatsExpanded);
-      }
-      if (label) {
-        label.textContent = isAllCatsExpanded
-          ? `▴ Sembunyikan (Tampilkan 4 Teratas)`
-          : `▾ Tampilkan Semua (${allCatStockData.length} Kategori)`;
-      }
-    }
-
     function renderLowStockAlertCard(items) {
       const card = document.getElementById('low-stock-alert-card');
       const listEl = document.getElementById('low-stock-items-list');
@@ -12145,77 +11778,12 @@
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.success) {
           showToast(data.message || `Stok bertambah +${addQty}.`);
-          await Promise.allSettled([loadDashboardData(), loadStockChart(), loadPosCatalog()]);
+          await Promise.allSettled([loadDashboardData(), loadPosCatalog()]);
         } else {
           showToast(data.detail || 'Gagal menambah stok.');
         }
       } catch (e) {
         showToast('Gagal terhubung ke server.');
-      }
-    }
-
-    async function loadStockChart() {
-      const container = document.getElementById('category-stock-list-container');
-      const totalPill = document.getElementById('cat-total-stock-pill');
-      if (!container) return;
-      try {
-        const res = await fetch(`${API_BASE}/api/mini/stock-summary?tenant_id=${activeTenantId}`, { headers });
-        const data = await res.json();
-        allCatStockData = data || [];
-
-        if (!data || !data.length) {
-          if (totalPill) totalPill.textContent = '';
-          container.innerHTML = `<div style="text-align:center; color:var(--text-dim); padding:20px; font-size:12px;">Belum ada data stok kategori.</div>`;
-          return;
-        }
-
-        const totalAllStock = data.reduce((s, d) => s + (Number(d.total_stock) || 0), 0);
-        if (totalPill) totalPill.textContent = `${totalAllStock.toLocaleString('id-ID')} pcs · ${data.length} kategori`;
-        const maxStock = Math.max(...data.map(d => Number(d.total_stock) || 0), 1);
-
-        const renderRow = (d, idx) => {
-          const val = Number(d.total_stock) || 0;
-          const pct = Math.max(8, Math.min(100, Math.round((val / maxStock) * 100)));
-          const share = totalAllStock > 0 ? Math.round((val / totalAllStock) * 100) : 0;
-          const grad = CAT_GRADIENTS[d.category] || FALLBACK_GRADIENTS[idx % FALLBACK_GRADIENTS.length];
-          return `
-            <div class="cat-modern-row">
-              <div class="cat-modern-top">
-                <div style="min-width:0;">
-                  <span style="font-size:13px; font-weight:700; color:var(--text-white);">${escHtml(d.category)}</span>
-                  <span style="font-size:11px; color:var(--text-sub); margin-left:6px;">${d.product_count || 0} produk</span>
-                </div>
-                <div style="flex-shrink:0; font-size:12.5px; font-weight:800; color:var(--text-white);">
-                  ${val.toLocaleString('id-ID')} <span style="font-size:10.5px; font-weight:600; color:var(--text-sub);">(${share}%)</span>
-                </div>
-              </div>
-              <div class="cat-modern-bar-track">
-                <div class="cat-stock-bar-fill" style="width:${pct}%; background:${grad};"></div>
-              </div>
-            </div>
-          `;
-        };
-
-        const initialLimit = 4;
-        const topCats = data.slice(0, initialLimit);
-        const remainingCats = data.slice(initialLimit);
-
-        let html = `<div class="cat-stock-list">${topCats.map((d, i) => renderRow(d, i)).join('')}</div>`;
-
-        if (remainingCats.length > 0) {
-          html += `
-            <div class="cat-stock-more-wrapper ${isAllCatsExpanded ? 'open' : ''}" id="cat-stock-more-wrapper">
-              ${remainingCats.map((d, i) => renderRow(d, i + initialLimit)).join('')}
-            </div>
-            <button type="button" id="btn-toggle-all-cats" class="btn-cat-expand" onclick="toggleAllCategoryStock()">
-              <span id="cat-expand-label">${isAllCatsExpanded ? '▴ Sembunyikan (Tampilkan 4 Teratas)' : `▾ Tampilkan Semua (${data.length} Kategori)`}</span>
-            </button>
-          `;
-        }
-
-        container.innerHTML = html;
-      } catch (e) {
-        container.innerHTML = `<div style="text-align:center; color:#f87171; padding:20px; font-size:12px;">Gagal memuat ringkasan kategori.</div>`;
       }
     }
 
@@ -15940,10 +15508,6 @@
           return;
         }
       }
-      if (document.body.classList.contains('focused-mode')) {
-        openFullMiniApp();
-        return;
-      }
       const posBtn = document.querySelector('.tab-btn[data-tab="pos"]');
       const activeTab = document.querySelector('.tab-btn.active')?.dataset?.tab;
       if (activeTab && activeTab !== 'pos' && posBtn) {
@@ -15961,8 +15525,7 @@
         const chatThread = document.getElementById('kasir-chat-thread-view');
         const inChatThread = Boolean(chatThread && chatThread.style.display !== 'none');
         const activeTab = document.querySelector('.tab-btn.active')?.dataset?.tab;
-        const inFocused = document.body.classList.contains('focused-mode');
-        const needBack = Boolean(hasModal || paOpen || inChatThread || inFocused || (activeTab && activeTab !== 'pos'));
+        const needBack = Boolean(hasModal || paOpen || inChatThread || (activeTab && activeTab !== 'pos'));
         if (needBack === _lastTgBackState) return;
         _lastTgBackState = needBack;
         if (needBack) tg.BackButton.show();

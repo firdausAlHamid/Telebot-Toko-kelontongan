@@ -427,10 +427,10 @@ async def _show_tg_miniweb_menu(query, user_id: int):
     urls = get_miniapp_urls()
     kb_rows = []
     pairs = [
-        ("📋 Pesanan Saja", urls["pesanan"], "📦 Stok Saja", urls["stok"]),
+        ("📋 Pesanan", urls["pesanan"], "📦 Kelola Stok", urls["stok"]),
         ("📷 Foto Catatan", urls["stok_foto"], "📊 Excel Stok", urls["stok_excel"]),
-        ("📈 Laporan Saja", urls["laporan"], "📅 Jadwal Toko", urls["jadwal"]),
-        ("💬 Chat Saja", urls["chat"], "💻 Aplikasi Utuh", urls["dashboard"]),
+        ("📈 Laporan", urls["laporan"], "📅 Jadwal & Restok", urls["jadwal"]),
+        ("💬 Chat", urls["chat"], "💻 Aplikasi Utuh", urls["dashboard"]),
     ]
     for l1, u1, l2, u2 in pairs:
         row = []
@@ -447,8 +447,8 @@ async def _show_tg_miniweb_menu(query, user_id: int):
     kb_rows.append([InlineKeyboardButton("⬅️ Menu Utama", callback_data="main_menu")])
 
     await query.edit_message_text(
-        "🧩 <b>Mini-Web Khusus Fitur (Loading Cepat)</b>\n"
-        "Setiap tombol hanya membuka satu fitur khusus agar ringan dan cepat dibuka:",
+        "🧩 <b>Buka Menu Tertentu</b>\n"
+        "Setiap tombol membuka aplikasi langsung di menu yang dipilih:",
         parse_mode="HTML",
         reply_markup=InlineKeyboardMarkup(kb_rows),
     )
