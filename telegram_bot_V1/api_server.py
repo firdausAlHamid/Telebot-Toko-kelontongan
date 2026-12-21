@@ -6547,6 +6547,7 @@ async def mini_stock_logs(
             "sku": prod.sku or "-",
             "item_name": prod.item_name,
             "quantity": mov.quantity,
+            "is_void": (mov.reference or "").startswith("VOID-"),
         })
 
     db.close()
