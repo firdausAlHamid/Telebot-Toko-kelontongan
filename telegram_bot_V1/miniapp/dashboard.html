@@ -3268,6 +3268,14 @@
       color: #0f172a;
     }
 
+    /* ── Barang baru saat transaksi ── */
+    .pos-stock-pill.is-draft { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
+    body.light-mode .pos-stock-pill.is-draft { background: #fef3c7; color: #b45309; }
+    .draft-strip { width: 100%; display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; margin-bottom: 10px; border-radius: 12px; border: 1px solid rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.12); color: #fbbf24; font-family: var(--font-main); font-size: 12.5px; font-weight: 700; text-align: left; cursor: pointer; }
+    .draft-strip.visible { display: flex; }
+    body.light-mode .draft-strip { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+    .quick-new-card { grid-column: 1 / -1; width: 100%; padding: 13px; border-radius: 14px; border: 1px dashed rgba(34, 197, 94, 0.55); background: transparent; color: var(--brand-green); font-family: var(--font-main); font-size: 13px; font-weight: 700; cursor: pointer; overflow-wrap: anywhere; }
+
     /* ── Titipan (konsinyasi) ── */
     .tp-hero { background: var(--surface2); border: 1px solid var(--border-card); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
     .tp-label { font-size: 11.5px; font-weight: 700; color: var(--text-sub); }
@@ -7056,13 +7064,19 @@
             <span style="font-size:12.5px; color:var(--text-white); font-weight:800;">Katalog</span>
             <span id="pos-catalog-count" style="font-size:11px; color:var(--text-sub); font-weight:600;"></span>
           </div>
+          <div style="display:flex; gap:6px;">
+          <button type="button" class="view-toggle-btn" onclick="openQuickProductModal()"
+            title="Jual barang yang belum ada di katalog"
+            style="padding:5px 10px; font-size:11.5px; font-weight:700;">+ Barang Baru</button>
           <button class="view-toggle-btn" id="btn-toggle-img-mode" onclick="togglePosImageMode()"
             title="Nyalakan / Matikan Gambar Produk"
             style="gap:6px; padding:5px 10px; font-size:11.5px; font-weight:700;">
             <span id="img-mode-icon" style="display:inline-flex; align-items:center;"></span>
             <span>Foto</span>
           </button>
+          </div>
         </div>
+        <button type="button" class="draft-strip" onclick="openDraftListModal()"></button>
 
         <!-- Product Selector Grid -->
         <div class="pos-prod-grid" id="pos-prod-grid"></div>
@@ -7394,6 +7408,7 @@
 
     <!-- ════ TAB 4: STOK & KELOLA PRODUK ════ -->
     <div class="tab-content" id="tab-stok">
+      <button type="button" class="draft-strip" onclick="openDraftListModal()"></button>
       <!-- Toolbar Tombol Aksi (Sesuai Gambar 2) -->
       <div class="stock-action-grid">
         <button type="button" class="btn-stock-ai-scan" onclick="openOcrPhotoModal()">
@@ -8203,6 +8218,7 @@
       </div>
 
       <input type="hidden" id="edit-prod-id" value="" />
+      <div class="tp-warn" id="edit-prod-draft-note" style="display:none;">Barang ini ditambahkan saat transaksi. Isi <b>Harga Beli</b> dan <b>Stok Fisik</b> yang ada di toko sekarang. Setelah itu barangnya tampil di halaman pelanggan.</div>
 
       <!-- Foto & Avatar Preview -->
       <div
@@ -8540,6 +8556,46 @@
       <div data-sup-pane="payments"></div>
       <div data-sup-pane="products" style="display:none;"></div>
       <div data-sup-pane="logs" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- ── MODAL JUAL BARANG BARU ── -->
+  <div class="modal-overlay" id="quick-prod-modal">
+    <div class="modal-card has-sticky-head" style="text-align:left; max-width:380px; padding:18px;">
+      <div class="modal-sticky-head">
+        <h3 style="font-size:16px; font-weight:800; color:var(--text-white); margin:0;">Jual Barang Baru</h3>
+        <button type="button" class="btn-close-x" onclick="closeQuickProductModal()" aria-label="Tutup">✕</button>
+      </div>
+      <div class="tp-sub" style="font-size:12px; margin:0 0 12px;">Untuk barang yang belum ada di katalog. Data lainnya bisa dilengkapi nanti.</div>
+      <label class="tp-label" for="quick-prod-name">Nama barang</label>
+      <input type="text" id="quick-prod-name" class="custom-input" maxlength="200" placeholder="Misal: Sabun Lifebuoy 75g"
+        style="width:100%; height:42px; margin:4px 0 12px;" oninput="onQuickProductInput(true)" />
+      <div style="display:grid; grid-template-columns:1fr 90px; gap:10px;">
+        <div>
+          <label class="tp-label" for="quick-prod-price">Harga jual (Rp)</label>
+          <input type="text" inputmode="numeric" id="quick-prod-price" class="custom-input" maxlength="11" placeholder="0"
+            style="width:100%; height:42px; margin-top:4px; font-weight:800;" oninput="onQuickProductInput()" />
+        </div>
+        <div>
+          <label class="tp-label" for="quick-prod-qty">Jumlah</label>
+          <input type="text" inputmode="numeric" id="quick-prod-qty" class="custom-input" maxlength="3"
+            style="width:100%; height:42px; margin-top:4px; font-weight:800; text-align:center;" oninput="onQuickProductInput()" />
+        </div>
+      </div>
+      <div id="quick-prod-similar" style="margin-top:14px;"></div>
+      <button type="button" class="tp-pay-btn" id="quick-prod-save" onclick="saveQuickProduct()">Masukkan ke Transaksi</button>
+    </div>
+  </div>
+
+  <!-- ── MODAL BARANG PERLU DILENGKAPI ── -->
+  <div class="modal-overlay" id="draft-list-modal">
+    <div class="modal-card has-sticky-head" style="text-align:left; max-width:420px; padding:18px;">
+      <div class="modal-sticky-head">
+        <h3 style="font-size:16px; font-weight:800; color:var(--text-white); margin:0;">Perlu Dilengkapi</h3>
+        <button type="button" class="btn-close-x" onclick="closeDraftListModal()" aria-label="Tutup">✕</button>
+      </div>
+      <div class="tp-sub" style="font-size:12px; margin:0 0 12px;">Barang ini ditambahkan saat transaksi. Isi Harga Beli dan stoknya supaya untung dan stok terhitung.</div>
+      <div id="draft-list-body"></div>
     </div>
   </div>
 
@@ -10806,10 +10862,11 @@
     // ── Load Master Catalog for POS ──
     async function loadPosCatalog() {
       try {
-        const res = await fetch(`${API_BASE}/api/mini/catalog?tenant_id=${activeTenantId}`);
+        const res = await fetch(`${API_BASE}/api/mini/catalog?tenant_id=${activeTenantId}&include_drafts=1`);
         const data = await res.json();
         allCatalogProducts = data.products || [];
 
+        renderDraftStrip();
         renderCategoryChips();
         renderPosGrid();
         renderSkuDirectoryTable();
@@ -10901,7 +10958,7 @@
           `;
           return;
         } else {
-          const isCatEmpty = activePosCat !== 'Semua';
+          const isCatEmpty = activePosCat !== 'Semua' && !query;
           grid.innerHTML = `
             <div class="pos-empty-state-card">
               <div class="empty-state-icon-box">
@@ -10917,6 +10974,7 @@
               <div class="empty-state-desc" style="${isCatEmpty ? '' : 'margin-bottom:0;'}">
                 ${isCatEmpty ? 'Kategori sudah siap. Tambahkan produk pertama ke kategori ini.' : 'Coba ubah kata kunci pencarian atau pilih kategori lain.'}
               </div>
+              ${query ? `<div style="width:100%; margin-top:14px;">${quickNewCardHtml()}</div>` : ''}
               ${isCatEmpty ? `
                 <div class="empty-state-actions">
                   <button type="button" class="btn-primary" onclick="openAddProductModalForCat('${escHtml(activePosCat)}')">
@@ -10937,14 +10995,14 @@
       grid.innerHTML = filtered.map(p => {
         const initial = (p.item_name || '?').trim().charAt(0).toUpperCase();
         const placeholder = `<span class="prod-initial-avatar">${initial}</span>`;
-        const currentStock = (p.stock !== null && p.stock !== undefined) ? p.stock : 0;
+        const currentStock = posAvailable(p);
         const isOutOfStock = currentStock <= 0;
         const isLowStock = !isOutOfStock && currentStock <= 5;
         const inCartQty = posCart[p.id] ? posCart[p.id].qty : 0;
 
         const editSvg = `<svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>`;
-        const stockBadgeClass = isOutOfStock ? 'is-empty' : (isLowStock ? 'is-low' : '');
-        const stockText = isOutOfStock ? 'Habis (0)' : `Stok ${currentStock}`;
+        const stockBadgeClass = p.is_draft ? 'is-draft' : isOutOfStock ? 'is-empty' : (isLowStock ? 'is-low' : '');
+        const stockText = p.is_draft ? 'Perlu dilengkapi' : isOutOfStock ? 'Habis (0)' : `Stok ${currentStock}`;
 
         const topContent = isPosImageMode ? `
           <div style="position:relative;">
@@ -10983,13 +11041,157 @@
             </div>
           </div>
         `;
-      }).join('');
+      }).join('') + (query ? quickNewCardHtml() : '');
 
       // Auto load safe images (bypasses Ngrok warning page for /uploads/...)
       if (isPosImageMode) {
         grid.querySelectorAll('img[data-safe-src]').forEach(el => {
           loadSafeImage(el, el.getAttribute('data-safe-src'));
         });
+      }
+    }
+
+    // ── Barang baru saat transaksi ──
+    // Stok barang yang belum dilengkapi belum dihitung, jadi tidak membatasi penjualan.
+    function posAvailable(prod) {
+      return prod.is_draft ? 999 : (Number(prod.stock) || 0);
+    }
+
+    function posSearchText() {
+      return (document.getElementById('pos-search-input')?.value || '').trim();
+    }
+
+    function quickNewCardHtml() {
+      return `<button type="button" class="quick-new-card" onclick="openQuickProductModal(posSearchText())">+ Jual "${escHtml(posSearchText())}" sebagai barang baru</button>`;
+    }
+
+    function draftProducts() {
+      return allCatalogProducts.filter(p => p.is_draft);
+    }
+
+    function renderDraftStrip() {
+      const n = draftProducts().length;
+      document.querySelectorAll('.draft-strip').forEach(el => {
+        el.classList.toggle('visible', n > 0);
+        el.innerHTML = `<span>${n} barang perlu dilengkapi</span><span>Lengkapi ›</span>`;
+      });
+    }
+
+    function openDraftListModal() {
+      const list = draftProducts();
+      document.getElementById('draft-list-body').innerHTML = list.length ? list.map(p => `
+        <button type="button" class="tp-row" onclick="closeDraftListModal(); openEditProductModal(${p.id})">
+          <div class="tp-row-main">
+            <div class="tp-name">${escHtml(p.item_name)}</div>
+            <div class="tp-sub">Harga jual ${fmtRp(p.price)}</div>
+          </div>
+          <span class="tp-badge is-due">Lengkapi ›</span>
+        </button>`).join('') : '<div class="tp-empty">Semua barang sudah lengkap.</div>';
+      document.getElementById('draft-list-modal').classList.add('active');
+    }
+
+    function closeDraftListModal() {
+      document.getElementById('draft-list-modal').classList.remove('active');
+    }
+
+    let quickProdSaving = false;
+    let quickProdSimilar = [];
+
+    function quickNum(id) {
+      return parseInt(document.getElementById(id).value.replace(/\D/g, ''), 10) || 0;
+    }
+
+    function openQuickProductModal(name = '') {
+      document.getElementById('quick-prod-name').value = name;
+      document.getElementById('quick-prod-price').value = '';
+      document.getElementById('quick-prod-qty').value = '1';
+      onQuickProductInput(true);
+      document.getElementById('quick-prod-modal').classList.add('active');
+      setTimeout(() => document.getElementById(name ? 'quick-prod-price' : 'quick-prod-name').focus(), 60);
+    }
+
+    function closeQuickProductModal() {
+      document.getElementById('quick-prod-modal').classList.remove('active');
+    }
+
+    function onQuickProductInput(nameChanged = false) {
+      if (nameChanged) {
+        quickProdSimilar = [];
+        document.getElementById('quick-prod-similar').innerHTML = '';
+      }
+      const price = quickNum('quick-prod-price');
+      const qty = quickNum('quick-prod-qty');
+      document.getElementById('quick-prod-price').value = price ? price.toLocaleString('id-ID') : '';
+      document.getElementById('quick-prod-qty').value = qty || '';
+      const btn = document.getElementById('quick-prod-save');
+      const isExact = quickProdSimilar.some(m => m.is_exact);
+      btn.textContent = quickProdSaving ? 'Menyimpan...' : (quickProdSimilar.length && !isExact ? 'Bukan, ini barang baru' : 'Masukkan ke Transaksi');
+      btn.disabled = quickProdSaving || isExact || !price || !qty
+        || document.getElementById('quick-prod-name').value.trim().length < 2;
+    }
+
+    function finishQuickProduct(prod, qty) {
+      const inCart = posCart[prod.id] ? posCart[prod.id].qty : 0;
+      const available = posAvailable(prod);
+      if (inCart + qty > available) {
+        alert(available <= 0
+          ? `❌ Stok "${prod.item_name}" tercatat habis. Tambah stoknya dulu di Kelola Stok.`
+          : `❌ Stok "${prod.item_name}" hanya ${available} pcs.`);
+        return;
+      }
+      posCart[prod.id] = { prod, qty: inCart + qty };
+      closeQuickProductModal();
+      document.getElementById('pos-search-input').value = '';
+      handlePosSearch('');
+      renderPosCart();
+    }
+
+    function useSimilarProduct(id) {
+      const prod = allCatalogProducts.find(p => p.id === id);
+      if (!prod) return alert('Barang tidak ditemukan. Muat ulang katalog lalu coba lagi.');
+      finishQuickProduct(prod, quickNum('quick-prod-qty') || 1);
+    }
+
+    async function saveQuickProduct() {
+      if (quickProdSaving) return;
+      const qty = quickNum('quick-prod-qty');
+      const allowSimilar = quickProdSimilar.length > 0;
+      quickProdSaving = true;
+      onQuickProductInput();
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/product/quick`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            item_name: document.getElementById('quick-prod-name').value.trim(),
+            price: quickNum('quick-prod-price'),
+            allow_similar: allowSimilar,
+            tenant_id: activeTenantId
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 409 && data.detail?.similar_products) {
+          quickProdSimilar = data.detail.similar_products;
+          document.getElementById('quick-prod-similar').innerHTML = `
+            <div class="tp-label" style="margin-bottom:6px;">${quickProdSimilar.some(m => m.is_exact) ? 'Barang ini sudah ada di katalog' : 'Apakah maksudnya barang ini?'}</div>
+            ${quickProdSimilar.map(m => `
+              <button type="button" class="tp-row" onclick="useSimilarProduct(${m.id})">
+                <div class="tp-row-main"><div class="tp-name">${escHtml(m.item_name)}</div><div class="tp-sub">${fmtRp(m.price)}</div></div>
+                <span class="tp-badge is-ok">Pakai ini</span>
+              </button>`).join('')}`;
+          return;
+        }
+        if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Barang gagal ditambahkan. Coba lagi.');
+        allCatalogProducts.push(data.product);
+        renderDraftStrip();
+        renderCategoryChips();
+        renderSkuDirectoryTable();
+        finishQuickProduct(data.product, qty);
+      } catch (e) {
+        alert(e instanceof TypeError ? 'Koneksi bermasalah. Coba lagi.' : e.message);
+      } finally {
+        quickProdSaving = false;
+        onQuickProductInput();
       }
     }
 
@@ -11002,7 +11204,7 @@
       const prod = allCatalogProducts.find(p => p.id === id);
       if (!prod) return;
 
-      const available = (prod.stock !== null && prod.stock !== undefined) ? prod.stock : 0;
+      const available = posAvailable(prod);
       if (available <= 0) {
         alert(`❌ Stok "${prod.item_name}" sedang HABIS (0).\nProduk tidak dapat ditambahkan ke keranjang.`);
         return;
@@ -11026,7 +11228,7 @@
       if (!posCart[id]) return;
       if (delta > 0) {
         const prod = posCart[id].prod;
-        const available = (prod.stock !== null && prod.stock !== undefined) ? prod.stock : 0;
+        const available = posAvailable(prod);
         if (posCart[id].qty + delta > available) {
           alert(`❌ Jumlah "${prod.item_name}" tidak bisa ditambah lagi.\nMaksimal stok tersedia: ${available} pcs.`);
           return;
@@ -11123,7 +11325,7 @@
 
       // Validasi ketat ketersediaan stok sebelum checkout
       for (const { prod, qty } of items) {
-        const avail = (prod.stock !== null && prod.stock !== undefined) ? prod.stock : 0;
+        const avail = posAvailable(prod);
         if (avail <= 0) {
           return alert(`❌ Transaksi dibatalkan: Stok "${prod.item_name}" sedang HABIS (0).\nSilakan hapus produk ini dari keranjang.`);
         }
@@ -12570,6 +12772,9 @@
         document.getElementById('edit-prod-cost').value = prod.cost_price || 0;
       }
       document.getElementById('edit-prod-stock').value = (prod.stock !== null && prod.stock !== undefined) ? prod.stock : 0;
+      editProdIsDraft = Boolean(prod.is_draft);
+      document.getElementById('edit-prod-draft-note').style.display = editProdIsDraft ? 'block' : 'none';
+      if (editProdIsDraft && !(Number(prod.stock) > 0)) document.getElementById('edit-prod-stock').value = '';
       document.getElementById('edit-prod-minstock').value = Number(prod.min_stock) > 0 ? String(prod.min_stock) : '';
       const editConsign = document.getElementById('edit-prod-consign');
       const editSup = document.getElementById('edit-prod-supplier');
@@ -12586,6 +12791,7 @@
 
       const catSelect = document.getElementById('edit-prod-cat');
       if (catSelect && prod.category) {
+        if (![...catSelect.options].some(o => o.value === prod.category)) catSelect.add(new Option(prod.category, prod.category));
         catSelect.value = prod.category;
       }
 
@@ -12664,6 +12870,7 @@
     // Persen/nominal untung tidak ikut dibandingkan karena tidak disimpan (dihitung dari harga).
     let editProdSnapshot = '';
     let editProdSaving = false;
+    let editProdIsDraft = false;
 
     function editProdFormState() {
       const val = (id) => String(document.getElementById(id)?.value ?? '').trim();
@@ -12704,6 +12911,10 @@
 
       if (!name || price <= 0) {
         return alert('Nama produk dan harga wajib diisi.');
+      }
+      if (editProdIsDraft && costPrice > 0 && stockVal.trim() === '') {
+        document.getElementById('edit-prod-stock').focus();
+        return alert('Isi Stok Fisik yang ada di toko sekarang. Kalau sudah habis, isi 0.');
       }
 
       const saveBtn = document.getElementById('btn-save-edit-prod');
@@ -12776,7 +12987,9 @@
 
         if (res.ok && data.success) {
           const savedSku = data?.product?.sku ? `\nSKU: ${data.product.sku}` : '';
-          alert(`✅ Produk "${name}" berhasil diperbarui!${savedSku}`);
+          alert(data?.product?.is_draft
+            ? `Perubahan "${name}" tersimpan, tapi masih perlu Harga Beli.`
+            : `✅ Produk "${name}" berhasil diperbarui!${savedSku}`);
           closeEditProdModal();
           await loadPosCatalog();
           await loadProductAnalyticsList();
@@ -12840,7 +13053,7 @@
     let varCSortColumn = 'rank';
     let varCSortAsc = true;
     // Urutan Status dari paling gawat ke paling longgar
-    const STATUS_SORT_ORDER = { 'Habis': 0, 'Kritis': 1, 'Menipis': 2, 'Aman': 3, 'Berlebih': 4, 'Tidak Bergerak': 5 };
+    const STATUS_SORT_ORDER = { 'Habis': 0, 'Kritis': 1, 'Menipis': 2, 'Aman': 3, 'Berlebih': 4, 'Tidak Bergerak': 5, 'Perlu Dilengkapi': 6 };
 
     function updateVarCSortHeaders() {
       document.querySelectorAll('#var-c-master-table th[data-sort]').forEach(th => {
@@ -13692,8 +13905,8 @@
 
       tbody.innerHTML = rows.slice(0, 100).map(p => {
         const st = Number(p.stock ?? 0);
-        const stCls = st <= 0 ? 'is-zero' : '';
-        const stLabel = st <= 0 ? 'Habis (0)' : `Stok ${st}`;
+        const stCls = st <= 0 && !p.is_draft ? 'is-zero' : '';
+        const stLabel = p.is_draft ? 'Perlu dilengkapi' : st <= 0 ? 'Habis (0)' : `Stok ${st}`;
         const safeName = escHtml(p.item_name).replace(/'/g, "\\'");
         return `<div class="sku-modern-card">
           <div class="sku-modern-top">
@@ -13712,7 +13925,7 @@
           <div class="sku-modern-bottom">
             <span class="low-stock-badge ${stCls}" style="${st > 5 ? 'color:var(--brand-green);' : ''}">${stLabel}</span>
             <div class="sku-modern-actions">
-              <button type="button" class="sku-act-btn" onclick="quickAddStock(${p.id}, '${safeName}', ${st})">+ Stok</button>
+              ${p.is_draft ? `<button type="button" class="sku-act-btn" onclick="openEditProductModal(${p.id})">Lengkapi</button>` : `<button type="button" class="sku-act-btn" onclick="quickAddStock(${p.id}, '${safeName}', ${st})">+ Stok</button>`}
               <button type="button" class="sku-act-btn icon-only" onclick="openEditProductModal(${p.id})" title="Edit Produk">${editSvg}</button>
               <button type="button" class="sku-act-btn icon-only danger" onclick="deleteSkuProduct(${p.id}, '${safeName}')" title="Hapus Produk">${trashSvg}</button>
             </div>

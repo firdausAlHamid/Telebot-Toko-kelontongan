@@ -6,7 +6,7 @@ Separated from Telegram handlers following Single Responsibility Principle.
 import logging
 from datetime import datetime, timedelta, date
 from sqlalchemy import func, desc, case, extract
-from database import SessionLocal, Transaction, TransactionItem, Product, StockMovement, QrisTransaction
+from database import SessionLocal, Transaction, TransactionItem, Product, StockMovement, QrisTransaction, NO_SUPPLIER_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -100,11 +100,32 @@ def find_insufficient_stock(db, product_qty: dict):
     missing = []
     for pid, qty in product_qty.items():
         prod = db.query(Product).filter(Product.id == pid).first()
+        if prod and prod.is_draft:
+            continue  # stok barang baru belum dihitung
         stock = (prod.stock or 0) if prod else 0
         name = prod.item_name if prod else f"Produk #{pid}"
         if not prod or stock <= 0 or stock < qty:
             missing.append({"product_id": pid, "name": name, "need": qty, "stock": stock})
     return missing
+
+
+def complete_draft_product(db, prod) -> bool:
+    """Barang baru dianggap lengkap setelah Harga Beli terisi.
+
+    Penjualan yang terjadi sebelum dilengkapi ikut diberi harga beli dan penitipnya,
+    supaya untung dan setoran titipannya terhitung.
+    """
+    if not prod.is_draft or int(prod.cost_price or 0) <= 0:
+        return False
+    prod.is_draft = False
+    supplier = ((prod.consignment_supplier or "").strip() or NO_SUPPLIER_NAME) if prod.is_consignment else None
+    db.query(TransactionItem).filter(
+        TransactionItem.product_id == prod.id, TransactionItem.cost_price == None  # noqa: E711
+    ).update({
+        TransactionItem.cost_price: int(prod.cost_price),
+        TransactionItem.consignment_supplier: supplier,
+    }, synchronize_session=False)
+    return True
 
 
 def format_stock_error(missing):
@@ -189,6 +210,11 @@ def apply_sale_stock(db, trx, notes="Sale", created_by=None, strict=True):
     deducted = []
     for pid, qty in totals.items():
         if qty <= 0:
+            continue
+        draft = db.get(Product, pid)
+        if draft is not None and draft.is_draft:
+            # Stok barang baru belum dihitung: catat 0 supaya pembatalan tidak menambah stok
+            deducted.append((pid, 0))
             continue
         updated = (
             db.query(Product)

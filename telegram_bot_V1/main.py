@@ -140,7 +140,7 @@ def _refresh_cache_if_needed(tenant_id=None):
         return
     
     db = SessionLocal()
-    products = db.query(Product).filter(Product.tenant_id == tenant_id).all()
+    products = db.query(Product).filter(Product.tenant_id == tenant_id, Product.is_draft.isnot(True)).all()
     _product_cache[tenant_id] = {
         p.id: {"id": p.id, "item_name": p.item_name, "price": p.price, "category": p.category, "stock": p.stock or 0}
         for p in products

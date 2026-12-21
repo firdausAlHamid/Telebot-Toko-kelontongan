@@ -61,6 +61,7 @@ from transaction_service import (
     settle_qris_paid,
     mark_qris_terminal,
     find_insufficient_stock,
+    complete_draft_product,
     format_stock_error,
     generate_invoice_no,
     VOID_STATUSES,
@@ -666,6 +667,8 @@ async def mini_dashboard(request: Request):
     agg = _aggregate(_sales_rows(db, tenant_id, now - timedelta(days=30)))
     low_stock_items = []
     for p in products_list:
+        if p.is_draft:
+            continue
         a = agg.get(p.id, {"qty": 0, "revenue": 0, "trx": set()})
         sh = _stock_health(p.stock, a["qty"], p.min_stock)
         cur_stock = int(p.stock or 0)
@@ -859,6 +862,13 @@ def _perf_class(score):
 STOCK_FLOOR_DEFAULT = 5  # batas kritis minimal bila Stok Minimal kosong / di bawah 5
 
 
+def _product_health(p, qty_30):
+    if p.is_draft:  # stok belum dihitung, jangan dianggap habis
+        return {"score": 5.0, "label": "Perlu Dilengkapi", "color": "#f59e0b", "days_cover": None,
+                "avg_daily": round(qty_30 / 30.0, 2)}
+    return _stock_health(p.stock, qty_30, p.min_stock)
+
+
 def _stock_health(stock, qty_30, min_stock=None):
     """Days-of-cover → gauge score 0-10 + label.
 
@@ -915,7 +925,7 @@ def _compute_product_analytics(db, tenant_id: int, now: datetime | None = None):
     for p in products:
         a = agg.get(p.id, {"qty": 0, "revenue": 0, "trx": set()})
         cls, color = _perf_class(scores[p.id])
-        sh = _stock_health(p.stock, a["qty"], p.min_stock)
+        sh = _product_health(p, a["qty"])
         out.append({
             "id": p.id, "name": p.item_name, "category": p.category or "Lainnya",
             "image_url": p.image_url, "stock": p.stock or 0, "price": p.price or 0,
@@ -1694,7 +1704,7 @@ async def mini_product_analytics_detail(product_id: int, request: Request):
         peak_hour = max(range(24), key=lambda h: hour_qty[h]) if any(hour_qty) else None
 
         # --- Kesehatan stok (gauge) ---
-        sh = _stock_health(product.stock, me["qty"], product.min_stock)
+        sh = _product_health(product, me["qty"])
 
         # --- Profil radar (dinormalisasi terhadap produk terbaik) ---
         max_qty = max([a["qty"] for a in agg_30.values()] + [1])
@@ -2077,7 +2087,7 @@ async def get_seasonal_analytics(request: Request):
         )
         brk_map = {p[0]: {"qty": int(p[1]), "rev": float(p[2])} for p in q_brk}
 
-        products = db.query(Product).filter(Product.tenant_id == tenant_id).all()
+        products = db.query(Product).filter(Product.tenant_id == tenant_id, Product.is_draft.isnot(True)).all()
 
         student_restock = []
         hold_warnings = []
@@ -3643,8 +3653,11 @@ async def mini_decide_store_request(request_id: int, req: StoreStatusDecision, c
 
 
 @app.get("/api/mini/catalog")
-async def mini_catalog(tenant_id: int | None = None, category: str | None = None, q: str | None = None):
-    """Catalog products and category list with active promo calculation."""
+async def mini_catalog(tenant_id: int | None = None, category: str | None = None, q: str | None = None, include_drafts: bool = False):
+    """Catalog products and category list with active promo calculation.
+
+    Barang yang belum dilengkapi hanya dikirim bila include_drafts=1 (dashboard kasir/owner).
+    """
     db = SessionLocal()
     if tenant_id is not None:
         tid = tenant_id
@@ -3654,6 +3667,8 @@ async def mini_catalog(tenant_id: int | None = None, category: str | None = None
 
     # Base filter for tenant
     base_cond = (Product.tenant_id == tid) if tid is not None else (Product.tenant_id == None)
+    if not include_drafts:
+        base_cond = base_cond & Product.is_draft.isnot(True)
 
     # Categories (ambil dari tabel Category database + distinct produk)
     db_cats = db.query(Category).filter(
@@ -3738,6 +3753,7 @@ async def mini_catalog(tenant_id: int | None = None, category: str | None = None
             "cost_price": p.cost_price or 0,
             "stock": p.stock,
             "min_stock": int(p.min_stock or 0),
+            "is_draft": bool(p.is_draft),
             "image_url": p.image_url,
             "is_consignment": bool(p.is_consignment),
             "consignment_supplier": p.consignment_supplier or "",
@@ -3755,7 +3771,7 @@ async def mini_catalog(tenant_id: int | None = None, category: str | None = None
     }
 
 
-def _resolve_sale_products(db, items, tenant_id):
+def _resolve_sale_products(db, items, tenant_id, allow_drafts=False):
     """Load products from DB (not client prices) and strictly reject oversell / out-of-stock."""
     resolved = []
     for it in items:
@@ -3768,6 +3784,11 @@ def _resolve_sale_products(db, items, tenant_id):
         qty = int(it.quantity or 0)
         if qty <= 0:
             raise HTTPException(status_code=400, detail=f"Jumlah tidak valid untuk {prod.item_name}")
+        if prod.is_draft:
+            if not allow_drafts:
+                raise HTTPException(status_code=400, detail=f"Produk '{prod.item_name}' belum tersedia untuk dipesan.")
+            resolved.append((prod, qty))
+            continue
         curr_stock = prod.stock or 0
         if curr_stock <= 0:
             raise HTTPException(
@@ -4473,7 +4494,7 @@ async def pos_direct_checkout(
     # FLOW 2: REGULAR SALE (Dengan Rincian Barang & Pengurangan Stok)
     # ════════════════════════════════════════════════════════════════
     try:
-        resolved = _resolve_sale_products(db, req.items, tenant_id)
+        resolved = _resolve_sale_products(db, req.items, tenant_id, allow_drafts=True)
     except HTTPException:
         db.close()
         raise
@@ -5370,6 +5391,61 @@ async def mini_create_product(
     }
 
 
+class QuickProductRequest(BaseModel):
+    item_name: str
+    price: int
+    allow_similar: bool = False
+    tenant_id: int | None = None
+
+
+@app.post("/api/mini/product/quick")
+async def mini_quick_product(
+    req: QuickProductRequest,
+    current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
+):
+    """Tambah barang saat transaksi: cukup nama dan harga jual, sisanya dilengkapi nanti."""
+    tid = req.tenant_id or current_user.tenant_id or 2
+    name = " ".join(req.item_name.split())[:255]
+    if len(name) < 2:
+        raise HTTPException(status_code=400, detail="Nama barang wajib diisi.")
+    if not 0 < req.price <= 100_000_000:
+        raise HTTPException(status_code=400, detail="Harga jual harus lebih dari 0.")
+
+    db = SessionLocal()
+    try:
+        similar = [
+            {**m, "is_exact": " ".join((m["item_name"] or "").lower().split()) == name.lower()}
+            for m in find_similar_products(db, name, tenant_id=tid)
+        ]
+        if any(m["is_exact"] for m in similar) or (similar and not req.allow_similar):
+            raise HTTPException(status_code=409, detail={
+                "message": "Barang dengan nama mirip sudah ada.",
+                "similar_products": similar,
+            })
+        category = "Lainnya"
+        prod = Product(
+            sku=generate_unique_sku(db, name, category, tid),
+            category=category,
+            subcategory=category,
+            item_name=name,
+            price=req.price,
+            cost_price=0,
+            stock=0,
+            min_stock=0,
+            tenant_id=tid,
+            is_draft=True,
+        )
+        db.add(prod)
+        db.commit()
+        return {"success": True, "product": {
+            "id": prod.id, "sku": prod.sku, "item_name": prod.item_name, "category": prod.category,
+            "price": prod.price, "cost_price": 0, "stock": 0, "min_stock": 0, "image_url": None,
+            "is_draft": True, "is_consignment": False, "consignment_supplier": "",
+        }}
+    finally:
+        db.close()
+
+
 @app.put("/api/mini/product/{product_id}")
 async def mini_update_product(
     product_id: int,
@@ -5443,12 +5519,18 @@ async def mini_update_product(
         if not cat_exists:
             db.add(Category(tenant_id=tid, name=clean_cat, icon="📦"))
 
-    clean_cost = max(0, int(req.cost_price or 0))
-    clean_consign = bool(req.is_consignment)
-    clean_supplier = (req.consignment_supplier or "").strip() if clean_consign else None
-    if clean_consign and not clean_supplier:
-        db.close()
-        raise HTTPException(status_code=400, detail="Nama supplier konsinyasi wajib diisi jika produk ditandai konsinyasi.")
+    # Kolom yang tidak dikirim (misal tombol tambah stok) tidak boleh ikut terhapus
+    sent = getattr(req, "model_fields_set", None) or req.__fields_set__  # pydantic v2 / v1
+    clean_cost = max(0, int(req.cost_price or 0)) if "cost_price" in sent else int(prod.cost_price or 0)
+    if "is_consignment" in sent:
+        clean_consign = bool(req.is_consignment)
+        clean_supplier = (req.consignment_supplier or "").strip() if clean_consign else None
+        if clean_consign and not clean_supplier:
+            db.close()
+            raise HTTPException(status_code=400, detail="Nama supplier konsinyasi wajib diisi jika produk ditandai konsinyasi.")
+    else:
+        clean_consign = bool(prod.is_consignment)
+        clean_supplier = prod.consignment_supplier
 
     old_stock = prod.stock or 0
     prod.item_name = clean_name
@@ -5467,6 +5549,7 @@ async def mini_update_product(
             prod.image_url = None
     else:
         prod.image_url = req.image_url
+    complete_draft_product(db, prod)
 
     diff_stock = clean_stock - old_stock
     if diff_stock != 0:
@@ -5496,6 +5579,7 @@ async def mini_update_product(
             "cost_price": prod.cost_price or 0,
             "stock": prod.stock,
             "min_stock": int(prod.min_stock or 0),
+            "is_draft": bool(prod.is_draft),
             "image_url": prod.image_url,
             "is_consignment": bool(prod.is_consignment),
             "consignment_supplier": prod.consignment_supplier or "",
@@ -6019,6 +6103,7 @@ async def mini_stock_save_batch(
                 existing.is_consignment = True
                 existing.consignment_supplier = clean_supplier
             existing.stock = min(99999, (existing.stock or 0) + clean_stock)
+            complete_draft_product(db, existing)
             if cat_name:
                 existing.category = cat_name
             if clean_stock > 0:
@@ -6254,6 +6339,8 @@ async def mini_consignment_supplier_detail(
             .all()
         ) if prod_ids else []
         for mov, usr in mov_rows:
+            if (mov.reference or "").startswith(("TRX-", "INV-", "VOID-", "RESTORE-")):
+                continue  # penjualan sudah tercatat di atas
             if usr:
                 actor = usr.full_name or (f"@{usr.telegram_username}" if usr.telegram_username else str(usr.telegram_id))
             else:
@@ -6683,6 +6770,7 @@ async def mini_stock_import_excel(
                     existing.is_consignment = True
                     existing.consignment_supplier = consign_sup
                 existing.stock = stock
+                complete_draft_product(db, existing)
                 if cat:
                     existing.category = cat
                 if stock > old_s:
