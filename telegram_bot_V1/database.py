@@ -120,6 +120,9 @@ class Product(Base):
     is_consignment = Column(Boolean, default=False)               # produk titipan/konsinyasi
     consignment_supplier = Column(String(255), nullable=True)     # nama supplier
     image_url = Column(String(500), nullable=True)                # product photo or illustration URL
+    # Barang yang ditambahkan kasir saat transaksi dan datanya belum lengkap:
+    # stoknya belum dihitung dan belum tampil di halaman pelanggan.
+    is_draft = Column(Boolean, nullable=False, default=False, server_default="0")
 
 
 class StockMovement(Base):
@@ -395,6 +398,11 @@ def _run_migrations(eng):
             res_qris_notify = conn.execute(text("SHOW COLUMNS FROM qris_transactions LIKE 'staff_notify_payload'")).fetchone()
             if not res_qris_notify:
                 conn.execute(text("ALTER TABLE qris_transactions ADD COLUMN staff_notify_payload TEXT NULL"))
+                conn.commit()
+
+            res_draft = conn.execute(text("SHOW COLUMNS FROM products LIKE 'is_draft'")).fetchone()
+            if not res_draft:
+                conn.execute(text("ALTER TABLE products ADD COLUMN is_draft TINYINT(1) NOT NULL DEFAULT 0"))
                 conn.commit()
 
             res_item_cost = conn.execute(text("SHOW COLUMNS FROM transaction_items LIKE 'cost_price'")).fetchone()

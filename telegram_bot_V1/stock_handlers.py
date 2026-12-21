@@ -549,7 +549,7 @@ async def stock_low_alert(update: Update, context: ContextTypes.DEFAULT_TYPE):
     db = SessionLocal()
     # Aturan sama dengan dashboard: kritis bila stok <= max(Stok Minimal, 5)
     low_products = [
-        p for p in db.query(Product).filter(Product.tenant_id == tenant_id)
+        p for p in db.query(Product).filter(Product.tenant_id == tenant_id, Product.is_draft.isnot(True))
         .order_by(Product.category, Product.item_name).all()
         if int(p.stock or 0) <= max(int(p.min_stock or 0), 5)
     ]
