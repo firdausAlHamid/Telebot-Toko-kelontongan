@@ -297,7 +297,7 @@ def get_user_from_init_data(init_data: str, request: Request = None):
             pass
 
     if has_tg_payload and not (tg_user and tg_user.get("id")):
-        raise HTTPException(status_code=401, detail="Signature Telegram initData tidak valid.")
+        raise HTTPException(status_code=401, detail="Sesi sudah habis. Tutup Mini App ini, lalu buka lagi dari bot.")
 
     db = SessionLocal()
     try:
@@ -393,7 +393,7 @@ def get_current_user(request: Request) -> AuthUser:
             if not tg_data:
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="Signature Telegram initData tidak valid atau sudah kedaluwarsa."
+                    detail="Sesi sudah habis. Tutup Mini App ini, lalu buka lagi dari bot."
                 )
             tg_id = tg_data.get("id")
             user = db.query(BotUser).filter(
