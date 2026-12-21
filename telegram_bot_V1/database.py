@@ -1,6 +1,6 @@
 from sqlalchemy import (
     create_engine, Column, Integer, String, BigInteger,
-    Date, DateTime, Boolean, ForeignKey, Text
+    Date, DateTime, Boolean, ForeignKey, Text, event, select
 )
 from sqlalchemy.orm import declarative_base, sessionmaker
 from datetime import datetime
@@ -184,6 +184,43 @@ class TransactionItem(Base):
     discount_value = Column(Integer, default=0)          # e.g. 10 (for 10%)
     discount_amount = Column(Integer, default=0)         # total potongan dalam Rupiah
     subtotal = Column(Integer)               # (unit_price * qty) - discount_amount
+    cost_price = Column(Integer, nullable=True)                # snapshot Harga Beli/setor saat terjual (NULL = belum diisi)
+    consignment_supplier = Column(String(255), nullable=True)  # snapshot penitip saat terjual (NULL = bukan titipan)
+
+
+NO_SUPPLIER_NAME = "Tanpa Nama Supplier"
+
+
+@event.listens_for(TransactionItem, "before_insert")
+def _snapshot_item_cost(mapper, connection, target):
+    """Kunci harga beli & penitip saat penjualan dicatat, dari jalur mana pun (POS, Mini App, bot, QRIS)."""
+    if target.product_id is None or target.cost_price is not None:
+        return
+    pt = Product.__table__
+    row = connection.execute(
+        select(pt.c.cost_price, pt.c.is_consignment, pt.c.consignment_supplier).where(pt.c.id == target.product_id)
+    ).first()
+    if not row:
+        return
+    target.cost_price = int(row[0] or 0) or None
+    if row[1] and not target.consignment_supplier:
+        target.consignment_supplier = (row[2] or "").strip() or NO_SUPPLIER_NAME
+
+
+class ConsignmentPayment(Base):
+    """Setoran uang hasil penjualan barang titipan ke penitip."""
+    __tablename__ = "consignment_payments"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    supplier_name = Column(String(255), nullable=False)
+    amount = Column(Integer, nullable=False)
+    note = Column(String(255), nullable=True)
+    paid_by = Column(BigInteger, nullable=True)            # Telegram ID pencatat
+    paid_by_name = Column(String(100), nullable=True)
+    created_at = Column(DateTime, default=datetime.now)
+    voided_at = Column(DateTime, nullable=True)            # terisi = setoran dibatalkan
+    voided_by_name = Column(String(100), nullable=True)
 
 
 class Promotion(Base):
@@ -358,6 +395,22 @@ def _run_migrations(eng):
             res_qris_notify = conn.execute(text("SHOW COLUMNS FROM qris_transactions LIKE 'staff_notify_payload'")).fetchone()
             if not res_qris_notify:
                 conn.execute(text("ALTER TABLE qris_transactions ADD COLUMN staff_notify_payload TEXT NULL"))
+                conn.commit()
+
+            res_item_cost = conn.execute(text("SHOW COLUMNS FROM transaction_items LIKE 'cost_price'")).fetchone()
+            if not res_item_cost:
+                conn.execute(text(
+                    "ALTER TABLE transaction_items ADD COLUMN cost_price INT NULL, "
+                    "ADD COLUMN consignment_supplier VARCHAR(255) NULL"
+                ))
+                # Penjualan lama: harga saat itu tidak tersimpan, jadi dikunci memakai data produk sekarang
+                conn.execute(text(
+                    "UPDATE transaction_items ti JOIN products p ON p.id = ti.product_id "
+                    "SET ti.cost_price = NULLIF(p.cost_price, 0), "
+                    "ti.consignment_supplier = IF(p.is_consignment = 1, "
+                    "COALESCE(NULLIF(TRIM(p.consignment_supplier), ''), 'Tanpa Nama Supplier'), NULL) "
+                    "WHERE ti.cost_price IS NULL AND ti.consignment_supplier IS NULL"
+                ))
                 conn.commit()
     except Exception:
         pass

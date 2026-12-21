@@ -3268,6 +3268,33 @@
       color: #0f172a;
     }
 
+    /* ── Titipan (konsinyasi) ── */
+    .tp-hero { background: var(--surface2); border: 1px solid var(--border-card); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .tp-label { font-size: 11.5px; font-weight: 700; color: var(--text-sub); }
+    .tp-big { font-size: 24px; font-weight: 800; color: var(--text-white); line-height: 1.25; margin-top: 2px; }
+    .tp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-card); }
+    .tp-stats > div { min-width: 0; font-size: 11px; color: var(--text-sub); }
+    .tp-stats b { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text-white); overflow-wrap: anywhere; }
+    .tp-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; font-family: var(--font-main); background: var(--surface2); border: 1px solid var(--border-card); border-radius: 12px; padding: 12px; margin-bottom: 8px; color: var(--text-white); }
+    button.tp-row { cursor: pointer; }
+    .tp-row-main { min-width: 0; flex: 1; }
+    .tp-name { font-size: 13.5px; font-weight: 800; color: var(--text-white); overflow-wrap: anywhere; }
+    .tp-sub { font-size: 11px; font-weight: 500; color: var(--text-sub); line-height: 1.5; margin-top: 2px; }
+    .tp-right { text-align: right; flex-shrink: 0; font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+    .tp-badge { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+    .tp-badge.is-due { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
+    .tp-badge.is-ok { background: rgba(34, 197, 94, 0.14); color: var(--brand-green); }
+    .tp-badge.is-none { background: rgba(148, 163, 184, 0.14); color: var(--text-sub); }
+    body.light-mode .tp-badge.is-due { background: #fef3c7; color: #b45309; }
+    .tp-warn { font-size: 11px; line-height: 1.5; padding: 8px 10px; margin-bottom: 10px; border-radius: 10px; background: rgba(245, 158, 11, 0.12); color: #fbbf24; }
+    body.light-mode .tp-warn { background: #fef3c7; color: #92400e; }
+    .tp-empty { text-align: center; padding: 18px 12px; font-size: 12px; line-height: 1.5; color: var(--text-sub); }
+    .tp-pay-btn { width: 100%; height: 42px; margin-top: 12px; border: none; border-radius: 10px; background: #16a34a; color: #ffffff; font-family: var(--font-main); font-size: 13px; font-weight: 800; cursor: pointer; }
+    .tp-pay-btn:disabled { background: var(--surface2); color: var(--text-dim); cursor: not-allowed; }
+    .tp-row.is-void { opacity: 0.6; }
+    .tp-row.is-void .tp-right { text-decoration: line-through; }
+    .tp-link { background: none; border: none; padding: 4px 0 0; font-family: var(--font-main); font-size: 11px; font-weight: 700; color: #ef4444; cursor: pointer; }
+
     /* Judul + tombol × tetap terlihat saat isi form digeser */
     .modal-card.has-sticky-head {
       padding-top: 0 !important;
@@ -7156,6 +7183,8 @@
       <div class="report-subtabs-bar" id="report-subtabs-bar" role="tablist">
         <button type="button" class="report-subtab-btn active" data-report-sub="keuangan"
           onclick="switchReportSubTab('keuangan')">Keuangan</button>
+        <button type="button" class="report-subtab-btn" data-report-sub="titipan"
+          onclick="switchReportSubTab('titipan')">Titipan</button>
         <button type="button" class="report-subtab-btn" data-report-sub="sku" onclick="switchReportSubTab('sku')">Stok
           &amp; Laris</button>
         <button type="button" class="report-subtab-btn" data-report-sub="siklus"
@@ -7245,13 +7274,19 @@
           <div id="var-c-profit-note" style="font-size:11px; color:var(--text-sub); line-height:1.5; margin-top:8px;">Untung = omzet − harga beli barang.</div>
         </div>
 
-        <!-- Ringkasan Omzet, Modal & Untung + Konsinyasi per Supplier -->
-        <div class="ledger-section" id="consignment-report-card" style="margin-top:12px;">
-          <div class="ledger-section-title" style="margin-bottom:8px;">
-            <span>Konsinyasi &amp; Modal Supplier</span>
+      </div>
+
+      <!-- SUB-TAB: TITIPAN (KONSINYASI) -->
+      <div class="report-subpane" id="report-sub-titipan">
+        <div style="margin-bottom:8px;">
+          <button type="button" class="sku-act-btn" onclick="switchReportSubTab('keuangan')"
+            style="padding:5px 11px; font-size:11.5px;">← Kembali ke Keuangan</button>
+        </div>
+        <div class="ledger-section" style="margin-top:0;">
+          <div class="ledger-section-title" style="margin-bottom:10px;">
+            <span>Barang Titipan</span>
             <button type="button" class="sku-act-btn icon-only refresh-icon-btn" id="btn-refresh-consignment"
-              onclick="loadConsignmentReport(this)" title="Muat ulang data konsinyasi"
-              aria-label="Muat ulang data konsinyasi">
+              onclick="loadConsignmentReport(this)" title="Muat ulang data titipan" aria-label="Muat ulang data titipan">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
@@ -7259,23 +7294,17 @@
               </svg>
             </button>
           </div>
-          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:10px;">
-            <div class="stat-card" style="padding:9px 10px;">
-              <div style="font-size:10px; color:var(--text-sub); font-weight:700;">Total Omzet</div>
-              <div style="font-size:13px; font-weight:800; color:var(--text-white); margin-top:2px;" id="consign-overall-rev">Rp0</div>
-            </div>
-            <div class="stat-card" style="padding:9px 10px;">
-              <div style="font-size:10px; color:var(--text-sub); font-weight:700;">Modal / Setor</div>
-              <div style="font-size:13px; font-weight:800; color:#fbbf24; margin-top:2px;" id="consign-overall-cost">Rp0</div>
-            </div>
-            <div class="stat-card" style="padding:9px 10px;">
-              <div style="font-size:10px; color:var(--text-sub); font-weight:700;">Untung Toko</div>
-              <div style="font-size:13px; font-weight:800; color:var(--brand-green); margin-top:2px;" id="consign-overall-profit">Rp0</div>
+          <div class="tp-hero">
+            <div class="tp-label">Belum disetor ke penitip</div>
+            <div class="tp-big" id="tp-unpaid">Rp 0</div>
+            <div class="tp-sub" id="tp-unpaid-sub"></div>
+            <div class="tp-stats">
+              <div>Omzet titipan<b id="tp-rev">Rp 0</b></div>
+              <div>Sudah disetor<b id="tp-paid">Rp 0</b></div>
+              <div>Untung toko<b id="tp-profit" style="color:var(--brand-green);">Rp 0</b></div>
             </div>
           </div>
-          <div id="consignment-suppliers-list" style="font-size:12px; color:var(--text-sub);">
-            Memuat data konsinyasi...
-          </div>
+          <div id="consignment-suppliers-list"><div class="tp-empty">Memuat data titipan...</div></div>
         </div>
       </div>
 
@@ -8491,66 +8520,45 @@
 
   <!-- ── MODAL DETAIL SUPPLIER KONSINYASI ── -->
   <div class="modal-overlay" id="supplier-detail-modal">
-    <div class="modal-card"
-      style="text-align:left; max-width:460px; padding:16px; max-height:90vh; display:flex; flex-direction:column;">
-      <div
-        style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-shrink:0;">
-        <button type="button" onclick="closeSupplierDetailModal()"
-          style="background:rgba(255,255,255,0.06); border:1px solid var(--border-card); color:var(--text-white); border-radius:8px; padding:5px 10px; font-size:11.5px; font-weight:700; cursor:pointer;">←
-          Kembali</button>
-        <div style="flex:1; min-width:0;">
-          <h3 id="sup-detail-title"
-            style="font-size:14.5px; font-weight:800; color:var(--text-white); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-            🤝 Detail Supplier</h3>
+    <div class="modal-card has-sticky-head" style="text-align:left; max-width:460px; padding:18px; max-height:90vh;">
+      <div class="modal-sticky-head">
+        <div style="min-width:0;">
+          <div class="tp-label">Penitip</div>
+          <h3 id="sup-detail-title" style="font-size:16px; font-weight:800; color:var(--text-white); margin:0; overflow-wrap:anywhere;"></h3>
         </div>
-        <button type="button" class="btn-close-x" onclick="closeSupplierDetailModal()">✕</button>
+        <button type="button" class="btn-close-x" onclick="closeSupplierDetailModal()" aria-label="Tutup">✕</button>
       </div>
+      <div id="sup-detail-summary"></div>
+      <div class="orders-subfilter-bar" role="tablist">
+        <button type="button" class="orders-subfilter-btn active" data-sup-tab="payments"
+          onclick="switchSupplierDetailTab('payments')">Setoran</button>
+        <button type="button" class="orders-subfilter-btn" data-sup-tab="products"
+          onclick="switchSupplierDetailTab('products')">Barang</button>
+        <button type="button" class="orders-subfilter-btn" data-sup-tab="logs"
+          onclick="switchSupplierDetailTab('logs')">Keluar Masuk</button>
+      </div>
+      <div data-sup-pane="payments"></div>
+      <div data-sup-pane="products" style="display:none;"></div>
+      <div data-sup-pane="logs" style="display:none;"></div>
+    </div>
+  </div>
 
-      <div id="sup-detail-summary"
-        style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; flex-shrink:0;">
-        <div
-          style="background:var(--surface2); border:1px solid var(--border-card); border-radius:8px; padding:7px 8px;">
-          <div style="font-size:10px; color:var(--text-dim);">Produk / Stok</div>
-          <div id="sup-sum-prod-stock"
-            style="font-size:12px; font-weight:800; color:var(--text-white); margin-top:2px;">-</div>
-        </div>
-        <div
-          style="background:var(--surface2); border:1px solid var(--border-card); border-radius:8px; padding:7px 8px;">
-          <div style="font-size:10px; color:var(--text-dim);">Terjual</div>
-          <div id="sup-sum-sold" style="font-size:12px; font-weight:800; color:#38bdf8; margin-top:2px;">-</div>
-        </div>
-        <div
-          style="background:var(--surface2); border:1px solid var(--border-card); border-radius:8px; padding:7px 8px;">
-          <div style="font-size:10px; color:var(--text-dim);">Omzet</div>
-          <div id="sup-sum-rev" style="font-size:12px; font-weight:800; color:var(--text-white); margin-top:2px;">-
-          </div>
-        </div>
-        <div
-          style="background:var(--surface2); border:1px solid var(--border-card); border-radius:8px; padding:7px 8px; grid-column:span 1;">
-          <div style="font-size:10px; color:var(--text-dim);">Setor Supplier</div>
-          <div id="sup-sum-due" style="font-size:12px; font-weight:800; color:#fbbf24; margin-top:2px;">-</div>
-        </div>
-        <div
-          style="background:var(--surface2); border:1px solid var(--border-card); border-radius:8px; padding:7px 8px; grid-column:span 2;">
-          <div style="font-size:10px; color:var(--text-dim);">Untung Bersih Toko</div>
-          <div id="sup-sum-profit" style="font-size:12.5px; font-weight:800; color:var(--brand-green); margin-top:2px;">
-            -</div>
-        </div>
+  <!-- ── MODAL CATAT SETORAN KE PENITIP ── -->
+  <div class="modal-overlay" id="consign-pay-modal" style="z-index:1100;">
+    <div class="modal-card has-sticky-head" style="text-align:left; max-width:380px; padding:18px;">
+      <div class="modal-sticky-head">
+        <h3 style="font-size:16px; font-weight:800; color:var(--text-white); margin:0;">Catat Setoran</h3>
+        <button type="button" class="btn-close-x" onclick="closeConsignPayModal()" aria-label="Tutup">✕</button>
       </div>
-
-      <div style="display:flex; gap:6px; margin-bottom:10px; flex-shrink:0;">
-        <button type="button" id="sup-tab-btn-products" onclick="switchSupplierDetailTab('products')"
-          style="flex:1; padding:7px 10px; border-radius:8px; border:1px solid var(--brand-green); background:rgba(34,197,94,0.14); color:var(--brand-green); font-size:11.5px; font-weight:700; cursor:pointer;">📦
-          Produk Titipan</button>
-        <button type="button" id="sup-tab-btn-logs" onclick="switchSupplierDetailTab('logs')"
-          style="flex:1; padding:7px 10px; border-radius:8px; border:1px solid var(--border-card); background:var(--surface2); color:var(--text-sub); font-size:11.5px; font-weight:700; cursor:pointer;">📋
-          Log & Riwayat</button>
-      </div>
-
-      <div style="overflow-y:auto; flex:1; min-height:140px; padding-right:2px;">
-        <div id="sup-detail-products-pane"></div>
-        <div id="sup-detail-logs-pane" style="display:none;"></div>
-      </div>
+      <div class="tp-sub" id="tp-pay-intro" style="font-size:12px; margin:0 0 12px;"></div>
+      <label class="tp-label" for="tp-pay-amount">Jumlah yang diserahkan (Rp)</label>
+      <input type="text" inputmode="numeric" id="tp-pay-amount" class="custom-input" maxlength="14"
+        style="width:100%; height:42px; margin:4px 0; font-weight:800;" oninput="onConsignPayInput()" />
+      <div class="tp-sub" id="tp-pay-hint" style="margin-bottom:12px;"></div>
+      <label class="tp-label" for="tp-pay-note">Catatan (opsional)</label>
+      <input type="text" id="tp-pay-note" class="custom-input" maxlength="200" placeholder="Misal: diambil sendiri, transfer"
+        style="width:100%; height:40px; margin-top:4px;" />
+      <button type="button" class="tp-pay-btn" id="tp-pay-save" onclick="saveConsignPayment()">Simpan Setoran</button>
     </div>
   </div>
 
@@ -10521,6 +10529,7 @@
 
     const REPORT_SUB_DESCRIPTIONS = {
       keuangan: 'Unduh laporan Excel dan cek ringkasan omzet serta perkiraan laba toko.',
+      titipan: 'Barang milik orang lain yang dijual di toko. Setelah laku, uangnya disetor ke penitip sebesar Harga Beli.',
       sku: 'Lihat barang paling laku, sisa stok, dan perkiraan berapa hari stok akan habis. Ketuk baris barang untuk detail.',
       siklus: 'Bandingkan omzet masa ramai vs libur serta lihat saran barang yang perlu ditambah atau dikurangi stoknya.',
       jamsibuk: 'Lihat jam paling ramai pembeli dalam 30 hari terakhir untuk membantu atur jam jaga kasir.'
@@ -10541,6 +10550,7 @@
       if (descEl && REPORT_SUB_DESCRIPTIONS[subKey]) {
         descEl.textContent = REPORT_SUB_DESCRIPTIONS[subKey];
       }
+      if (subKey === 'titipan') loadConsignmentReport();
       if (subKey === 'jamsibuk') {
         setTimeout(() => {
           if (typeof peakHoursChart !== 'undefined' && peakHoursChart && typeof peakHoursChart.resize === 'function') {
@@ -12332,160 +12342,217 @@
       validateAllNumericInputs(ctx);
     }
 
-    async function loadConsignmentReport(btnEl = null) {
-      const btn = btnEl || document.getElementById('btn-refresh-consignment');
-      if (btn && btnEl) btn.classList.add('is-refreshing');
-      const listEl = document.getElementById('consignment-suppliers-list');
-      try {
-        const res = await fetch(`${API_BASE}/api/mini/consignment-report?tenant_id=${activeTenantId}`, { headers });
-        if (!res.ok) return;
-        const data = await res.json();
-        const ov = data.overall || {};
-        const elRev = document.getElementById('consign-overall-rev');
-        const elCost = document.getElementById('consign-overall-cost');
-        const elProf = document.getElementById('consign-overall-profit');
-        if (elRev) elRev.textContent = fmtRp(ov.total_revenue || 0);
-        if (elCost) elCost.textContent = fmtRp(ov.total_cost || 0);
-        if (elProf) elProf.textContent = fmtRp(ov.total_profit || 0);
+    // ════ TITIPAN (KONSINYASI) ════
+    let consignSuppliers = [];
+    let consignDetail = null;
+    let consignPaySaving = false;
 
-        const sups = data.suppliers || [];
-        if (!listEl) return;
-        if (!sups.length) {
-          listEl.innerHTML = `<div style="text-align:center; padding:12px; color:var(--text-dim);">Belum ada produk konsinyasi/titipan. Centang <b>Produk Konsinyasi</b> saat tambah atau edit produk.</div>`;
-          return;
-        }
-        listEl.innerHTML = sups.map(s => {
-          const safeSup = escHtml(s.supplier_name).replace(/'/g, "\\'");
+    async function consignFetch(path, options = {}) {
+      const res = await fetch(`${API_BASE}/api/mini/${path}`, { headers, ...options });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Gagal memuat data titipan. Coba lagi.');
+      return data;
+    }
+
+    function consignStatus(s) {
+      if (s.unpaid > 0) return { cls: 'is-due', label: 'Belum disetor' };
+      if (s.unpaid < 0) return { cls: 'is-due', label: 'Lebih bayar' };
+      if (s.missing_cost_qty > 0) return { cls: 'is-due', label: 'Harga Beli kosong' };
+      return s.total_qty_sold > 0 ? { cls: 'is-ok', label: 'Lunas' } : { cls: 'is-none', label: 'Belum ada yang laku' };
+    }
+
+    async function loadConsignmentReport(btnEl = null) {
+      if (btnEl) btnEl.classList.add('is-refreshing');
+      const listEl = document.getElementById('consignment-suppliers-list');
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      try {
+        const data = await consignFetch(`consignment-report?tenant_id=${activeTenantId}`);
+        const ov = data.overall || {};
+        consignSuppliers = data.suppliers || [];
+        setTxt('tp-unpaid', fmtRp(ov.total_unpaid));
+        setTxt('tp-unpaid-sub', ov.unpaid_suppliers > 0 ? `untuk ${ov.unpaid_suppliers} penitip` : 'Tidak ada setoran yang tertunda');
+        setTxt('tp-rev', fmtRp(ov.total_revenue));
+        setTxt('tp-paid', fmtRp(ov.total_paid));
+        setTxt('tp-profit', fmtRp(ov.total_profit));
+
+        listEl.innerHTML = consignSuppliers.length ? consignSuppliers.map((s, i) => {
+          const st = consignStatus(s);
           return `
-          <div onclick="openSupplierDetailModal('${safeSup}')" style="background:var(--surface2); border:1px solid var(--border-card); border-radius:10px; padding:10px 12px; margin-bottom:8px; cursor:pointer;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-              <div style="font-weight:800; color:var(--text-white); font-size:13px;">🤝 ${escHtml(s.supplier_name)}</div>
-              <span style="font-size:10.5px; font-weight:700; color:#38bdf8;">${s.product_count} item • Terjual ${s.total_qty_sold} ›</span>
+          <button type="button" class="tp-row" onclick="openSupplierDetailModal(consignSuppliers[${i}].supplier_name)">
+            <div class="tp-row-main">
+              <div class="tp-name">${escHtml(s.supplier_name)}</div>
+              <div class="tp-sub">${s.product_count} barang · terjual ${s.total_qty_sold}${s.last_paid_at ? `<br>Terakhir disetor ${s.last_paid_at}` : ''}</div>
             </div>
-            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; font-size:11px;">
-              <div><span style="color:var(--text-dim);">Omzet:</span><br/><b>${fmtRp(s.total_revenue)}</b></div>
-              <div><span style="color:var(--text-dim);">Setor:</span><br/><b style="color:#fbbf24;">${fmtRp(s.total_supplier_due)}</b></div>
-              <div><span style="color:var(--text-dim);">Untung:</span><br/><b style="color:var(--brand-green);">${fmtRp(s.total_profit)}</b></div>
+            <div class="tp-right">
+              ${s.unpaid ? `<div style="margin-bottom:4px;">${fmtRp(Math.abs(s.unpaid))}</div>` : ''}
+              <span class="tp-badge ${st.cls}">${st.label}</span>
             </div>
-          </div>
-        `;
-        }).join('');
-        const elMonthProf = document.getElementById('rep-kpi-month-profit');
-        if (elMonthProf && (ov.total_profit || 0) > 0 && (elMonthProf.textContent === 'Rp0' || elMonthProf.textContent === 'Rp 0')) {
-          elMonthProf.textContent = fmtRp(ov.total_profit);
-        }
-      } catch (e) { }
-      finally {
-        if (btn && btnEl) setTimeout(() => btn.classList.remove('is-refreshing'), 350);
+          </button>`;
+        }).join('') : '<div class="tp-empty">Belum ada barang titipan. Centang <b>Produk Konsinyasi</b> saat menambah atau mengedit produk.</div>';
+      } catch (e) {
+        if (listEl) listEl.innerHTML = `<div class="tp-empty">${escHtml(e.message)}</div>`;
+      } finally {
+        if (btnEl) setTimeout(() => btnEl.classList.remove('is-refreshing'), 350);
       }
     }
 
     function switchSupplierDetailTab(tab) {
-      const prodPane = document.getElementById('sup-detail-products-pane');
-      const logsPane = document.getElementById('sup-detail-logs-pane');
-      const btnProd = document.getElementById('sup-tab-btn-products');
-      const btnLogs = document.getElementById('sup-tab-btn-logs');
-      const isProd = tab === 'products';
-      if (prodPane) prodPane.style.display = isProd ? 'block' : 'none';
-      if (logsPane) logsPane.style.display = isProd ? 'none' : 'block';
-      if (btnProd) {
-        btnProd.style.borderColor = isProd ? 'var(--brand-green)' : 'var(--border-card)';
-        btnProd.style.background = isProd ? 'rgba(34,197,94,0.14)' : 'var(--surface2)';
-        btnProd.style.color = isProd ? 'var(--brand-green)' : 'var(--text-sub)';
-      }
-      if (btnLogs) {
-        btnLogs.style.borderColor = !isProd ? 'var(--brand-green)' : 'var(--border-card)';
-        btnLogs.style.background = !isProd ? 'rgba(34,197,94,0.14)' : 'var(--surface2)';
-        btnLogs.style.color = !isProd ? 'var(--brand-green)' : 'var(--text-sub)';
-      }
+      document.querySelectorAll('#supplier-detail-modal [data-sup-tab]').forEach(b => b.classList.toggle('active', b.dataset.supTab === tab));
+      document.querySelectorAll('#supplier-detail-modal [data-sup-pane]').forEach(p => { p.style.display = p.dataset.supPane === tab ? 'block' : 'none'; });
     }
 
     function closeSupplierDetailModal() {
-      const modal = document.getElementById('supplier-detail-modal');
-      if (modal) modal.classList.remove('active');
-      if (typeof syncTelegramBackButton === 'function') syncTelegramBackButton();
+      document.getElementById('supplier-detail-modal').classList.remove('active');
     }
 
     async function openSupplierDetailModal(supplierName) {
-      const name = String(supplierName || '').trim();
-      if (!name) return;
       const modal = document.getElementById('supplier-detail-modal');
-      const titleEl = document.getElementById('sup-detail-title');
-      const prodPane = document.getElementById('sup-detail-products-pane');
-      const logsPane = document.getElementById('sup-detail-logs-pane');
-      if (!modal) return;
-
-      if (titleEl) titleEl.textContent = `🤝 Supplier: ${name}`;
-      if (prodPane) prodPane.innerHTML = `<div style="text-align:center; padding:18px; color:var(--text-dim); font-size:12px;">Memuat produk supplier...</div>`;
-      if (logsPane) logsPane.innerHTML = `<div style="text-align:center; padding:18px; color:var(--text-dim); font-size:12px;">Memuat log &amp; riwayat...</div>`;
-      switchSupplierDetailTab('products');
+      consignDetail = null;
+      document.getElementById('sup-detail-title').textContent = supplierName;
+      document.getElementById('sup-detail-summary').innerHTML = '<div class="tp-empty">Memuat data penitip...</div>';
+      modal.querySelectorAll('[data-sup-pane]').forEach(p => { p.innerHTML = ''; });
+      switchSupplierDetailTab('payments');
       modal.classList.add('active');
-      if (typeof syncTelegramBackButton === 'function') syncTelegramBackButton();
+      modal.querySelector('.modal-card').scrollTop = 0;
+      await refreshSupplierDetail(supplierName);
+    }
 
+    async function refreshSupplierDetail(supplierName) {
+      const summaryEl = document.getElementById('sup-detail-summary');
+      const isCurrent = () => document.getElementById('sup-detail-title').textContent === supplierName;
       try {
-        const res = await fetch(`${API_BASE}/api/mini/consignment-supplier/${encodeURIComponent(name)}?tenant_id=${activeTenantId}`, { headers });
-        if (!res.ok) throw new Error('Gagal memuat detail supplier');
-        const data = await res.json();
-        const s = data.summary || {};
-
-        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-        setTxt('sup-sum-prod-stock', `${s.product_count || 0} item (${s.total_stock || 0})`);
-        setTxt('sup-sum-sold', `${s.total_qty_sold || 0} pcs`);
-        setTxt('sup-sum-rev', fmtRp(s.total_revenue || 0));
-        setTxt('sup-sum-due', fmtRp(s.total_supplier_due || 0));
-        setTxt('sup-sum-profit', fmtRp(s.total_profit || 0));
-
-        const prods = data.products || [];
-        if (prodPane) {
-          prodPane.innerHTML = prods.length ? prods.map(p => `
-            <div style="background:var(--surface2); border:1px solid var(--border-card); border-radius:9px; padding:9px 10px; margin-bottom:7px;">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-                <div>
-                  <div style="font-weight:700; font-size:12.5px; color:var(--text-white);">${escHtml(p.item_name)}</div>
-                  <div style="font-size:10.5px; color:var(--text-dim); margin-top:2px;"><code>${escHtml(p.sku)}</code> • ${escHtml(p.category || '-')}</div>
-                </div>
-                <span style="font-size:10.5px; font-weight:700; color:${p.stock > 0 ? 'var(--brand-green)' : '#f87171'}; white-space:nowrap;">Stok: ${p.stock}</span>
-              </div>
-              <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; font-size:10.5px;">
-                <div><span style="color:var(--text-dim);">Beli:</span> <b>${fmtRp(p.cost_price)}</b></div>
-                <div><span style="color:var(--text-dim);">Jual:</span> <b>${fmtRp(p.price)}</b></div>
-                <div><span style="color:var(--text-dim);">Untung/pcs:</span> <b style="color:var(--brand-green);">${fmtRp(p.margin_rp)}</b></div>
-              </div>
-              <div style="display:flex; justify-content:space-between; margin-top:5px; padding-top:5px; border-top:1px dashed var(--border-card); font-size:10.5px; color:var(--text-sub);">
-                <span>Terjual: <b>${p.qty_sold}</b></span>
-                <span>Setor: <b style="color:#fbbf24;">${fmtRp(p.supplier_due)}</b></span>
-                <span>Untung: <b style="color:var(--brand-green);">${fmtRp(p.profit)}</b></span>
-              </div>
-            </div>
-          `).join('') : `<div style="text-align:center; padding:16px; color:var(--text-dim); font-size:12px;">Belum ada produk terdaftar untuk supplier ini.</div>`;
-        }
-
-        const logs = data.logs || [];
-        if (logsPane) {
-          logsPane.innerHTML = logs.length ? logs.map(l => {
-            const isIn = l.type === 'in';
-            const badgeBg = isIn ? 'rgba(34,197,94,0.16)' : 'rgba(56,189,248,0.16)';
-            const badgeCol = isIn ? '#4ade80' : '#38bdf8';
-            const qtyLabel = isIn ? `+${l.quantity}` : `-${l.quantity}`;
-            return `
-              <div style="background:var(--surface2); border:1px solid var(--border-card); border-radius:9px; padding:8px 10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <div style="min-width:0; flex:1;">
-                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                    <span style="background:${badgeBg}; color:${badgeCol}; font-size:10px; font-weight:800; padding:2px 6px; border-radius:5px;">${escHtml(l.activity)}</span>
-                    <span style="font-size:10.5px; color:var(--text-dim);">${escHtml(l.timestamp)}</span>
-                  </div>
-                  <div style="font-size:12px; font-weight:700; color:var(--text-white); margin-top:3px;">${escHtml(l.item_name)} <code style="font-size:10px; color:var(--text-sub);">${escHtml(l.sku)}</code></div>
-                  <div style="font-size:10.5px; color:var(--text-sub); margin-top:1px;">Oleh / Ref: ${escHtml(l.actor || '-')}</div>
-                </div>
-                <div style="font-size:13px; font-weight:800; color:${badgeCol}; white-space:nowrap;">${qtyLabel}</div>
-              </div>
-            `;
-          }).join('') : `<div style="text-align:center; padding:16px; color:var(--text-dim); font-size:12px;">Belum ada log aktivitas untuk supplier ini.</div>`;
-        }
-      } catch (err) {
-        if (prodPane) prodPane.innerHTML = `<div style="text-align:center; padding:16px; color:#f87171; font-size:12px;">Gagal memuat detail supplier.</div>`;
-        if (logsPane) logsPane.innerHTML = `<div style="text-align:center; padding:16px; color:#f87171; font-size:12px;">Gagal memuat log supplier.</div>`;
+        const data = await consignFetch(`consignment-supplier/${encodeURIComponent(supplierName)}?tenant_id=${activeTenantId}`);
+        if (!isCurrent()) return;
+        consignDetail = data;
+        renderSupplierDetail();
+      } catch (e) {
+        if (isCurrent()) summaryEl.innerHTML = `<div class="tp-empty">${escHtml(e.message)}</div>`;
       }
+    }
+
+    function renderSupplierDetail() {
+      const s = consignDetail.summary;
+      const pane = (k) => document.querySelector(`#supplier-detail-modal [data-sup-pane="${k}"]`);
+      const empty = (t) => `<div class="tp-empty">${t}</div>`;
+
+      document.getElementById('sup-detail-summary').innerHTML = `
+        <div class="tp-hero">
+          <div class="tp-label">${s.unpaid < 0 ? 'Lebih bayar' : 'Belum disetor'}</div>
+          <div class="tp-big">${fmtRp(Math.abs(s.unpaid))}</div>
+          <div class="tp-sub">${s.unpaid < 0
+            ? 'Ada penjualan yang dibatalkan setelah disetor. Kelebihannya otomatis memotong setoran berikutnya.'
+            : `Harus disetor ${fmtRp(s.total_supplier_due)} − sudah disetor ${fmtRp(s.total_paid)}`}</div>
+          <div class="tp-stats">
+            <div>Terjual<b>${s.total_qty_sold} pcs</b></div>
+            <div>Omzet<b>${fmtRp(s.total_revenue)}</b></div>
+            <div>Untung toko<b style="color:var(--brand-green);">${fmtRp(s.total_profit)}</b></div>
+          </div>
+          ${s.unpaid > 0 ? '<button type="button" class="tp-pay-btn" onclick="openConsignPayModal()">Catat Setoran</button>' : ''}
+        </div>
+        ${s.missing_cost_qty > 0 ? `<div class="tp-warn">${s.missing_cost_qty} barang terjual belum punya Harga Beli, jadi setoran dan untungnya belum terhitung. Isi Harga Beli lewat Edit Produk.</div>` : ''}`;
+
+      pane('payments').innerHTML = consignDetail.payments.length ? consignDetail.payments.map(p => `
+        <div class="tp-row ${p.voided ? 'is-void' : ''}">
+          <div class="tp-row-main">
+            <div class="tp-name" style="font-size:12.5px;">${escHtml(p.timestamp)}</div>
+            <div class="tp-sub">Dicatat ${escHtml(p.actor)}${p.note ? `<br>${escHtml(p.note)}` : ''}${p.voided ? `<br>Dibatalkan ${escHtml(p.voided_by)}` : ''}</div>
+          </div>
+          <div class="tp-right">${fmtRp(p.amount)}
+            ${!p.voided && currentRole === 'owner' ? `<div><button type="button" class="tp-link" onclick="voidConsignPayment(${p.id})">Batalkan</button></div>` : ''}
+          </div>
+        </div>`).join('') : empty('Belum ada setoran yang dicatat.');
+
+      pane('products').innerHTML = consignDetail.products.length ? consignDetail.products.map(p => `
+        <div class="tp-row" style="display:block;">
+          <div style="display:flex; justify-content:space-between; gap:10px;">
+            <div class="tp-name" style="font-size:12.5px;">${escHtml(p.item_name)}</div>
+            <div class="tp-sub" style="margin:0; white-space:nowrap;">Stok ${p.stock}</div>
+          </div>
+          <div class="tp-sub">Beli ${p.cost_price > 0 ? fmtRp(p.cost_price) : 'belum diisi'} · Jual ${fmtRp(p.price)}${p.cost_price > 0 ? ` · Untung ${fmtRp(p.unit_profit)}/pcs` : ''}</div>
+          <div class="tp-stats" style="margin-top:8px; padding-top:8px;">
+            <div>Terjual<b>${p.qty_sold} pcs</b></div>
+            <div>Setoran<b>${fmtRp(p.supplier_due)}</b></div>
+            <div>Untung toko<b style="color:var(--brand-green);">${fmtRp(p.profit)}</b></div>
+          </div>
+        </div>`).join('') : empty('Belum ada barang dari penitip ini.');
+
+      pane('logs').innerHTML = consignDetail.logs.length ? consignDetail.logs.map(l => `
+        <div class="tp-row">
+          <div class="tp-row-main">
+            <div class="tp-name" style="font-size:12.5px;">${escHtml(l.item_name)}</div>
+            <div class="tp-sub">${escHtml(l.activity)} · ${escHtml(l.timestamp)}<br>${escHtml(l.actor)}</div>
+          </div>
+          <div class="tp-right" style="color:${l.quantity >= 0 ? 'var(--brand-green)' : 'var(--text-white)'};">${l.quantity >= 0 ? '+' : '−'}${Math.abs(l.quantity)}</div>
+        </div>`).join('') : empty('Belum ada barang masuk atau terjual.');
+    }
+
+    function consignPayAmount() {
+      return parseInt(document.getElementById('tp-pay-amount').value.replace(/\D/g, ''), 10) || 0;
+    }
+
+    function openConsignPayModal() {
+      if (!consignDetail) return;
+      const unpaid = consignDetail.summary.unpaid;
+      document.getElementById('tp-pay-intro').innerHTML = `Uang untuk <b>${escHtml(consignDetail.supplier_name)}</b>. Belum disetor ${fmtRp(unpaid)}.`;
+      document.getElementById('tp-pay-amount').value = String(unpaid);
+      document.getElementById('tp-pay-note').value = '';
+      onConsignPayInput();
+      document.getElementById('consign-pay-modal').classList.add('active');
+    }
+
+    function closeConsignPayModal() {
+      document.getElementById('consign-pay-modal').classList.remove('active');
+    }
+
+    function onConsignPayInput() {
+      const amount = consignPayAmount();
+      const unpaid = consignDetail.summary.unpaid;
+      const over = amount > unpaid;
+      const hint = document.getElementById('tp-pay-hint');
+      document.getElementById('tp-pay-amount').value = amount ? amount.toLocaleString('id-ID') : '';
+      hint.textContent = over ? `Melebihi yang belum disetor (${fmtRp(unpaid)}).`
+        : (!amount ? 'Isi jumlah uangnya.' : (amount === unpaid ? 'Setelah ini lunas.' : `Sisa setelah ini ${fmtRp(unpaid - amount)}.`));
+      hint.style.color = over ? '#ef4444' : '';
+      document.getElementById('tp-pay-save').disabled = consignPaySaving || !amount || over;
+    }
+
+    async function saveConsignPayment() {
+      if (consignPaySaving || !consignDetail) return;
+      const name = consignDetail.supplier_name;
+      const amount = consignPayAmount();
+      const btn = document.getElementById('tp-pay-save');
+      consignPaySaving = true;
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+      try {
+        await consignFetch('consignment-payment', {
+          method: 'POST',
+          body: JSON.stringify({ supplier_name: name, amount, note: document.getElementById('tp-pay-note').value.trim(), tenant_id: activeTenantId })
+        });
+        closeConsignPayModal();
+        alert(`✅ Setoran ${fmtRp(amount)} untuk ${name} sudah dicatat.`);
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        await Promise.all([refreshSupplierDetail(name), loadConsignmentReport()]);
+        consignPaySaving = false;
+        btn.textContent = 'Simpan Setoran';
+        if (consignDetail) onConsignPayInput();
+      }
+    }
+
+    async function voidConsignPayment(id) {
+      const pay = consignDetail?.payments.find(p => p.id === id);
+      if (!pay) return;
+      const name = consignDetail.supplier_name;
+      if (!await showConfirmModal(`Batalkan catatan setoran ${fmtRp(pay.amount)} untuk ${name}?\n\nJumlahnya akan kembali menjadi belum disetor.`)) return;
+      try {
+        await consignFetch(`consignment-payment/${id}/void?tenant_id=${activeTenantId}`, { method: 'POST' });
+        alert('✅ Setoran dibatalkan.');
+      } catch (e) {
+        alert(e.message);
+      }
+      await Promise.all([refreshSupplierDetail(name), loadConsignmentReport()]);
     }
 
     function openEditProductModal(id) {
