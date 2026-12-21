@@ -8564,10 +8564,8 @@
       <!-- Unduh Template -->
       <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
         <span style="font-size:11.5px; color:var(--text-sub);">Mulai dari data toko sekarang</span>
-        <a id="btn-download-excel" href="/api/mini/stock/export-excel?tenant_id=1" download
-          style="color:#38bdf8; text-decoration:none; font-size:11.5px; font-weight:700;">
-          Unduh Excel (.xlsx)
-        </a>
+        <button type="button" id="btn-download-excel" onclick="downloadStockExcel()"
+          style="padding:6px 0; border:none; background:none; color:#38bdf8; font-family:var(--font-main); font-size:11.5px; font-weight:700; cursor:pointer;">Unduh Excel (.xlsx)</button>
       </div>
 
       <!-- Upload File -->
@@ -8942,16 +8940,12 @@
     function updateDataModeUI() {
       const btnSimulasi = document.getElementById('btn-mode-simulasi');
       const btnAsli = document.getElementById('btn-mode-asli');
-      const excelDownloadBtn = document.getElementById('btn-download-excel');
 
       if (btnSimulasi && btnAsli) {
         btnSimulasi.classList.toggle('active', currentDataMode === 'simulasi');
         btnAsli.classList.toggle('active', currentDataMode === 'asli');
       }
 
-      if (excelDownloadBtn) {
-        excelDownloadBtn.href = `${API_BASE}/api/mini/stock/export-excel?tenant_id=${activeTenantId}`;
-      }
       if (typeof renderAsliSetupGuide === 'function') {
         renderAsliSetupGuide();
       }
@@ -15722,6 +15716,35 @@
 
     function openSpreadsheetModal() {
       document.getElementById('spreadsheet-modal').classList.add('active');
+    }
+
+    // Unduhan biasa sering diblokir di dalam Telegram, jadi filenya dikirim bot ke chat
+    async function downloadStockExcel() {
+      const btn = document.getElementById('btn-download-excel');
+      const url = `${API_BASE}/api/mini/stock/export-excel?tenant_id=${activeTenantId}`;
+      const inTelegram = Boolean(tg && (tg.initData || (tg.platform && tg.platform !== 'unknown')));
+      if (!inTelegram) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Mengirim...';
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/stock/export-telegram?tenant_id=${activeTenantId}`, { method: 'POST', headers });
+        if (!res.ok) throw new Error('gagal');
+        alert('✅ File Excel dikirim ke chat bot. Tutup Mini App untuk melihatnya.');
+      } catch (e) {
+        if (typeof tg.openLink === 'function') tg.openLink(url);
+        else alert('❌ File Excel gagal dikirim. Coba lagi.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Unduh Excel (.xlsx)';
+      }
     }
 
     function closeSpreadsheetModal() {
