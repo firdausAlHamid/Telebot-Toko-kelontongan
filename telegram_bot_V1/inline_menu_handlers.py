@@ -42,7 +42,7 @@ from menu_helpers import (
     build_onboarding_keyboard,
     get_miniapp_urls,
 )
-from transaction_service import apply_sale_stock
+from transaction_service import apply_sale_stock, sync_product_details
 
 logger = logging.getLogger(__name__)
 
@@ -792,6 +792,7 @@ async def handle_inline_menu_callback(update: Update, context: ContextTypes.DEFA
                 prod = db.query(Product).filter(Product.id == pid).first()
                 if prod:
                     prod.stock = int(prod.stock or 0) + qty
+                    sync_product_details(db, prod, stock_counted=True)
                     new_stock = prod.stock
                     prod_name = prod.item_name or "Produk"
                     db.add(StockMovement(
