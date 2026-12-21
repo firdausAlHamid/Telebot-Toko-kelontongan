@@ -146,7 +146,6 @@ async def _show_tg_quick_summary(query, user_id: int):
 
     kb_rows = [
         [
-            InlineKeyboardButton("🔄 Refresh", callback_data="tg_quick_summary"),
             InlineKeyboardButton("🛍️ Pesanan Masuk", callback_data="tg_quick_orders"),
         ],
         [
@@ -233,7 +232,6 @@ async def _show_tg_quick_orders(query, user_id: int):
             f"Tidak ada pesanan pelanggan yang menunggu disiapkan saat ini."
         )
 
-    kb_rows.append([InlineKeyboardButton("🔄 Refresh Pesanan", callback_data="tg_quick_orders")])
     web_row = []
     p_btn = _webapp_btn("📋 Buka Daftar Pesanan", urls["pesanan"])
     full_btn = _webapp_btn("💻 Aplikasi Utuh", urls["dashboard"])
@@ -288,7 +286,6 @@ async def _show_tg_quick_lowstock(query, user_id: int):
             f"Semua produk berada di atas batas aman (>5 pcs)."
         )
 
-    kb_rows.append([InlineKeyboardButton("🔄 Cek Ulang", callback_data="tg_quick_lowstock")])
     web_row = []
     s_btn = _webapp_btn("📦 Buka Kelola Stok", urls["stok"])
     full_btn = _webapp_btn("💻 Aplikasi Utuh", urls["dashboard"])

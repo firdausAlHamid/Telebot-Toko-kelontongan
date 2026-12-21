@@ -6636,61 +6636,21 @@
       border-color: #86efac;
     }
 
-    /* ─── MODERN DAFTAR SKU CARDS ─── */
-    .sku-modern-list {
-      max-height: 400px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding-right: 2px;
-    }
-
-    .sku-modern-card {
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px solid var(--border-card);
-      border-radius: 12px;
-      padding: 11px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .sku-modern-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-    }
-
-    .sku-modern-code {
-      display: inline-block;
-      font-family: 'SFMono-Regular', Consolas, monospace;
-      font-size: 10.5px;
-      font-weight: 700;
-      color: var(--text-sub);
-      background: var(--surface2);
-      border: 1px solid var(--border-card);
-      border-radius: 6px;
-      padding: 2px 7px;
-      letter-spacing: 0.02em;
-    }
-
-    .sku-modern-bottom {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border-card);
-    }
-
-    .sku-modern-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
+    /* ─── DAFTAR BARANG & BARANG MASUK ─── */
+    .inv-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--border-card); }
+    .inv-row:first-child { border-top: none; }
+    .inv-main { flex: 1; min-width: 0; padding: 0; border: none; background: none; color: var(--text-white); font-family: var(--font-main); text-align: left; }
+    button.inv-main { cursor: pointer; }
+    .inv-name { font-size: 13px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+    .inv-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; margin-top: 4px; font-size: 11px; font-weight: 500; color: var(--text-sub); }
+    .inv-day { padding: 12px 0 4px; font-size: 11.5px; font-weight: 800; color: var(--text-sub); }
+    .inv-day:first-child { padding-top: 0; }
+    .inv-day + .inv-row { border-top: none; }
+    .inv-qty { flex-shrink: 0; min-width: 48px; padding: 7px 8px; border-radius: 10px; background: rgba(34, 197, 94, 0.13); color: var(--brand-green); font-size: 13px; font-weight: 800; text-align: center; }
+    .inv-qty.is-void { background: rgba(148, 163, 184, 0.16); color: var(--text-sub); }
+    body.light-mode .inv-qty { background: #dcfce7; color: #15803d; }
+    body.light-mode .inv-qty.is-void { background: #f1f5f9; color: #475569; }
+    .inv-more { width: 100%; height: 38px; margin-top: 6px; border: none; border-radius: 10px; background: var(--surface2); color: var(--text-white); font-family: var(--font-main); font-size: 12px; font-weight: 700; cursor: pointer; }
 
     .sku-act-btn {
       height: 30px;
@@ -6734,60 +6694,6 @@
       color: #f87171;
     }
 
-    @keyframes refreshSpin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-
-    .refresh-icon-btn {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      color: var(--text-sub);
-      border-radius: 8px;
-      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
-    }
-
-    .refresh-icon-btn:hover {
-      background: rgba(255, 255, 255, 0.09);
-      border-color: rgba(255, 255, 255, 0.18);
-      color: var(--text-white);
-    }
-
-    .refresh-icon-btn:active {
-      transform: scale(0.94);
-    }
-
-    .refresh-icon-btn svg {
-      transition: transform 0.25s ease;
-      flex-shrink: 0;
-    }
-
-    .refresh-icon-btn:hover svg {
-      transform: rotate(30deg);
-    }
-
-    .refresh-icon-btn.is-refreshing svg {
-      animation: refreshSpin 0.65s linear infinite;
-    }
-
-    body.light-mode .refresh-icon-btn {
-      background: #f8fafc;
-      border-color: rgba(15, 23, 42, 0.1);
-      color: #64748b;
-    }
-
-    body.light-mode .refresh-icon-btn:hover {
-      background: #f1f5f9;
-      border-color: rgba(15, 23, 42, 0.2);
-      color: #0f172a;
-    }
-
-    body.light-mode .sku-modern-card {
-      background: #f8fafc;
-      border-color: rgba(15, 23, 42, 0.08);
-    }
-
-    body.light-mode .sku-modern-code,
     body.light-mode .sku-act-btn {
       background: #ffffff;
       color: #0f172a;
@@ -7278,14 +7184,6 @@
         <div class="ledger-section" style="margin-top:0;">
           <div class="ledger-section-title" style="margin-bottom:10px;">
             <span>Barang Titipan</span>
-            <button type="button" class="sku-act-btn icon-only refresh-icon-btn" id="btn-refresh-consignment"
-              onclick="loadConsignmentReport(this)" title="Muat ulang data titipan" aria-label="Muat ulang data titipan">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
-                <path d="M21 3v5h-5"></path>
-              </svg>
-            </button>
           </div>
           <div class="tp-hero">
             <div class="tp-label">Belum disetor ke penitip</div>
@@ -7423,6 +7321,23 @@
         <div id="low-stock-items-list"></div>
       </div>
 
+      <!-- Daftar barang -->
+      <div class="stk-card" id="sku-directory-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <div class="stk-card-title" style="margin:0;">Daftar Barang</div>
+          <span id="sku-directory-count" style="font-size:11px; font-weight:700; color:var(--text-sub);"></span>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 125px; gap:8px; margin-bottom:6px;">
+          <input type="text" id="sku-table-search" class="pos-search-box" style="margin-bottom:0;"
+            placeholder="Cari barang..." oninput="renderSkuDirectoryTable()" />
+          <select id="sku-table-cat-filter" class="pa-sort-select" style="width:100%;" aria-label="Kategori"
+            onchange="renderSkuDirectoryTable()">
+            <option value="Semua">Semua Kategori</option>
+          </select>
+        </div>
+        <div id="sku-directory-tbody"><div class="tp-empty">Memuat daftar barang...</div></div>
+      </div>
+
       <!-- Ringkasan per Kategori (Modern Progress List) -->
       <div class="stat-card" style="padding:16px 18px;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px;">
@@ -7434,59 +7349,10 @@
         </div>
       </div>
 
-      <!-- Daftar Produk & SKU Modern -->
-      <div class="stat-card" id="sku-directory-card" style="padding:16px 18px; margin-top:12px; text-align:left;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-          <div class="cat-stock-card-title" style="margin-bottom:0;">Daftar SKU &amp; Produk</div>
-          <span id="sku-directory-count" style="font-size:11px; font-weight:700; color:var(--text-sub);">0 produk</span>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 125px; gap:8px; margin-bottom:12px;">
-          <input type="text" id="sku-table-search" class="pos-search-box" style="margin-bottom:0;"
-            placeholder="Cari SKU atau nama barang..." oninput="renderSkuDirectoryTable()" />
-          <select id="sku-table-cat-filter" class="pa-sort-select" style="width:100%;"
-            onchange="renderSkuDirectoryTable()">
-            <option value="Semua">Semua Kat.</option>
-          </select>
-        </div>
-        <div class="sku-modern-list" id="sku-directory-tbody">
-          <div style="text-align:center; padding:18px; color:var(--text-sub); font-size:12.5px;">Memuat daftar SKU...
-          </div>
-        </div>
-      </div>
-
-      <!-- Log Barang Masuk (Siapa, Barang, SKU, Jumlah, Jam) -->
-      <div class="stat-card" id="stock-logs-card" style="padding:16px 18px; margin-top:12px; text-align:left;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-          <div class="cat-stock-card-title" style="margin-bottom:0;">Log Barang Masuk</div>
-          <button type="button" class="sku-act-btn refresh-icon-btn" id="btn-refresh-stock-logs"
-            onclick="loadStockLogs(this)" title="Muat ulang log barang masuk"
-            aria-label="Muat ulang log barang masuk"
-            style="height:30px; padding:0 10px; font-size:11.5px; gap:5px;">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
-              <path d="M21 3v5h-5"></path>
-            </svg>
-            <span>Refresh</span>
-          </button>
-        </div>
-        <div class="ledger-table-wrap" style="max-height:280px; overflow-y:auto;">
-          <table class="ledger-table">
-            <thead>
-              <tr>
-                <th>Jam / Waktu</th>
-                <th>User</th>
-                <th>Barang (SKU)</th>
-                <th style="text-align:right;">Jumlah</th>
-              </tr>
-            </thead>
-            <tbody id="stock-logs-tbody">
-              <tr>
-                <td colspan="4" style="text-align:center; padding:14px; color:var(--text-sub);">Memuat log...</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <!-- Barang masuk -->
+      <div class="stk-card" id="stock-logs-card" style="margin-top:12px;">
+        <div class="stk-card-title">Barang Masuk</div>
+        <div id="stock-logs-list"><div class="tp-empty">Memuat catatan barang masuk...</div></div>
       </div>
     </div>
 
@@ -10530,6 +10396,36 @@
       }
     }
 
+    // Data dimuat ulang otomatis saat tab dibuka atau saat kembali ke aplikasi
+    let lastTabLoad = 0;
+
+    function loadTabData(tab) {
+      lastTabLoad = Date.now();
+      if (tab === 'pesanan') loadOnlineOrders();
+      if (tab === 'ringkasan') {
+        loadFinancialLedger();
+        loadDashboardData();
+        loadProductAnalyticsList();
+        loadSeasonalAnalytics();
+        loadPeakHoursChart();
+        loadConsignmentReport();
+        renderVariantC();
+      }
+      if (tab === 'stok') {
+        loadPosCatalog();
+        loadDashboardData();
+        loadStockChart();
+        loadStockLogs();
+      }
+      if (tab === 'kasir') loadKasirList();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || Date.now() - lastTabLoad < 15000) return;
+      const active = document.querySelector('.tab-content.active');
+      if (active) loadTabData(active.id.replace('tab-', ''));
+    });
+
     function setupTabNavigation() {
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -10539,18 +10435,7 @@
           btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
           document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
 
-          if (btn.dataset.tab === 'pesanan') loadOnlineOrders();
-          if (btn.dataset.tab === 'ringkasan') {
-            loadFinancialLedger();
-            loadDashboardData();
-            loadProductAnalyticsList();
-            loadSeasonalAnalytics();
-            loadPeakHoursChart();
-            loadConsignmentReport();
-            renderVariantC();
-          }
-          if (btn.dataset.tab === 'stok') { loadStockChart(); loadStockLogs(); }
-          if (btn.dataset.tab === 'kasir') loadKasirList();
+          loadTabData(btn.dataset.tab);
           if (btn.dataset.tab === 'chat') {
             loadKasirChatThreads();
             startKasirChatPoll();
@@ -12727,8 +12612,7 @@
       return s.total_qty_sold > 0 ? { cls: 'is-ok', label: 'Lunas' } : { cls: 'is-none', label: 'Belum ada yang laku' };
     }
 
-    async function loadConsignmentReport(btnEl = null) {
-      if (btnEl) btnEl.classList.add('is-refreshing');
+    async function loadConsignmentReport() {
       const listEl = document.getElementById('consignment-suppliers-list');
       const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
       try {
@@ -12757,8 +12641,6 @@
         }).join('') : '<div class="tp-empty">Belum ada barang titipan. Centang <b>Produk Konsinyasi</b> saat menambah atau mengedit produk.</div>';
       } catch (e) {
         if (listEl) listEl.innerHTML = `<div class="tp-empty">${escHtml(e.message)}</div>`;
-      } finally {
-        if (btnEl) setTimeout(() => btnEl.classList.remove('is-refreshing'), 350);
       }
     }
 
@@ -14033,104 +13915,107 @@
       }
     }
 
-    function renderSkuDirectoryTable() {
-      const tbody = document.getElementById('sku-directory-tbody');
-      const countEl = document.getElementById('sku-directory-count');
-      if (!tbody) return;
+    const INV_PREVIEW = 6;
+    let skuListExpanded = false;
+    let stockLogs = [];
+    let stockLogsExpanded = false;
 
+    function invMoreButton(total, expanded, handler, noun) {
+      return total > INV_PREVIEW
+        ? `<button type="button" class="inv-more" onclick="${handler}">${expanded ? 'Tampilkan lebih sedikit' : `Lihat semua ${total} ${noun}`}</button>` : '';
+    }
+
+    function renderSkuDirectoryTable() {
+      const listEl = document.getElementById('sku-directory-tbody');
+      if (!listEl) return;
       const q = (document.getElementById('sku-table-search')?.value || '').trim().toLowerCase();
       const cat = document.getElementById('sku-table-cat-filter')?.value || 'Semua';
+      const has = (v) => String(v || '').toLowerCase().includes(q);
+      const rows = allCatalogProducts.filter(p =>
+        (cat === 'Semua' || p.category === cat) && (!q || has(p.item_name) || has(p.sku) || has(p.category)));
 
-      let rows = allCatalogProducts;
-      if (cat !== 'Semua') {
-        rows = rows.filter(p => p.category === cat);
-      }
-      if (q) {
-        rows = rows.filter(p =>
-          (p.item_name && p.item_name.toLowerCase().includes(q)) ||
-          (p.sku && p.sku.toLowerCase().includes(q)) ||
-          (p.category && p.category.toLowerCase().includes(q))
-        );
-      }
-
-      if (countEl) countEl.textContent = `${rows.length} produk`;
-
+      const countEl = document.getElementById('sku-directory-count');
+      if (countEl) countEl.textContent = `${rows.length} barang`;
       if (!rows.length) {
-        tbody.innerHTML = `<div style="text-align:center; padding:22px; color:var(--text-sub); font-size:12.5px;">Tidak ada produk yang cocok.</div>`;
+        listEl.innerHTML = '<div class="tp-empty">Tidak ada barang yang cocok.</div>';
         return;
       }
 
-      const editSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>`;
-      const trashSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
-
-      tbody.innerHTML = rows.slice(0, 100).map(p => {
-        const st = Number(p.stock ?? 0);
-        const stCls = st <= 0 && !p.is_draft ? 'is-zero' : '';
-        const stLabel = p.is_draft ? 'Stok belum diisi' : st <= 0 ? 'Habis (0)' : `Stok ${st}`;
-        const safeName = escHtml(p.item_name).replace(/'/g, "\\'");
-        return `<div class="sku-modern-card">
-          <div class="sku-modern-top">
-            <div style="min-width:0; flex:1;">
-              <div style="font-size:13.5px; font-weight:700; color:var(--text-white); line-height:1.35;">${escHtml(p.item_name)}</div>
-              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:5px;">
-                <span class="sku-modern-code">${escHtml(p.sku || '-')}</span>
-                <span style="font-size:11px; color:var(--text-sub);">${escHtml(p.category || '-')}</span>
-                ${p.is_consignment && p.consignment_supplier ? `<button type="button" onclick="openSupplierDetailModal('${escHtml(p.consignment_supplier).replace(/'/g, "\\'")}')" style="background:rgba(251,191,36,0.14); border:1px solid rgba(251,191,36,0.35); color:#fbbf24; font-size:10px; font-weight:700; padding:1px 6px; border-radius:6px; cursor:pointer;">🤝 ${escHtml(p.consignment_supplier)}</button>` : ''}
-              </div>
-            </div>
-            <div style="text-align:right; flex-shrink:0;">
-              <div style="font-size:13px; font-weight:800; color:var(--text-white);">${fmtRp(p.price)}</div>
-            </div>
-          </div>
-          <div class="sku-modern-bottom">
-            <span class="low-stock-badge ${stCls}" style="${st > 5 ? 'color:var(--brand-green);' : ''}">${stLabel}</span>
-            <div class="sku-modern-actions">
-              ${p.is_draft ? `<button type="button" class="sku-act-btn" onclick="openEditProductModal(${p.id})">Isi Stok</button>` : `<button type="button" class="sku-act-btn" onclick="quickAddStock(${p.id}, '${safeName}', ${st})">+ Stok</button>`}
-              <button type="button" class="sku-act-btn icon-only" onclick="openEditProductModal(${p.id})" title="Edit Produk">${editSvg}</button>
-              <button type="button" class="sku-act-btn icon-only danger" onclick="deleteSkuProduct(${p.id}, '${safeName}')" title="Hapus Produk">${trashSvg}</button>
-            </div>
-          </div>
+      listEl.innerHTML = '<div>' + (skuListExpanded ? rows : rows.slice(0, INV_PREVIEW)).map(p => {
+        const st = Number(p.stock) || 0;
+        const isLow = st <= Math.max(5, Number(p.min_stock) || 0);
+        const cls = p.is_draft ? 'is-draft' : st <= 0 ? 'is-empty' : isLow ? 'is-low' : '';
+        const label = p.is_draft ? 'Stok belum diisi' : st <= 0 ? 'Habis' : `Stok ${st}`;
+        return `<div class="inv-row">
+          <button type="button" class="inv-main" onclick="openEditProductModal(${p.id})" aria-label="Edit ${escHtml(p.item_name)}">
+            <div class="inv-name">${escHtml(p.item_name)}</div>
+            <div class="inv-sub"><span class="pos-stock-pill ${cls}">${label}</span><span>${fmtRp(p.price)}</span>${q && has(p.sku) && !has(p.item_name) ? `<span>${escHtml(p.sku)}</span>` : ''}${p.is_consignment ? `<span>Titipan ${escHtml(p.consignment_supplier || '')}</span>` : ''}</div>
+          </button>
+          <button type="button" class="sku-act-btn" onclick="${p.is_draft ? `openEditProductModal(${p.id})` : `quickAddStock(${p.id})`}">${p.is_draft ? 'Isi Stok' : '+ Stok'}</button>
         </div>`;
-      }).join('');
+      }).join('') + '</div>' + invMoreButton(rows.length, skuListExpanded, 'toggleSkuList()', 'barang');
     }
 
-    async function loadStockLogs(btnEl = null) {
-      const btn = btnEl || document.getElementById('btn-refresh-stock-logs');
-      if (btn && btnEl) btn.classList.add('is-refreshing');
-      const tbody = document.getElementById('stock-logs-tbody');
-      if (!tbody) {
-        if (btn && btnEl) btn.classList.remove('is-refreshing');
-        return;
-      }
+    function toggleSkuList() {
+      skuListExpanded = !skuListExpanded;
+      renderSkuDirectoryTable();
+      if (!skuListExpanded) document.getElementById('sku-directory-card').scrollIntoView({ block: 'start' });
+    }
+
+    async function loadStockLogs() {
+      const listEl = document.getElementById('stock-logs-list');
+      if (!listEl) return;
       try {
         const res = await fetch(`${API_BASE}/api/mini/stock/logs?tenant_id=${activeTenantId}&limit=100`, { headers });
-        const data = await res.json();
-        const logs = data.logs || [];
-        if (!logs.length) {
-          tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:14px; color:var(--text-sub);">Belum ada log barang masuk.</td></tr>`;
-          return;
-        }
-        tbody.innerHTML = logs.map(l => `
-          <tr>
-            <td style="font-size:11px; white-space:nowrap; color:var(--text-sub);">${escHtml(l.timestamp)}</td>
-            <td style="font-size:11.5px; font-weight:700;">${escHtml(l.user_name)} <span style="font-size:10px; color:var(--text-dim);">(${escHtml(l.user_role)})</span></td>
-            <td style="font-size:11.5px;">
-              <div style="font-weight:700;">${escHtml(l.item_name)}</div>
-              <div style="font-family:monospace; font-size:10.5px; color:var(--text-sub);">${escHtml(l.sku)}</div>
-            </td>
-            <td style="text-align:right; font-weight:800; color:var(--brand-green); white-space:nowrap;">+${l.quantity}</td>
-          </tr>
-        `).join('');
+        if (!res.ok) throw new Error('gagal');
+        stockLogs = (await res.json()).logs || [];
+        renderStockLogs();
       } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:14px; color:var(--danger);">Gagal memuat log.</td></tr>`;
-      } finally {
-        if (btn && btnEl) setTimeout(() => btn.classList.remove('is-refreshing'), 350);
+        listEl.innerHTML = '<div class="tp-empty">Catatan barang masuk gagal dimuat. Buka lagi menu ini untuk mencoba ulang.</div>';
       }
     }
 
-    async function quickAddStock(id, name, currStock) {
+    function stockLogDay(iso) {
+      if (!iso) return 'Tanpa tanggal';
+      const d = new Date(iso);
+      const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86400000);
+      return days === 0 ? 'Hari ini' : days === 1 ? 'Kemarin'
+        : d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function renderStockLogs() {
+      const listEl = document.getElementById('stock-logs-list');
+      if (!stockLogs.length) {
+        listEl.innerHTML = '<div class="tp-empty">Belum ada barang masuk.</div>';
+        return;
+      }
+      let lastDay = null;
+      listEl.innerHTML = '<div>' + (stockLogsExpanded ? stockLogs : stockLogs.slice(0, INV_PREVIEW)).map(l => {
+        const day = stockLogDay(l.iso_time);
+        const head = day !== lastDay ? `<div class="inv-day">${day}</div>` : '';
+        lastDay = day;
+        const who = l.is_void ? 'Transaksi dibatalkan' : escHtml(l.user_name);
+        return `${head}<div class="inv-row">
+          <div class="inv-main">
+            <div class="inv-name">${escHtml(l.item_name)}</div>
+            <div class="inv-sub">${l.iso_time ? `${l.iso_time.slice(11, 16)} · ` : ''}${who}</div>
+          </div>
+          <span class="inv-qty ${l.is_void ? 'is-void' : ''}">+${Number(l.quantity).toLocaleString('id-ID')}</span>
+        </div>`;
+      }).join('') + '</div>' + invMoreButton(stockLogs.length, stockLogsExpanded, 'toggleStockLogs()', 'catatan');
+    }
+
+    function toggleStockLogs() {
+      stockLogsExpanded = !stockLogsExpanded;
+      renderStockLogs();
+      if (!stockLogsExpanded) document.getElementById('stock-logs-card').scrollIntoView({ block: 'start' });
+    }
+
+    async function quickAddStock(id) {
       const prod = allCatalogProducts.find(p => p.id === id);
       if (!prod) return alert('Data produk tidak ditemukan.');
+      const name = prod.item_name;
+      const currStock = Number(prod.stock) || 0;
       const input = await showPromptModal(`Tambah stok untuk "${name}" (Stok saat ini: ${currStock}):\n\nMasukkan jumlah stok yang masuk (contoh: 10):`, '10');
       if (input === null) return;
       const addQty = parseInt(input, 10);
@@ -14166,24 +14051,6 @@
         }
       } catch (e) {
         alert('Gagal menambah stok: koneksi bermasalah.');
-      }
-    }
-
-    async function deleteSkuProduct(id, name) {
-      if (!await showConfirmModal(`Hapus produk "${name}" secara permanen?`)) return;
-      try {
-        const res = await fetch(`${API_BASE}/api/mini/product/${id}`, { method: 'DELETE' });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.success) {
-          alert(`✅ Produk "${name}" berhasil dihapus.`);
-          await loadPosCatalog();
-          await loadDashboardData();
-          await loadStockLogs();
-        } else {
-          alert(data.detail || 'Gagal menghapus produk (hanya Owner yang dapat menghapus).');
-        }
-      } catch (e) {
-        alert('Gagal menghapus produk: koneksi bermasalah.');
       }
     }
 
