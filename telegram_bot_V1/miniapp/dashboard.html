@@ -128,28 +128,7 @@
       text-overflow: ellipsis;
     }
 
-    .mode-tag {
-      flex-shrink: 0;
-      padding: 2px 8px;
-      border-radius: 9999px;
-      background: rgba(245, 158, 11, 0.16);
-      color: #fbbf24;
-      font-size: 10.5px;
-      font-weight: 700;
-      letter-spacing: 0;
-    }
-
-    body.light-mode .mode-tag {
-      background: #fef3c7;
-      color: #92400e;
-    }
-
-    .role-pop-label {
-      font-size: 10.5px;
-      font-weight: 600;
-      color: var(--text-sub);
-      padding: 3px 9px 6px;
-    }
+    #data-mode-bar { margin-top: 10px; }
 
     .header-actions-row {
       display: flex;
@@ -2210,6 +2189,7 @@
     }
 
     .pa-card {
+      min-width: 0;
       background: var(--surface-card);
       border: 1px solid var(--border-card);
       border-radius: 14px;
@@ -2575,17 +2555,11 @@
       font-size: 11.5px; line-height: 1.5; color: var(--text-sub);
     }
     .restock-formula-body b { color: var(--text-white); }
-    .restock-formula-rules { display: flex; flex-wrap: wrap; gap: 6px 12px; }
-    .restock-formula-rules .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
-    .restock-formula-rules .dot.red { background: #ef4444; }
-    .restock-formula-rules .dot.amber { background: #f59e0b; }
-    .restock-formula-rules .dot.green { background: #22c55e; }
     .restock-formula-body .rf-row { display: flex; gap: 10px; }
     .restock-formula-body .rf-key { flex: 0 0 96px; font-weight: 700; color: var(--text-white); }
-    .restock-formula-rules { flex-direction: column; gap: 3px; padding: 0 0 2px 106px; margin-top: -2px; }
-
     .btn-manage-season {
       display: inline-flex;
+      font-family: var(--font-main);
       align-items: center;
       gap: 5px;
       background: rgba(255, 255, 255, 0.08);
@@ -2624,309 +2598,7 @@
 
 
 
-    .seasonal-tabs-row {
-      display: flex;
-      gap: 6px;
-      margin: 14px 0 10px;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-
-    .seasonal-tab-pill {
-      flex: 1;
-      min-width: 100px;
-      text-align: center;
-      padding: 7px 10px;
-      border-radius: 10px;
-      font-size: 11px;
-      font-weight: 700;
-      background: var(--surface-card);
-      border: 1px solid var(--border-card);
-      color: var(--text-sub);
-      cursor: pointer;
-      transition: all 0.15s;
-      white-space: nowrap;
-    }
-
-    .seasonal-tab-pill.active {
-      background: rgba(34, 197, 94, 0.12);
-      border-color: var(--brand-green);
-      color: #fff;
-      font-weight: 800;
-    }
-
-    .seasonal-tab-pill.warn-tab.active {
-      background: rgba(239, 68, 68, 0.15);
-      border-color: #ef4444;
-      color: #fca5a5;
-    }
-
-    .seasonal-card-item {
-      background: var(--surface-card);
-      border: 1px solid var(--border-card);
-      border-radius: 12px;
-      padding: 10px 12px;
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .seasonal-item-img {
-      width: 42px;
-      height: 42px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.05);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 18px;
-      overflow: hidden;
-      flex-shrink: 0;
-    }
-
-    .seasonal-item-img img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .seasonal-item-info {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .seasonal-item-name {
-      font-size: 13px;
-      font-weight: 800;
-      color: #fff;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .seasonal-item-meta {
-      font-size: 11px;
-      color: var(--text-sub);
-      margin-top: 2px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .seasonal-action-pill {
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 10.5px;
-      font-weight: 800;
-      white-space: nowrap;
-    }
-
-    .seasonal-action-pill.urgent {
-      background: rgba(239, 68, 68, 0.15);
-      color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.3);
-    }
-
-    .seasonal-action-pill.hold {
-      background: rgba(245, 158, 11, 0.18);
-      color: #fcd34d;
-      border: 1px solid rgba(245, 158, 11, 0.35);
-    }
-
-    .seasonal-action-pill.stable {
-      background: rgba(34, 197, 94, 0.12);
-      color: #86efac;
-      border: 1px solid rgba(34, 197, 94, 0.25);
-    }
-
     /* ── Fintech Redesigned Restock Cards (Dark + Light Soft Theme) ── */
-    .seasonal-fintech-card {
-      background: #1c2738;
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      box-shadow: 0 1px 3px rgba(2, 6, 23, 0.24);
-    }
-
-    .seasonal-fintech-card:hover {
-      border-color: rgba(148, 163, 184, 0.28);
-    }
-
-    .seasonal-fintech-title {
-      color: #f8fafc;
-    }
-
-    .seasonal-fintech-sub {
-      color: #cbd5e1;
-    }
-
-    .seasonal-fintech-muted {
-      color: #94a3b8;
-    }
-
-    .seasonal-fintech-value {
-      color: #f1f5f9;
-    }
-
-    .seasonal-fintech-well {
-      background: rgba(15, 23, 42, 0.52);
-      border: 1px solid rgba(148, 163, 184, 0.08);
-    }
-
-    .seasonal-fintech-thumb {
-      background: rgba(15, 23, 42, 0.65);
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      color: #cbd5e1;
-    }
-
-    .seasonal-fintech-track {
-      background: rgba(15, 23, 42, 0.72);
-    }
-
-    .seasonal-fintech-divider {
-      border-top: 1px solid rgba(148, 163, 184, 0.12);
-    }
-
-    .seasonal-fintech-tab {
-      background: #1c2738;
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      color: #94a3b8;
-    }
-
-    .seasonal-fintech-tab.active-emerald {
-      background: rgba(16, 185, 129, 0.14);
-      border-color: rgba(16, 185, 129, 0.5);
-      color: #6ee7b7;
-    }
-
-    .seasonal-fintech-tab.active-amber {
-      background: rgba(245, 158, 11, 0.14);
-      border-color: rgba(245, 158, 11, 0.5);
-      color: #fcd34d;
-    }
-
-    .seasonal-fintech-banner-emerald {
-      background: rgba(16, 185, 129, 0.09);
-      border: 1px solid rgba(16, 185, 129, 0.22);
-      color: #6ee7b7;
-    }
-
-    .seasonal-fintech-banner-amber {
-      background: rgba(245, 158, 11, 0.09);
-      border: 1px solid rgba(245, 158, 11, 0.22);
-      color: #fcd34d;
-    }
-
-    .seasonal-badge-warn {
-      background: rgba(245, 158, 11, 0.14);
-      color: #fbbf24;
-      border: 1px solid rgba(245, 158, 11, 0.26);
-    }
-
-    .seasonal-badge-info {
-      background: rgba(59, 130, 246, 0.14);
-      color: #60a5fa;
-      border: 1px solid rgba(59, 130, 246, 0.26);
-    }
-
-    .seasonal-badge-good {
-      background: rgba(16, 185, 129, 0.14);
-      color: #34d399;
-      border: 1px solid rgba(16, 185, 129, 0.26);
-    }
-
-    body.light-mode .seasonal-fintech-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
-    }
-
-    body.light-mode .seasonal-fintech-card:hover {
-      border-color: #cbd5e1;
-    }
-
-    body.light-mode .seasonal-fintech-title {
-      color: #0f172a;
-    }
-
-    body.light-mode .seasonal-fintech-sub {
-      color: #334155;
-    }
-
-    body.light-mode .seasonal-fintech-muted {
-      color: #64748b;
-    }
-
-    body.light-mode .seasonal-fintech-value {
-      color: #0f172a;
-    }
-
-    body.light-mode .seasonal-fintech-well {
-      background: #f8fafc;
-      border-color: #e2e8f0;
-    }
-
-    body.light-mode .seasonal-fintech-thumb {
-      background: #f1f5f9;
-      border-color: #e2e8f0;
-      color: #334155;
-    }
-
-    body.light-mode .seasonal-fintech-track {
-      background: #e2e8f0;
-    }
-
-    body.light-mode .seasonal-fintech-divider {
-      border-top-color: #f1f5f9;
-    }
-
-    body.light-mode .seasonal-fintech-tab {
-      background: #ffffff;
-      border-color: #e2e8f0;
-      color: #64748b;
-    }
-
-    body.light-mode .seasonal-fintech-tab.active-emerald {
-      background: #ecfdf5;
-      border-color: #10b981;
-      color: #047857;
-    }
-
-    body.light-mode .seasonal-fintech-tab.active-amber {
-      background: #fffbeb;
-      border-color: #f59e0b;
-      color: #b45309;
-    }
-
-    body.light-mode .seasonal-fintech-banner-emerald {
-      background: #ecfdf5;
-      border-color: #a7f3d0;
-      color: #065f46;
-    }
-
-    body.light-mode .seasonal-fintech-banner-amber {
-      background: #fffbeb;
-      border-color: #fde68a;
-      color: #92400e;
-    }
-
-    body.light-mode .seasonal-badge-warn {
-      background: #fffbeb;
-      color: #b45309;
-      border-color: #fde68a;
-    }
-
-    body.light-mode .seasonal-badge-info {
-      background: #eff6ff;
-      color: #1d4ed8;
-      border-color: #bfdbfe;
-    }
-
-    body.light-mode .seasonal-badge-good {
-      background: #ecfdf5;
-      color: #047857;
-      border-color: #a7f3d0;
-    }
-
 
     /* ── 2D Switch Toggle (Mode Cerah / Gelap) ── */
     .theme-switch-2d-container {
@@ -3207,6 +2879,11 @@
     .tp-badge { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
     .tp-badge.is-due { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
     .tp-badge.is-ok { background: rgba(34, 197, 94, 0.14); color: var(--brand-green); }
+    .tp-badge.is-bad { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+    .tp-badge.is-info { background: rgba(56, 189, 248, 0.14); color: #38bdf8; }
+    body.light-mode .tp-badge.is-bad { background: #fee2e2; color: #b91c1c; }
+    body.light-mode .tp-badge.is-info { background: #e0f2fe; color: #0369a1; }
+    body.light-mode .tp-badge.is-ok { background: #dcfce7; color: #15803d; }
     .tp-badge.is-none { background: rgba(148, 163, 184, 0.14); color: var(--text-sub); }
     body.light-mode .tp-badge.is-due { background: #fef3c7; color: #b45309; }
     .tp-warn { font-size: 11px; line-height: 1.5; padding: 8px 10px; margin-bottom: 10px; border-radius: 10px; background: rgba(245, 158, 11, 0.12); color: #fbbf24; }
@@ -4955,36 +4632,10 @@
 
 
 
-    body.light-mode .seasonal-card-item {
-      background: #ffffff;
-      border-color: #e2e8f0;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    }
-
-    body.light-mode .seasonal-item-name {
-      color: #0f172a;
-    }
-
-    body.light-mode .seasonal-item-img {
-      background: #f1f5f9;
-    }
-
     body.light-mode .btn-manage-season {
       background: #f1f5f9;
       border-color: #cbd5e1;
       color: #334155;
-    }
-
-    body.light-mode .seasonal-tab-pill {
-      background: #ffffff;
-      border-color: #e2e8f0;
-      color: #64748b;
-    }
-
-    body.light-mode .seasonal-tab-pill.active {
-      background: rgba(22, 163, 74, 0.12);
-      border-color: var(--brand-green);
-      color: var(--brand-green);
     }
 
     body.light-mode .pa-sheet {
@@ -5383,38 +5034,6 @@
       border-color: rgba(0, 0, 0, 0.25);
     }
 
-    .btn-table-edit {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--border-card);
-      color: var(--text-sub);
-      padding: 3px 8px;
-      border-radius: 4px;
-      font-size: 10px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      transition: all 0.12s ease;
-    }
-
-    .btn-table-edit:hover {
-      background: var(--surface2);
-      color: var(--text-white);
-      border-color: rgba(255, 255, 255, 0.25);
-    }
-
-    body.light-mode .btn-table-edit {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-      color: #475569;
-    }
-
-    body.light-mode .btn-table-edit:hover {
-      background: #e2e8f0;
-      color: #0f172a;
-    }
-
 
     /* ── Season Widget Controls & Variations ── */
     .season-ctrl-actions {
@@ -5662,20 +5281,6 @@
       background: #f8fafc;
     }
 
-    .th-sortable {
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .th-sortable:hover,
-    .th-sortable.is-sorted {
-      color: var(--brand-green);
-    }
-
-    .th-sortable .sort-arrow {
-      font-size: 9px;
-    }
-
     /* Season Timeline Box */
     .season-timeline-box {
       background: rgba(255, 255, 255, 0.03);
@@ -5784,13 +5389,6 @@
 
     #tab-ringkasan .seasonal-badge.active {
       color: var(--brand-green);
-    }
-
-    #tab-ringkasan .seasonal-tab-pill.active,
-    #tab-ringkasan .seasonal-tab-pill.warn-tab.active {
-      background: #263345;
-      border-color: #263345;
-      color: #fff;
     }
 
     #tab-ringkasan .btn-manage-season:hover {
@@ -6439,6 +6037,27 @@
     body.light-mode .inv-qty.is-void { background: #f1f5f9; color: #475569; }
     .inv-more { width: 100%; height: 38px; margin-top: 6px; border: none; border-radius: 10px; background: var(--surface2); color: var(--text-white); font-family: var(--font-main); font-size: 12px; font-weight: 700; cursor: pointer; }
 
+    .stk-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .stk-head .stk-card-title { margin: 0; }
+    .stk-count { font-size: 11px; font-weight: 700; color: var(--text-sub); }
+    .sl-tools { display: grid; grid-template-columns: 1fr 125px; gap: 8px; margin-bottom: 10px; }
+    .sl-tools .pos-search-box { margin: 0; padding-left: 14px; }
+    .sl-tools .pa-sort-select { width: 100%; }
+    .sl-chips { display: flex; gap: 6px; margin: 0 -14px 10px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
+    .sl-chips::-webkit-scrollbar { display: none; }
+    .sl-chip { flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 9999px; border: 1px solid var(--border-card); background: var(--surface2); color: var(--text-sub); font-family: var(--font-main); font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+    .sl-chip span, .adv-tabs button span { margin-left: 2px; font-weight: 600; opacity: 0.75; }
+    .sl-chip.active { background: #16a34a; border-color: #16a34a; color: #ffffff; }
+    .sl-sort { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 11.5px; font-weight: 600; color: var(--text-sub); }
+    .sl-sort .pa-sort-select { flex: 1; min-width: 0; height: 32px; }
+    .sl-row { width: 100%; padding-left: 0; padding-right: 0; border-width: 1px 0 0; background: none; font-family: var(--font-main); text-align: left; cursor: pointer; }
+    .sl-val { flex-shrink: 0; text-align: right; }
+    .sl-val b { display: block; font-size: 13px; font-weight: 800; color: var(--text-white); }
+    .sl-val span { display: block; margin: 1px 0; font-size: 11px; font-weight: 500; color: var(--text-sub); }
+    .adv-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 12px 0; padding: 4px; border-radius: 12px; background: var(--surface2); }
+    .adv-tabs button { min-width: 0; height: 34px; padding: 0 2px; border: none; border-radius: 9px; background: none; color: var(--text-sub); font-family: var(--font-main); font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+    .adv-tabs button.active { background: #16a34a; color: #ffffff; }
+    .adv-note { font-size: 11.5px; line-height: 1.5; color: var(--text-sub); }
     .sku-act-btn {
       height: 30px;
       padding: 0 10px;
@@ -6574,7 +6193,6 @@
     <div class="header-top-row">
       <div class="header-name">
         <span id="store-badge">Toko Ciamis</span>
-        <span id="data-mode-tag" class="mode-tag" style="display:none;">Simulasi</span>
       </div>
       <!-- Switch Panduan & Mode Terang / Gelap -->
       <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
@@ -6597,11 +6215,17 @@
       </div>
     </div>
 
+    <div class="mode-seg-control" id="data-mode-bar">
+      <button type="button" class="mode-seg-btn active" id="btn-mode-simulasi"
+        onclick="switchDataMode('simulasi')">Simulasi</button>
+      <button type="button" class="mode-seg-btn" id="btn-mode-asli" onclick="switchDataMode('asli')">Toko Asli</button>
+    </div>
+
     <div class="header-actions-row">
       <!-- Pemilih Tampilan Role & Mode Pembeli -->
       <div class="role-picker-wrap" id="role-picker-wrap">
         <button type="button" class="btn-role-picker" id="btn-role-picker" onclick="toggleRolePopover(event)"
-          title="Pilih tampilan dan data yang dipakai">
+          title="Pilih tampilan Kasir, Owner, atau Pembeli">
           <span class="role-dot" id="role-picker-dot"></span>
           <span id="role-picker-label">Kasir</span>
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -6643,15 +6267,6 @@
             </div>
             <span style="font-size:12px; color:var(--text-sub); font-weight:700;">↗</span>
           </a>
-
-          <div class="role-pop-divider"></div>
-          <div class="role-pop-label">Data yang dipakai</div>
-          <div class="mode-seg-control" id="data-mode-bar">
-            <button type="button" class="mode-seg-btn active" id="btn-mode-simulasi"
-              onclick="switchDataMode('simulasi'); closeRolePopover();">Simulasi</button>
-            <button type="button" class="mode-seg-btn" id="btn-mode-asli"
-              onclick="switchDataMode('asli'); closeRolePopover();">Toko Asli</button>
-          </div>
         </div>
       </div>
 
@@ -6973,48 +6588,32 @@
 
       <!-- SUB-TAB 2: STOK & LARIS -->
       <div class="report-subpane" id="report-sub-sku">
-        <div class="ledger-section" style="margin-top:0;">
-          <div class="ledger-section-title" style="margin-bottom:10px;">
-            <span id="var-c-sku-title">Stok &amp; Penjualan</span>
-            <span style="font-size:11px; color:var(--text-sub); font-weight:600;" id="var-c-sku-count">Memuat...</span>
+        <div class="stk-card" id="sales-list-card">
+          <div class="stk-head">
+            <div class="stk-card-title">Stok &amp; Penjualan</div>
+            <span class="stk-count" id="var-c-sku-count">Memuat...</span>
           </div>
-
-          <div style="display:flex; gap:8px; margin-bottom:10px;">
-            <input type="text" class="pos-search-box" id="var-c-search" placeholder="Cari nama barang..."
-              oninput="filterVarCTable()" style="margin:0; flex:1;" />
-            <select class="pa-sort-select" id="var-c-cat-filter" onchange="filterVarCTable()" style="width:120px;"
-              title="Filter Kategori">
-              <option value="all">Semua Kat.</option>
-              <option value="Sembako">Sembako</option>
-              <option value="Makanan">Makanan</option>
-              <option value="Minuman">Minuman</option>
-              <option value="Kebersihan">Kebersihan</option>
-              <option value="Obat & Mandi">Obat & Mandi</option>
+          <div class="sl-tools">
+            <input type="text" class="pos-search-box" id="var-c-search" placeholder="Cari barang..."
+              oninput="renderVarCMasterTable()" />
+            <select class="pa-sort-select" id="var-c-cat-filter" onchange="renderVarCMasterTable()" aria-label="Kategori">
+              <option value="all">Semua Kategori</option>
             </select>
           </div>
-
-          <div class="ledger-table-wrap" style="max-height:420px; overflow-y:auto;">
-            <table class="ledger-table" id="var-c-master-table">
-              <thead style="position:sticky; top:0; z-index:2;">
-                <tr>
-                  <th class="th-sortable" data-sort="rank" onclick="sortVarCTable('rank')">#</th>
-                  <th class="th-sortable" data-sort="name" onclick="sortVarCTable('name')">Nama Produk</th>
-                  <th>Kategori</th>
-                  <th class="th-sortable" data-sort="stock" style="text-align:right;" onclick="sortVarCTable('stock')">Stok</th>
-                  <th class="th-sortable" data-sort="qty" style="text-align:right;" onclick="sortVarCTable('qty')">Laku 30h</th>
-                  <th class="th-sortable" data-sort="runway" style="text-align:right;" onclick="sortVarCTable('runway')">Est. Habis</th>
-                  <th class="th-sortable" data-sort="rev" style="text-align:right;" onclick="sortVarCTable('rev')">Omzet 30h</th>
-                  <th class="th-sortable" data-sort="status" style="text-align:center;" onclick="sortVarCTable('status')">Status</th>
-                  <th style="text-align:center;">Aksi</th>
-                </tr>
-              </thead>
-              <tbody id="var-c-master-body">
-                <tr>
-                  <td colspan="9" style="text-align:center; padding:20px;">Memuat data barang...</td>
-                </tr>
-              </tbody>
-            </table>
+          <div class="sl-chips" id="var-c-status-chips"></div>
+          <div class="sl-sort">
+            <label for="var-c-sort">Urutkan</label>
+            <select class="pa-sort-select" id="var-c-sort" onchange="setSalesSort(this.value)">
+              <option value="qty">Terjual</option>
+              <option value="rev">Omzet</option>
+              <option value="runway">Perkiraan habis</option>
+              <option value="stock">Sisa stok</option>
+              <option value="status">Status stok</option>
+              <option value="name">Nama barang</option>
+            </select>
+            <button type="button" class="sku-act-btn" id="var-c-dir" onclick="toggleSalesSortDir()"></button>
           </div>
+          <div id="var-c-master-body"><div class="tp-empty">Memuat data barang...</div></div>
         </div>
       </div>
 
@@ -8569,9 +8168,6 @@
         btnAsli.classList.toggle('active', currentDataMode === 'asli');
       }
 
-      const modeTag = document.getElementById('data-mode-tag');
-      if (modeTag) modeTag.style.display = currentDataMode === 'simulasi' ? '' : 'none';
-
       if (typeof renderAsliSetupGuide === 'function') {
         renderAsliSetupGuide();
       }
@@ -9129,25 +8725,9 @@
     }
 
     const _SEASONAL_SVG = {
-      sparkles: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>`,
-      pkg: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>`,
-      pause: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>`,
-      shield: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`,
       calendar: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
       sliders: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`,
-      alert: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
-      cartPlus: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>`,
-      chart: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
-      chevDown: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
-      chevUp: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`,
     };
-
-    function _renderSeasonalThumb(item) {
-      if (item.image_url) {
-        return `<img src="${escHtml(item.image_url)}" alt="${escHtml(item.name || '')}" class="w-full h-full object-cover" />`;
-      }
-      return escHtml((item.name || 'P').charAt(0).toUpperCase());
-    }
 
     function renderSeasonalUI(data) {
       const container = document.getElementById('seasonal-analytics-container');
@@ -9212,60 +8792,33 @@
             : (countdown ? `<div style="font-size:11px; color:var(--text-sub); margin-top:8px;">${countdown}</div>` : '')}
           </div>`;
 
-      const bannerHtml = `
-        <div class="font-sans">
-          ${periodCardHtml}
-
-          <!-- Saran Belanja & Stok -->
-          <div style="margin-top:16px;">
-            <div class="mb-3">
-              <h3 class="seasonal-fintech-title text-[15px] font-bold tracking-tight leading-snug">Saran Belanja Stok</h3>
-              <p class="seasonal-fintech-muted text-xs mt-0.5 leading-relaxed">Daftar barang yang perlu ditambah, ditahan, atau aman stoknya.</p>
-              <details class="restock-formula">
-                <summary>Cara menghitung</summary>
-                <div class="restock-formula-body">
-                  <div class="rf-row"><span class="rf-key">Perkiraan habis</span><span>stok ÷ rata-rata terjual per hari</span></div>
-                  <div class="restock-formula-rules">
-                    <span><i class="dot red"></i>Mendesak &lt; 3 hari</span>
-                    <span><i class="dot amber"></i>Sedang 3–6 hari</span>
-                    <span><i class="dot green"></i>Aman ≥ 6 hari</span>
-                  </div>
-                  <div class="rf-row"><span class="rf-key">Saran pesan</span><span>cukup untuk 14 hari ke depan</span></div>
-                  <div class="rf-row"><span class="rf-key">Tahan Beli</span><span>stok cukup ≥ 6 hari atau ≥ 80 pcs</span></div>
-                  <div class="rf-row"><span class="rf-key">Laku Stabil</span><span>kebutuhan harian, tetap laku saat libur</span></div>
-                </div>
-              </details>
+      const tabs = [['restock', 'Restock'], ['hold', 'Tahan Beli'], ['staples', 'Laku Stabil']];
+      container.innerHTML = `
+        ${periodCardHtml}
+        <div class="stk-card" id="advice-card">
+          <div class="stk-card-title" style="margin-bottom:0;">Saran Belanja Stok</div>
+          <details class="restock-formula">
+            <summary>Cara menghitung</summary>
+            <div class="restock-formula-body">
+              <div class="rf-row"><span class="rf-key">Perkiraan habis</span><span>stok ÷ rata-rata terjual per hari</span></div>
+              <div class="rf-row"><span class="rf-key">Restock</span><span>stok habis kurang dari 6 hari lagi; merah kalau kurang dari 3 hari</span></div>
+              <div class="rf-row"><span class="rf-key">Saran beli</span><span>jumlah supaya cukup untuk 14 hari</span></div>
+              <div class="rf-row"><span class="rf-key">Tahan Beli</span><span>stok masih cukup 6 hari atau lebih</span></div>
+              <div class="rf-row"><span class="rf-key">Laku Stabil</span><span>kebutuhan harian, tetap laku saat libur</span></div>
             </div>
-
-            <div class="flex gap-2 overflow-x-auto pb-1 mb-3" style="scrollbar-width:none;">
-              <button type="button"
-                class="seasonal-fintech-tab ${activeSeasonalTab === 'restock' ? 'active-emerald' : ''} shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition"
-                onclick="switchSeasonalTab('restock')">
-                ${_SEASONAL_SVG.pkg}
-                <span>Restock (${data.student_restock ? data.student_restock.length : 0})</span>
-              </button>
-              <button type="button"
-                class="seasonal-fintech-tab ${activeSeasonalTab === 'hold' ? 'active-amber' : ''} shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition"
-                onclick="switchSeasonalTab('hold')">
-                ${_SEASONAL_SVG.pause}
-                <span>Tahan Beli (${data.hold_warnings ? data.hold_warnings.length : 0})</span>
-              </button>
-              <button type="button"
-                class="seasonal-fintech-tab ${activeSeasonalTab === 'staples' ? 'active-emerald' : ''} shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition"
-                onclick="switchSeasonalTab('staples')">
-                ${_SEASONAL_SVG.shield}
-                <span>Laku Stabil (${data.stable_staples ? data.stable_staples.length : 0})</span>
-              </button>
-            </div>
-
-            <div id="seasonal-tab-items-container" class="space-y-3">
-              ${renderSeasonalTabItems(data)}
-            </div>
+          </details>
+          <div class="adv-tabs">
+            ${tabs.map(([k, text]) => `<button type="button" class="${activeSeasonalTab === k ? 'active' : ''}" onclick="switchSeasonalTab('${k}')">${text} <span>${adviceItems(data, k).length}</span></button>`).join('')}
           </div>
-        </div>
-      `;
+          <div id="seasonal-tab-items-container">${renderSeasonalTabItems(data)}</div>
+        </div>`;
+    }
 
-      container.innerHTML = bannerHtml;
+    // Satu barang hanya muncul di satu saran: habis < 6 hari = Restock, selebihnya Tahan Beli
+    function adviceItems(data, tab) {
+      if (tab === 'staples') return data.stable_staples || [];
+      if (tab === 'hold') return (data.hold_warnings || []).filter(i => Number(i.days_cover) >= 6);
+      return (data.student_restock || []).filter(i => Number(i.suggested_order_qty) > 0 && Number(i.days_cover) < 6);
     }
 
     let seasonalExpanded = false;
@@ -9284,278 +8837,41 @@
         const c = document.getElementById('seasonal-tab-items-container');
         if (c) c.innerHTML = renderSeasonalTabItems(seasonalData);
       }
-    }
-
-    function _renderSeasonalExpandBtn(totalCount, unitLabel) {
-      if (totalCount <= 5) return '';
-      return `
-        <div class="pt-1 text-center">
-          <button type="button"
-            onclick="toggleSeasonalExpanded()"
-            class="seasonal-fintech-tab inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition">
-            ${seasonalExpanded ? _SEASONAL_SVG.chevUp : _SEASONAL_SVG.chevDown}
-            <span>${seasonalExpanded ? 'Ciutkan Tampilan (5 Teratas)' : `Lihat Selengkapnya (+${totalCount - 5} ${unitLabel})`}</span>
-          </button>
-        </div>
-      `;
+      if (!seasonalExpanded) document.getElementById('advice-card')?.scrollIntoView({ block: 'start' });
     }
 
     function renderSeasonalTabItems(data) {
-      if (!data) return '';
-      const limit = seasonalExpanded ? 50 : 5;
+      const tab = activeSeasonalTab;
+      const items = adviceItems(data, tab);
+      const info = {
+        restock: ['Tidak ada barang yang perlu dibeli sekarang.', 'Beli sejumlah ini supaya stok cukup untuk 14 hari.'],
+        hold: ['Tidak ada barang yang perlu ditahan.', 'Stoknya masih cukup, jadi belum perlu dibeli lagi.'],
+        staples: ['Belum ada barang di kelompok ini.', 'Tetap laku saat kampus libur. Jaga stoknya jangan sampai kosong.']
+      }[tab];
+      if (!items.length) return `<div class="tp-empty">${info[0]}</div>`;
 
-      if (activeSeasonalTab === 'restock') {
-        const items = data.student_restock || [];
-        if (!items.length) {
-          return '<div class="seasonal-fintech-card rounded-xl p-5 text-center text-xs seasonal-fintech-muted shadow-sm">Tidak ada rekomendasi restock mendesak. Stok saat ini aman.</div>';
-        }
-        const visibleItems = items.slice(0, limit);
-        return `
-          <div class="seasonal-fintech-banner-emerald rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-center gap-2">
-            ${_SEASONAL_SVG.pkg}
-            <span>Barang laris terjual cepat. Pastikan stok cukup untuk 14 hari ke depan.</span>
-          </div>
-          ${visibleItems.map(item => {
-          const daysCover = Number(item.days_cover || 0);
-          const stockVal = Number(item.stock || 0);
-          const orderQty = Number(item.suggested_order_qty || 0);
-          const needsOrder = orderQty > 0;
-          const coverPct = stockVal <= 0 ? 0 : Math.max(4, Math.min(100, Math.round((daysCover / 14) * 100)));
-
-          const isUrgent = item.priority === 'Mendesak';
-          const isMed = item.priority === 'Sedang';
-          const badgeClass = isUrgent ? 'seasonal-badge-warn' : (isMed ? 'seasonal-badge-info' : 'seasonal-badge-good');
-          const statusText = isUrgent ? 'Perlu Restock' : (isMed ? 'Pantau Stok' : 'Stok Aman');
-          const barClass = isUrgent ? 'bg-amber-500' : (isMed ? 'bg-blue-500' : 'bg-emerald-500');
-          const coverTextClass = isUrgent ? 'text-amber-500' : (isMed ? 'text-blue-400' : 'text-emerald-500');
-
-          return `
-              <div class="seasonal-fintech-card rounded-xl p-4 shadow-sm transition cursor-pointer" onclick="openProductAnalytics(${item.id})">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex items-center gap-3 min-w-0">
-                    <div class="seasonal-fintech-thumb w-11 h-11 rounded-xl flex items-center justify-center shrink-0 overflow-hidden text-sm font-bold">
-                      ${_renderSeasonalThumb(item)}
-                    </div>
-                    <div class="min-w-0">
-                      <h4 class="seasonal-fintech-title text-sm font-semibold truncate leading-snug">${escHtml(item.name)}</h4>
-                      <div class="seasonal-fintech-muted text-[11px] font-medium mt-0.5">${escHtml(item.category || 'Produk Musiman')}</div>
-                    </div>
-                  </div>
-                  <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${badgeClass}">
-                    ${isUrgent ? _SEASONAL_SVG.alert : _SEASONAL_SVG.shield}
-                    <span>${statusText}</span>
-                  </span>
-                </div>
-
-                <div class="grid grid-cols-3 gap-2 mt-3.5">
-                  <div class="seasonal-fintech-well rounded-lg px-2.5 py-2">
-                    <div class="seasonal-fintech-muted text-[10px] font-medium uppercase tracking-wider">Stok</div>
-                    <div class="seasonal-fintech-value text-xs font-bold mt-0.5">${stockVal} pcs</div>
-                  </div>
-                  <div class="seasonal-fintech-well rounded-lg px-2.5 py-2">
-                    <div class="seasonal-fintech-muted text-[10px] font-medium uppercase tracking-wider">Laju</div>
-                    <div class="seasonal-fintech-value text-xs font-bold mt-0.5">${item.daily_velocity_active}/hari</div>
-                  </div>
-                  <div class="seasonal-fintech-well rounded-lg px-2.5 py-2">
-                    <div class="seasonal-fintech-muted text-[10px] font-medium uppercase tracking-wider">Habis</div>
-                    <div class="text-xs font-bold mt-0.5 ${coverTextClass}">${daysCover} hari</div>
-                  </div>
-                </div>
-
-                <div class="mt-3">
-                  <div class="flex items-center justify-between text-[11px] mb-1.5">
-                    <span class="seasonal-fintech-muted font-medium">Perkiraan Cukup</span>
-                    <span class="seasonal-fintech-sub font-semibold">${daysCover} hari (target 14 hari)</span>
-                  </div>
-                  <div class="seasonal-fintech-track w-full h-2 rounded-full overflow-hidden">
-                    <div class="h-full rounded-full transition-all duration-300 ${barClass}" style="width:${coverPct}%"></div>
-                  </div>
-                </div>
-
-                <div class="seasonal-fintech-divider mt-3.5 pt-3 flex items-center justify-between gap-3">
-                  <div>
-                    <div class="seasonal-fintech-muted text-[11px] font-medium">${needsOrder ? 'Rekomendasi Pesan' : 'Status Persediaan'}</div>
-                    <div class="flex items-baseline gap-1 mt-0.5">
-                      <span class="seasonal-fintech-title text-xl font-extrabold tracking-tight">
-                        ${needsOrder ? `+${orderQty}` : 'Cukup'}
-                      </span>
-                      ${needsOrder ? '<span class="seasonal-fintech-muted text-xs font-semibold">pcs</span>' : ''}
-                    </div>
-                  </div>
-                  ${needsOrder ? `
-                    <button type="button"
-                      onclick="event.stopPropagation(); openEditProductModal(${item.id})"
-                      class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-bold shadow-sm transition cursor-pointer border-0 shrink-0">
-                      ${_SEASONAL_SVG.cartPlus}
-                      <span>Pesan +${orderQty} pcs</span>
-                    </button>
-                  ` : `
-                    <button type="button"
-                      onclick="event.stopPropagation(); openProductAnalytics(${item.id})"
-                      class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-xs font-bold shadow-sm transition cursor-pointer border-0 shrink-0">
-                      ${_SEASONAL_SVG.chart}
-                      <span>Detail Stok</span>
-                    </button>
-                  `}
-                </div>
-              </div>
-            `;
-        }).join('')}
-          ${_renderSeasonalExpandBtn(items.length, 'rekomendasi')}
-        `;
-      } else if (activeSeasonalTab === 'hold') {
-        const items = data.hold_warnings || [];
-        if (!items.length) {
-          return '<div class="seasonal-fintech-card rounded-xl p-5 text-center text-xs seasonal-fintech-muted shadow-sm">Tidak ada peringatan tahan order. Laju stok seimbang dengan sisa semester.</div>';
-        }
-        const visibleItems = items.slice(0, limit);
-        return `
-          <div class="seasonal-fintech-banner-amber rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-center gap-2">
-            ${_SEASONAL_SVG.pause}
-            <span>Stok produk berikut mencukupi hingga libur tiba. Tahan restock agar modal tetap likuid.</span>
-          </div>
-          ${visibleItems.map(item => {
-          const daysCover = Number(item.days_cover || 0);
-          const daysHoliday = Math.max(1, Number(item.days_until_holiday || 1));
-          const coverRatio = Math.min(100, Math.round((daysCover / daysHoliday) * 100));
-          return `
-              <div class="seasonal-fintech-card rounded-xl p-4 shadow-sm transition cursor-pointer" onclick="openProductAnalytics(${item.id})">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex items-center gap-3 min-w-0">
-                    <div class="seasonal-fintech-thumb w-11 h-11 rounded-xl flex items-center justify-center shrink-0 overflow-hidden text-sm font-bold">
-                      ${_renderSeasonalThumb(item)}
-                    </div>
-                    <div class="min-w-0">
-                      <h4 class="seasonal-fintech-title text-sm font-semibold truncate leading-snug">${escHtml(item.name)}</h4>
-                      <div class="seasonal-fintech-muted text-[11px] font-medium mt-0.5">${escHtml(item.category || 'Produk Musiman')}</div>
-                    </div>
-                  </div>
-                  <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold seasonal-badge-warn">
-                    ${_SEASONAL_SVG.pause}
-                    <span>Tahan Beli</span>
-                  </span>
-                </div>
-
-                <div class="grid grid-cols-3 gap-2 mt-3.5">
-                  <div class="seasonal-fintech-well rounded-lg px-2.5 py-2">
-                    <div class="seasonal-fintech-muted text-[10px] font-medium uppercase tracking-wider">Stok</div>
-                    <div class="seasonal-fintech-value text-xs font-bold mt-0.5">${item.stock} pcs</div>
-                  </div>
-                  <div class="seasonal-fintech-well rounded-lg px-2.5 py-2">
-                    <div class="seasonal-fintech-muted text-[10px] font-medium uppercase tracking-wider">Laju</div>
-                    <div class="seasonal-fintech-value text-xs font-bold mt-0.5">${item.daily_sales || 0}/hari</div>
-                  </div>
-                  <div class="seasonal-fintech-well rounded-lg px-2.5 py-2">
-                    <div class="seasonal-fintech-muted text-[10px] font-medium uppercase tracking-wider">Cukup</div>
-                    <div class="text-xs font-bold mt-0.5 text-amber-500">${daysCover} hari</div>
-                  </div>
-                </div>
-
-                <div class="mt-3">
-                  <div class="flex items-center justify-between text-[11px] mb-1.5">
-                    <span class="seasonal-fintech-muted font-medium">Ketahanan vs Libur (${daysHoliday} hari)</span>
-                    <span class="seasonal-fintech-sub font-semibold">${coverRatio}%</span>
-                  </div>
-                  <div class="seasonal-fintech-track w-full h-2 rounded-full overflow-hidden">
-                    <div class="h-full rounded-full bg-amber-500 transition-all duration-300" style="width:${coverRatio}%"></div>
-                  </div>
-                </div>
-
-                <div class="seasonal-fintech-divider mt-3.5 pt-3 flex items-center justify-between gap-3">
-                  <div>
-                    <div class="seasonal-fintech-muted text-[11px] font-medium">Nilai Stok Tersimpan</div>
-                    <div class="seasonal-fintech-title text-lg font-extrabold tracking-tight mt-0.5">
-                      Rp ${(item.capital_tied_up || 0).toLocaleString('id-ID')}
-                    </div>
-                  </div>
-                  <button type="button"
-                    onclick="event.stopPropagation(); openProductAnalytics(${item.id})"
-                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-xs font-bold shadow-sm transition cursor-pointer border-0 shrink-0">
-                    ${_SEASONAL_SVG.chart}
-                    <span>Analisis</span>
-                  </button>
-                </div>
-              </div>
-            `;
-        }).join('')}
-          ${_renderSeasonalExpandBtn(items.length, 'peringatan')}
-        `;
-      } else {
-        const items = data.stable_staples || [];
-        if (!items.length) {
-          return '<div class="seasonal-fintech-card rounded-xl p-5 text-center text-xs seasonal-fintech-muted shadow-sm">Tidak ada data sembako pokok stabil.</div>';
-        }
-        const visibleItems = items.slice(0, limit);
-        return `
-          <div class="seasonal-fintech-banner-emerald rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-center gap-2">
-            ${_SEASONAL_SVG.shield}
-            <span>Kebutuhan pokok lokal dengan permintaan konsisten sepanjang tahun.</span>
-          </div>
-          ${visibleItems.map(item => {
-          const stabScore = Math.max(0, Math.min(100, Number(item.stability_score || 0)));
-          return `
-              <div class="seasonal-fintech-card rounded-xl p-4 shadow-sm transition cursor-pointer" onclick="openProductAnalytics(${item.id})">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex items-center gap-3 min-w-0">
-                    <div class="seasonal-fintech-thumb w-11 h-11 rounded-xl flex items-center justify-center shrink-0 overflow-hidden text-sm font-bold">
-                      ${_renderSeasonalThumb(item)}
-                    </div>
-                    <div class="min-w-0">
-                      <h4 class="seasonal-fintech-title text-sm font-semibold truncate leading-snug">${escHtml(item.name)}</h4>
-                      <div class="seasonal-fintech-muted text-[11px] font-medium mt-0.5">${escHtml(item.category || 'Sembako')}</div>
-                    </div>
-                  </div>
-                  <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold seasonal-badge-good">
-                    ${_SEASONAL_SVG.shield}
-                    <span>Stabil ${stabScore}%</span>
-                  </span>
-                </div>
-
-                <div class="grid grid-cols-3 gap-2 mt-3.5">
-                  <div class="seasonal-fintech-well rounded-lg px-2.5 py-2">
-                    <div class="seasonal-fintech-muted text-[10px] font-medium uppercase tracking-wider">Stok</div>
-                    <div class="seasonal-fintech-value text-xs font-bold mt-0.5">${item.stock} pcs</div>
-                  </div>
-                  <div class="seasonal-fintech-well rounded-lg px-2.5 py-2">
-                    <div class="seasonal-fintech-muted text-[10px] font-medium uppercase tracking-wider">Aktif</div>
-                    <div class="seasonal-fintech-value text-xs font-bold mt-0.5">${item.daily_velocity_active}/hari</div>
-                  </div>
-                  <div class="seasonal-fintech-well rounded-lg px-2.5 py-2">
-                    <div class="seasonal-fintech-muted text-[10px] font-medium uppercase tracking-wider">Libur</div>
-                    <div class="seasonal-fintech-value text-xs font-bold mt-0.5">${item.daily_velocity_break}/hari</div>
-                  </div>
-                </div>
-
-                <div class="mt-3">
-                  <div class="flex items-center justify-between text-[11px] mb-1.5">
-                    <span class="seasonal-fintech-muted font-medium">Indeks Stabilitas Penjualan</span>
-                    <span class="seasonal-fintech-sub font-semibold">${stabScore}%</span>
-                  </div>
-                  <div class="seasonal-fintech-track w-full h-2 rounded-full overflow-hidden">
-                    <div class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width:${stabScore}%"></div>
-                  </div>
-                </div>
-
-                <div class="seasonal-fintech-divider mt-3.5 pt-3 flex items-center justify-between gap-3">
-                  <div>
-                    <div class="seasonal-fintech-muted text-[11px] font-medium">Ketahanan Stok</div>
-                    <div class="seasonal-fintech-title text-lg font-extrabold tracking-tight mt-0.5">
-                      ${item.days_cover || 0} <span class="seasonal-fintech-muted text-xs font-semibold">hari</span>
-                    </div>
-                  </div>
-                  <button type="button"
-                    onclick="event.stopPropagation(); openEditProductModal(${item.id})"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-bold shadow-sm transition cursor-pointer border-0 shrink-0">
-                    ${_SEASONAL_SVG.cartPlus}
-                    <span>Atur Stok</span>
-                  </button>
-                </div>
-              </div>
-            `;
-        }).join('')}
-          ${_renderSeasonalExpandBtn(items.length, 'produk')}
-        `;
-      }
+      const num = n => Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+      const rows = (seasonalExpanded ? items : items.slice(0, INV_PREVIEW)).map(i => {
+        const stock = Number(i.stock || 0);
+        const days = Number(i.days_cover || 0);
+        const perDay = Number((tab === 'hold' ? i.daily_sales : i.daily_velocity_active) || 0);
+        const cls = days < 3 ? 'is-bad' : days < 6 ? 'is-due' : 'is-ok';
+        const badge = stock <= 0 ? ['is-bad', 'Habis']
+          : perDay <= 0 ? ['is-none', 'Belum laku'] : [cls, `Habis ± ${fmtDaysLeft(days)}`];
+        const right = tab === 'restock'
+          ? `<div class="sl-val"><span>Beli</span><b>${num(i.suggested_order_qty)} pcs</b></div>
+             <button type="button" class="sku-act-btn" onclick="quickAddStock(${i.id}, ${Number(i.suggested_order_qty)})">+ Stok</button>`
+          : tab === 'hold' ? `<div class="sl-val"><span>Nilai stok</span><b>${fmtRp(i.capital_tied_up || 0)}</b></div>`
+          : `<button type="button" class="sku-act-btn" onclick="quickAddStock(${i.id})">+ Stok</button>`;
+        return `<div class="inv-row">
+          <button type="button" class="inv-main" onclick="openProductAnalytics(${i.id})">
+            <div class="inv-name">${escHtml(i.name)}</div>
+            <div class="inv-sub"><span class="tp-badge ${badge[0]}">${badge[1]}</span><span>Stok ${num(stock)} · laku ${num(perDay)}/hari${tab === 'staples' ? ` · libur ${num(i.daily_velocity_break)}/hari` : ''}</span></div>
+          </button>
+          ${right}
+        </div>`;
+      }).join('');
+      return `<div class="adv-note">${info[1]}</div><div>${rows}</div>${invMoreButton(items.length, seasonalExpanded, 'toggleSeasonalExpanded()', 'barang')}`;
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -10052,7 +9368,7 @@
     const REPORT_SUB_DESCRIPTIONS = {
       keuangan: 'Unduh laporan Excel dan cek ringkasan omzet serta perkiraan laba toko.',
       titipan: 'Barang milik orang lain yang dijual di toko. Setelah laku, uangnya disetor ke penitip sebesar Harga Beli.',
-      sku: 'Lihat barang paling laku, sisa stok, dan perkiraan berapa hari stok akan habis. Ketuk baris barang untuk detail.',
+      sku: 'Penjualan 30 hari terakhir dan sisa stok tiap barang. Ketuk barang untuk melihat detail atau mengubah datanya.',
       siklus: 'Bandingkan omzet masa ramai vs libur serta lihat saran barang yang perlu ditambah atau dikurangi stoknya.'
     };
 
@@ -10196,7 +9512,7 @@
       const selVarC = document.getElementById('var-c-cat-filter');
       if (selVarC) {
         const currVal = selVarC.value || 'all';
-        selVarC.innerHTML = `<option value="all">Semua Kat.</option>` +
+        selVarC.innerHTML = `<option value="all">Semua Kategori</option>` +
           catNames.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
         selVarC.value = currVal;
       }
@@ -12660,24 +11976,14 @@
 
     // ════ LAPORAN TOKO STATE & EKSPOR ════
     let financialLedgerData = null;
-    let varCSortColumn = 'rank';
-    let varCSortAsc = true;
+    let varCSortColumn = 'qty';
+    let varCSortAsc = false;
+    let salesStatus = 'Semua';
+    let salesExpanded = false;
+    const SALES_PREVIEW = 10;
     // Urutan Status dari paling gawat ke paling longgar
     const STATUS_SORT_ORDER = { 'Habis': 0, 'Kritis': 1, 'Menipis': 2, 'Aman': 3, 'Berlebih': 4, 'Tidak Bergerak': 5, 'Perlu Dilengkapi': 6 };
 
-    function updateVarCSortHeaders() {
-      document.querySelectorAll('#var-c-master-table th[data-sort]').forEach(th => {
-        const active = th.dataset.sort === varCSortColumn;
-        th.classList.toggle('is-sorted', active);
-        let arrow = th.querySelector('.sort-arrow');
-        if (!arrow) {
-          arrow = document.createElement('span');
-          arrow.className = 'sort-arrow';
-          th.appendChild(arrow);
-        }
-        arrow.textContent = active ? (varCSortAsc ? ' ▲' : ' ▼') : '';
-      });
-    }
     let financialLedgerMarginPct = 18;
 
     async function loadFinancialLedger() {
@@ -12917,138 +12223,104 @@
       `).join('');
     }
 
-    function filterVarCTable() {
+    function setSalesSort(col) {
+      varCSortColumn = col;
+      // Nama, perkiraan habis, sisa stok, dan status mulai dari yang paling atas / paling gawat
+      varCSortAsc = !['qty', 'rev'].includes(col);
       renderVarCMasterTable();
     }
 
-    function sortVarCTable(col) {
-      if (varCSortColumn === col) {
-        varCSortAsc = !varCSortAsc;
-      } else {
-        varCSortColumn = col;
-        // Nama, peringkat, dan status mulai dari atas (A-Z / #1 / paling gawat) saat pertama diklik.
-        varCSortAsc = (col === 'rank' || col === 'name' || col === 'status');
-      }
+    function toggleSalesSortDir() {
+      varCSortAsc = !varCSortAsc;
       renderVarCMasterTable();
+    }
+
+    function setSalesStatus(label) {
+      salesStatus = label;
+      renderVarCMasterTable();
+    }
+
+    function toggleSalesList() {
+      salesExpanded = !salesExpanded;
+      renderVarCMasterTable();
+      if (!salesExpanded) document.getElementById('sales-list-card').scrollIntoView({ block: 'start' });
     }
 
     // Perkiraan stok habis dalam hari: "1,5 hari", "12 hari", "> 1 tahun"
     function fmtDaysLeft(d) {
-      if (d > 365) return '&gt; 1 tahun';
+      if (d > 365) return 'lebih dari 1 tahun';
       if (d < 10) return `${d.toLocaleString('id-ID', { maximumFractionDigits: 1 })} hari`;
       return `${Math.round(d).toLocaleString('id-ID')} hari`;
     }
 
-    function renderVarCMasterTable() {
-      const tbody = document.getElementById('var-c-master-body');
-      const countEl = document.getElementById('var-c-sku-count');
-      const titleEl = document.getElementById('var-c-sku-title');
-      if (!tbody) return;
+    const STATUS_BADGE = {
+      'Habis': 'is-bad', 'Kritis': 'is-bad', 'Menipis': 'is-due', 'Aman': 'is-ok', 'Berlebih': 'is-info'
+    };
 
-      if (!paItems || !paItems.length) {
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:24px; color:var(--text-dim); font-size:12.5px;">Belum ada data barang di toko ini.</td></tr>';
-        if (countEl) countEl.textContent = '0 Produk';
-        if (titleEl) titleEl.textContent = 'Stok & Penjualan';
+    function renderVarCMasterTable() {
+      const listEl = document.getElementById('var-c-master-body');
+      if (!listEl) return;
+      const all = paItems || [];
+      const labelOf = i => i.stock_label === 'Perlu Dilengkapi' ? 'Stok belum diisi' : (i.stock_label || 'Lainnya');
+      const q = (document.getElementById('var-c-search').value || '').toLowerCase().trim();
+      const cat = document.getElementById('var-c-cat-filter').value || 'all';
+      const base = all.filter(i => (cat === 'all' || i.category === cat)
+        && (!q || (i.name || '').toLowerCase().includes(q) || (i.category || '').toLowerCase().includes(q)));
+
+      // Tombol status: hanya status yang memang ada barangnya
+      const counts = {};
+      base.forEach(i => { counts[i.stock_label] = (counts[i.stock_label] || 0) + 1; });
+      const statuses = Object.keys(STATUS_SORT_ORDER).filter(k => counts[k] || k === salesStatus);
+      document.getElementById('var-c-status-chips').innerHTML = [['Semua', 'Semua', base.length],
+        ...statuses.map(k => [k, labelOf({ stock_label: k }), counts[k] || 0])]
+        .map(([k, text, n]) => `<button type="button" class="sl-chip ${salesStatus === k ? 'active' : ''}" onclick="setSalesStatus('${k}')">${text} <span>${n}</span></button>`).join('');
+
+      document.getElementById('var-c-sort').value = varCSortColumn;
+      const dirText = varCSortColumn === 'name' ? ['A ke Z', 'Z ke A']
+        : varCSortColumn === 'status' ? ['Paling gawat', 'Paling aman']
+        : varCSortColumn === 'runway' ? ['Tercepat', 'Terlama'] : ['Tersedikit', 'Terbanyak'];
+      document.getElementById('var-c-dir').textContent = varCSortAsc ? `↑ ${dirText[0]}` : `↓ ${dirText[1]}`;
+
+      const items = base.filter(i => salesStatus === 'Semua' || i.stock_label === salesStatus);
+      document.getElementById('var-c-sku-count').textContent = `${items.length} barang`;
+      if (!items.length) {
+        listEl.innerHTML = `<div class="tp-empty">${all.length ? 'Tidak ada barang yang cocok.' : 'Belum ada data barang di toko ini.'}</div>`;
         return;
       }
 
-      if (titleEl) titleEl.textContent = `Stok & Penjualan (${paItems.length} Produk)`;
-
-      const q = (document.getElementById('var-c-search')?.value || '').toLowerCase().trim();
-      const cat = document.getElementById('var-c-cat-filter')?.value || 'all';
-
-      let items = paItems.filter(i => {
-        const matchesQ = !q || (i.name || '').toLowerCase().includes(q) || (i.category || '').toLowerCase().includes(q);
-        const matchesCat = cat === 'all' || i.category === cat;
-        return matchesQ && matchesCat;
-      });
-
-      if (countEl) countEl.textContent = `${items.length} dari ${paItems.length} Produk`;
-      updateVarCSortHeaders();
-
-      // Sort
+      const days = i => i.days_cover ?? 99999;
+      const keys = {
+        name: i => (i.name || '').toLowerCase(),
+        stock: i => i.stock || 0,
+        qty: i => i.qty_30d || 0,
+        rev: i => i.revenue_30d || 0,
+        runway: days,
+        // Status sama: yang lebih cepat habis lebih dulu
+        status: i => (STATUS_SORT_ORDER[i.stock_label] ?? 9) + days(i) / 100000
+      };
+      const key = keys[varCSortColumn] || keys.qty;
       items.sort((a, b) => {
-        let valA, valB;
-        if (varCSortColumn === 'rank') {
-          valA = a.rank || 999; valB = b.rank || 999;
-        } else if (varCSortColumn === 'name') {
-          valA = a.name.toLowerCase(); valB = b.name.toLowerCase();
-        } else if (varCSortColumn === 'stock') {
-          valA = a.stock || 0; valB = b.stock || 0;
-        } else if (varCSortColumn === 'qty') {
-          valA = a.qty_30d || 0; valB = b.qty_30d || 0;
-        } else if (varCSortColumn === 'runway') {
-          valA = a.days_cover === null ? 999 : a.days_cover;
-          valB = b.days_cover === null ? 999 : b.days_cover;
-        } else if (varCSortColumn === 'rev') {
-          valA = a.revenue_30d || 0; valB = b.revenue_30d || 0;
-        } else if (varCSortColumn === 'status') {
-          valA = STATUS_SORT_ORDER[a.stock_label] ?? 9;
-          valB = STATUS_SORT_ORDER[b.stock_label] ?? 9;
-          // Status sama: yang lebih cepat habis lebih dulu
-          if (valA === valB) {
-            valA += (a.days_cover ?? 9999) / 100000;
-            valB += (b.days_cover ?? 9999) / 100000;
-          }
-        } else {
-          valA = a.rank; valB = b.rank;
-        }
-
-        if (valA < valB) return varCSortAsc ? -1 : 1;
-        if (valA > valB) return varCSortAsc ? 1 : -1;
-        return 0;
+        const x = key(a), y = key(b);
+        const d = x < y ? -1 : x > y ? 1 : 0;
+        return (varCSortAsc ? d : -d) || (a.rank || 999) - (b.rank || 999);
       });
 
-      tbody.innerHTML = items.map((item, idx) => {
-        const rw = item.days_cover;
-        let rwHtml = '';
-        if (rw === null || rw === undefined) {
-          rwHtml = '<span style="color:var(--text-sub);">Stagnan</span>';
-        } else if (rw < 3 || item.stock_label === 'Kritis' || item.stock_label === 'Habis') {
-          // Kritis karena stok <= Stok Minimal: tetap merah walau perkiraan harinya panjang
-          rwHtml = `<b style="color:#ef4444;">${fmtDaysLeft(rw)}</b>`;
-        } else if (rw < 7) {
-          rwHtml = `<span style="color:#f59e0b; font-weight:700;">${fmtDaysLeft(rw)}</span>`;
-        } else if (rw <= 30) {
-          rwHtml = `<span style="color:var(--brand-green);">${fmtDaysLeft(rw)}</span>`;
-        } else {
-          rwHtml = `<span style="color:#38bdf8;">${fmtDaysLeft(rw)}</span>`;
+      listEl.innerHTML = '<div>' + (salesExpanded ? items : items.slice(0, SALES_PREVIEW)).map(i => {
+        const draft = i.stock_label === 'Perlu Dilengkapi';
+        const facts = [];
+        if (!draft && i.stock > 0) {
+          facts.push(`Stok ${i.stock}`);
+          if (i.days_cover != null) facts.push(`habis ± ${fmtDaysLeft(i.days_cover)}`);
         }
-
-        // Warna badge mengikuti status stok yang ditampilkan (bukan kelas Laris), sama seperti backend _stock_health.
-        const BADGE_STYLES = {
-          'Kritis': 'background:rgba(239,68,68,0.15); color:#ef4444;',
-          'Habis': 'background:rgba(239,68,68,0.15); color:#ef4444;',
-          'Menipis': 'background:rgba(245,158,11,0.15); color:#f59e0b;',
-          'Aman': 'background:rgba(34,197,94,0.15); color:var(--brand-green);',
-          'Berlebih': 'background:rgba(56,189,248,0.15); color:#38bdf8;',
-        };
-        const badgeStyle = BADGE_STYLES[item.stock_label] || 'background:rgba(255,255,255,0.06); color:var(--text-sub);';
-
-        return `
-          <tr onclick="openProductAnalytics(${item.id})">
-            <td style="color:var(--text-sub); font-weight:700;">#${item.rank || (idx + 1)}</td>
-            <td>
-              <div style="font-weight:700; color:var(--text-white);">${escHtml(item.name)}</div>
-              <div style="font-size:10px; color:var(--text-sub);">${escHtml(item.category)}</div>
-            </td>
-            <td style="color:var(--text-sub);">${escHtml(item.category)}</td>
-            <td style="text-align:right; font-weight:700;">${item.stock}</td>
-            <td style="text-align:right;">${item.qty_30d || 0}</td>
-            <td style="text-align:right;">${rwHtml}</td>
-            <td style="text-align:right; font-weight:700; color:var(--brand-green);">${fmtRp(item.revenue_30d || 0)}</td>
-            <td style="text-align:center;">
-              <span style="font-size:9.5px; font-weight:800; padding:2px 6px; border-radius:4px; ${badgeStyle}">${escHtml(item.stock_label || item.class)}</span>
-            </td>
-            <td style="text-align:center;">
-              <button type="button" class="btn-table-edit" onclick="event.stopPropagation(); openEditProductModal(${item.id})">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                <span>Edit</span>
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join('');
+        return `<button type="button" class="inv-row sl-row" onclick="openProductAnalytics(${i.id})">
+          <div class="inv-main">
+            <div class="inv-name">${escHtml(i.name)}</div>
+            <div class="inv-sub"><span class="tp-badge ${STATUS_BADGE[i.stock_label] || 'is-none'}">${escHtml(labelOf(i))}</span>${facts.length ? `<span>${facts.join(' · ')}</span>` : ''}</div>
+          </div>
+          <div class="sl-val"><b>${(i.qty_30d || 0).toLocaleString('id-ID')} terjual</b><span>${fmtRp(i.revenue_30d || 0)}</span></div>
+        </button>`;
+      }).join('') + '</div>' + (items.length > SALES_PREVIEW
+        ? `<button type="button" class="inv-more" onclick="toggleSalesList()">${salesExpanded ? 'Tampilkan lebih sedikit' : `Lihat semua ${items.length} barang`}</button>` : '');
     }
 
 
@@ -13396,11 +12668,11 @@
                 </div>
               </div>`).join('')}
           </div>
-          <div class="pa-card">
+          <div class="pa-card full">
             <div class="pa-label">Kesehatan Stok</div>
             ${buildStockGauge(sh)}
           </div>
-          <div class="pa-card">
+          <div class="pa-card full">
             <div class="pa-label">Profil Produk</div>
             <div style="height:200px;"><canvas id="pa-radar-canvas"></canvas></div>
           </div>
@@ -13417,7 +12689,7 @@
           <div class="pa-card full">
             <div class="pa-label">Insight &amp; Rekomendasi</div>
             ${d.insights.length ? d.insights.map(i => `<div class="pa-insight ${i.type}">${({ danger: '🚨', warn: '⚠️', good: '📈', info: '💡' })[i.type] || '•'}<span>${escHtml(i.text)}</span></div>`).join('') : '<div class="pa-small">Belum cukup data untuk insight.</div>'}
-            <button type="button" class="btn-primary" style="margin-top:14px; width:100%; height:38px; border-radius:8px; font-size:12px; font-weight:800; background:var(--surface2); border:1px solid var(--border-card); color:var(--text-white); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="openEditProductModal(${p.id})">
+            <button type="button" class="btn-primary" style="margin-top:14px; width:100%; height:38px; border-radius:8px; font-size:12px; font-weight:800; background:var(--surface2); border:1px solid var(--border-card); color:var(--text-white); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="closeProductAnalytics(); openEditProductModal(${p.id})">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
               <span>Edit Nama, Harga, Stok &amp; Hapus Produk</span>
             </button>
@@ -13579,12 +12851,12 @@
       if (!stockLogsExpanded) document.getElementById('stock-logs-card').scrollIntoView({ block: 'start' });
     }
 
-    async function quickAddStock(id) {
+    async function quickAddStock(id, suggested = 10) {
       const prod = allCatalogProducts.find(p => p.id === id);
       if (!prod) return alert('Data produk tidak ditemukan.');
       const name = prod.item_name;
       const currStock = Number(prod.stock) || 0;
-      const input = await showPromptModal(`Tambah stok untuk "${name}" (Stok saat ini: ${currStock}):\n\nMasukkan jumlah stok yang masuk (contoh: 10):`, '10');
+      const input = await showPromptModal(`Tambah stok untuk "${name}" (Stok saat ini: ${currStock}):\n\nMasukkan jumlah stok yang masuk (contoh: 10):`, String(suggested));
       if (input === null) return;
       const addQty = parseInt(input, 10);
       if (isNaN(addQty) || addQty <= 0) return alert('Jumlah stok masuk harus angka positif.');
@@ -13613,7 +12885,7 @@
           renderPosGrid();
           renderSkuDirectoryTable();
           alert(`✅ Stok "${name}" bertambah +${addQty} (Sekarang: ${newStock}).`);
-          Promise.allSettled([loadPosCatalog(), loadDashboardData(), loadStockLogs()]);
+          Promise.allSettled([loadPosCatalog(), loadDashboardData(), loadStockLogs(), loadProductAnalyticsList(), loadSeasonalAnalytics()]);
         } else {
           alert(data.detail || 'Gagal menambah stok.');
         }
@@ -15481,9 +14753,9 @@
 
     function handleTelegramBack() {
       const paSheet = document.getElementById('pa-sheet');
-      if (paSheet && paSheet.classList.contains('open')) {
+      if (paSheet && paSheet.classList.contains('active')) {
         if (typeof closeProductAnalytics === 'function') closeProductAnalytics();
-        else paSheet.classList.remove('open');
+        else paSheet.classList.remove('active');
         syncTelegramBackButton();
         return;
       }
@@ -15521,7 +14793,7 @@
       try {
         if (!tg || !tg.BackButton) return;
         const hasModal = document.querySelectorAll('.modal-overlay.active').length > 0;
-        const paOpen = document.getElementById('pa-sheet')?.classList.contains('open');
+        const paOpen = document.getElementById('pa-sheet')?.classList.contains('active');
         const chatThread = document.getElementById('kasir-chat-thread-view');
         const inChatThread = Boolean(chatThread && chatThread.style.display !== 'none');
         const activeTab = document.querySelector('.tab-btn.active')?.dataset?.tab;
