@@ -1591,82 +1591,6 @@
     }
 
     /* ── TAB 4: STOK & KELOLA PRODUK (Sesuai Gambar Referensi) ── */
-    .stock-action-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-
-    .btn-stock-ai-scan,
-    .btn-stock-spreadsheet {
-      height: 46px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      padding: 0 12px;
-      gap: 10px;
-      cursor: pointer;
-      font-family: var(--font-main);
-      font-size: 13px;
-      font-weight: 700;
-      background: var(--surface-card);
-      border: 1px solid var(--border-card);
-      color: var(--text-white);
-      transition: background 0.15s ease, border-color 0.15s ease;
-    }
-
-    .btn-stock-ai-scan:hover,
-    .btn-stock-spreadsheet:hover {
-      background: var(--surface2);
-      border-color: rgba(255, 255, 255, 0.18);
-    }
-
-    .btn-stock-icon-badge {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text-sub);
-    }
-
-    .btn-stock-icon-badge.blue svg,
-    .btn-stock-icon-badge.green svg {
-      stroke: currentColor;
-    }
-
-    .btn-add-prod-pill {
-      width: 100%;
-      height: 44px;
-      background: #16a34a;
-      border: none;
-      border-radius: 12px;
-      color: #ffffff;
-      font-weight: 800;
-      font-size: 13.5px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      cursor: pointer;
-      margin-bottom: 14px;
-      transition: background 0.15s ease;
-      font-family: var(--font-main);
-    }
-
-    .btn-add-prod-pill:hover {
-      background: #15803d;
-    }
-
-    .btn-add-prod-pill:active {
-      transform: scale(0.99);
-    }
-
     /* ── RINGKASAN STOK PER KATEGORI (PROGRESS BAR 2D) ── */
     .cat-stock-card-title {
       font-size: 14px;
@@ -3301,11 +3225,61 @@
     input:-webkit-autofill, input:-webkit-autofill:focus { -webkit-text-fill-color: var(--text-white); caret-color: var(--text-white); transition: background-color 99999s ease-out; }
 
     /* ── Barang baru saat transaksi ── */
-    .pos-stock-pill.is-draft { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
-    body.light-mode .pos-stock-pill.is-draft { background: #fef3c7; color: #b45309; }
-    .draft-strip { width: 100%; display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; margin-bottom: 10px; border-radius: 12px; border: 1px solid rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.12); color: #fbbf24; font-family: var(--font-main); font-size: 12.5px; font-weight: 700; text-align: left; cursor: pointer; }
+    .pos-stock-pill.is-draft { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
+    body.light-mode .pos-stock-pill.is-draft { background: #e0f2fe; color: #0369a1; }
+    .draft-strip { width: 100%; display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.22); background: rgba(56, 189, 248, 0.08); color: #7dd3fc; font-family: var(--font-main); font-size: 12px; font-weight: 700; text-align: left; cursor: pointer; }
     .draft-strip.visible { display: flex; }
-    body.light-mode .draft-strip { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+    body.light-mode .draft-strip { background: #f0f9ff; border-color: #bae6fd; color: #0369a1; }
+
+    /* ── Kelola Stok: ringkasan & cara tambah barang ── */
+    .stk-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stk-stat { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; padding: 12px; border-radius: 14px; background: var(--surface-card); border: 1px solid var(--border-card); text-align: left; font-family: var(--font-main); color: var(--text-white); }
+    button.stk-stat { cursor: pointer; }
+    .stk-stat b { display: block; font-size: 21px; font-weight: 800; line-height: 1.2; }
+    .stk-stat span { display: block; margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--text-sub); }
+    .stk-card { padding: 14px; margin-bottom: 12px; border-radius: 16px; background: var(--surface-card); border: 1px solid var(--border-card); }
+    .stk-card-title { margin-bottom: 10px; font-size: 14px; font-weight: 800; color: var(--text-white); }
+    .stk-add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stk-add { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--border-card); background: var(--surface2); color: var(--text-white); font-family: var(--font-main); text-align: left; cursor: pointer; }
+    .stk-add svg { margin-bottom: 6px; color: var(--brand-green); }
+    .stk-add b { font-size: 13px; font-weight: 800; }
+    .stk-add small { font-size: 11px; font-weight: 500; line-height: 1.35; color: var(--text-sub); }
+    .stk-add.is-main { background: #16a34a; border-color: #16a34a; color: #ffffff; }
+    .stk-add.is-main svg, .stk-add.is-main small { color: #ffffff; }
+    .stk-add:active { transform: scale(0.98); }
+
+    /* ── Isi banyak barang sekaligus ── */
+    .bulk-row { padding: 12px; margin-bottom: 10px; border-radius: 14px; background: var(--surface2); border: 1px solid var(--border-card); }
+    .bulk-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .bulk-no { width: 20px; flex-shrink: 0; font-size: 12px; font-weight: 800; color: var(--text-sub); }
+    .bulk-del { width: 34px; height: 34px; flex-shrink: 0; border: none; border-radius: 9px; background: transparent; color: var(--text-sub); font-size: 14px; cursor: pointer; }
+    .bulk-grid { display: grid; grid-template-columns: 1fr 1fr 64px; gap: 8px; }
+    .bulk-grid > label, .bulk-cat { min-width: 0; font-size: 11px; font-weight: 700; color: var(--text-sub); }
+    .modal-card .bulk-in { display: block; width: 100%; min-width: 0; height: 40px; margin-top: 4px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border-card); outline: none; background: var(--surface-card) !important; color: var(--text-white) !important; font-family: var(--font-main); font-size: 14px; font-weight: 700; }
+    .modal-card .bulk-head .bulk-in { margin-top: 0; }
+    .modal-card .bulk-in:focus { border-color: var(--brand-green); }
+    .bulk-cat { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .modal-card .bulk-cat .bulk-in { flex: 1; margin-top: 0; height: 36px; font-size: 12.5px; }
+    .bulk-note { margin-top: 8px; font-size: 11.5px; font-weight: 600; line-height: 1.45; color: var(--text-sub); }
+    .bulk-note:empty { display: none; }
+    .bulk-note.is-ok { color: var(--brand-green); }
+    .bulk-note.is-info { color: var(--blue); }
+    .bulk-note.is-err { color: #f87171; }
+    body.light-mode .bulk-note.is-ok { color: #15803d; }
+    body.light-mode .bulk-note.is-err { color: #b91c1c; }
+    .bulk-more { width: 100%; height: 42px; border-radius: 12px; border: 1px dashed rgba(34, 197, 94, 0.55); background: transparent; color: var(--brand-green); font-family: var(--font-main); font-size: 13px; font-weight: 700; cursor: pointer; }
+    .bulk-foot { position: sticky; bottom: -18px; z-index: 5; margin: 12px -18px -18px; padding: 12px 18px 16px; background: inherit; border-top: 1px solid var(--border-card); }
+    .bulk-foot .tp-pay-btn { margin-top: 0; }
+    .bulk-link { min-width: 0; flex: 1; padding: 0; border: none; background: none; color: var(--text-white); font-family: var(--font-main); font-size: 13.5px; font-weight: 800; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+
+    /* ── Contoh catatan & spreadsheet ── */
+    .ex-paper { padding: 0 12px 28px 34px; border-radius: 10px; color: #1e293b; background: linear-gradient(90deg, transparent 24px, #fca5a5 24px, #fca5a5 25px, transparent 25px), repeating-linear-gradient(#fffdf5 0 27px, #cbd5e1 27px 28px); font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; font-size: 12px; line-height: 28px; }
+    .ex-paper div { padding-left: 14px; text-indent: -14px; }
+    .ex-sheet { overflow-x: auto; border-radius: 10px; border: 1px solid #cbd5e1; background: #ffffff; }
+    .ex-sheet table { border-collapse: collapse; font-size: 11px; color: #1e293b; white-space: nowrap; }
+    .ex-sheet th, .ex-sheet td { padding: 6px 9px; border: 1px solid #e2e8f0; text-align: left; }
+    .ex-sheet th { background: #dcfce7; color: #14532d; font-weight: 800; }
+    .ex-sheet td.n { text-align: right; }
     .quick-new-card { grid-column: 1 / -1; width: 100%; padding: 13px; border-radius: 14px; border: 1px dashed rgba(34, 197, 94, 0.55); background: transparent; color: var(--brand-green); font-family: var(--font-main); font-size: 13px; font-weight: 700; cursor: pointer; overflow-wrap: anywhere; }
 
     /* ── Titipan (konsinyasi) ── */
@@ -3467,9 +3441,6 @@
       border-bottom-color: var(--brand-green);
     }
 
-    body.light-mode .btn-add-prod-pill {
-      color: #ffffff;
-    }
 
     body.light-mode .pos-search-box {
       background: #ffffff;
@@ -4912,29 +4883,6 @@
 
     body.light-mode .qris-info-note {
       background: #f8fafc;
-    }
-
-    body.light-mode .btn-stock-ai-scan,
-    body.light-mode .btn-stock-spreadsheet {
-      background: #ffffff;
-      border-color: rgba(15, 23, 42, 0.1);
-      color: #0f172a;
-    }
-
-    body.light-mode .btn-stock-ai-scan:hover,
-    body.light-mode .btn-stock-spreadsheet:hover {
-      background: #f8fafc;
-    }
-
-    body.light-mode .btn-stock-icon-badge.blue,
-    body.light-mode .btn-stock-icon-badge.green {
-      background: #f1f5f9;
-      color: #475569;
-    }
-
-    body.light-mode .btn-add-prod-pill {
-      background: #16a34a;
-      color: #ffffff;
     }
 
     body.light-mode .qris-btn-upload {
@@ -6433,15 +6381,15 @@
       border-radius: 9999px;
       font-size: 11px;
       font-weight: 700;
-      background: var(--surface2);
-      color: #e2e8f0;
-      border: 1px solid var(--border-card);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fbbf24;
+      border: 1px solid transparent;
     }
 
     .low-stock-badge.is-zero {
-      background: var(--surface2);
+      background: rgba(239, 68, 68, 0.14);
       color: #f87171;
-      border-color: var(--border-card);
+      border-color: transparent;
     }
 
     .btn-quick-restock {
@@ -6528,9 +6476,8 @@
     }
 
     body.light-mode .low-stock-badge {
-      background: #f1f5f9;
-      color: #334155;
-      border-color: rgba(15, 23, 42, 0.1);
+      background: #fef3c7;
+      color: #b45309;
     }
 
     body.light-mode .low-stock-badge.is-zero {
@@ -7440,55 +7387,30 @@
 
     <!-- ════ TAB 4: STOK & KELOLA PRODUK ════ -->
     <div class="tab-content" id="tab-stok">
-      <button type="button" class="draft-strip" onclick="openDraftListModal()"></button>
-      <!-- Toolbar Tombol Aksi (Sesuai Gambar 2) -->
-      <div class="stock-action-grid">
-        <button type="button" class="btn-stock-ai-scan" onclick="openOcrPhotoModal()">
-          <div class="btn-stock-icon-badge blue">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-              <circle cx="12" cy="13" r="4"></circle>
-            </svg>
-          </div>
-          <span>Scan AI (Foto)</span>
-        </button>
-
-        <button type="button" class="btn-stock-spreadsheet" onclick="openSpreadsheetModal()">
-          <div class="btn-stock-icon-badge green">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-              <line x1="3" y1="9" x2="21" y2="9"></line>
-              <line x1="3" y1="15" x2="21" y2="15"></line>
-              <line x1="9" y1="3" x2="9" y2="21"></line>
-              <line x1="15" y1="3" x2="15" y2="21"></line>
-            </svg>
-          </div>
-          <span>Spreadsheet</span>
-        </button>
+      <div class="stk-stats">
+        <div class="stk-stat"><b id="dash-total-prods">0</b><span>Total Produk</span></div>
+        <button type="button" class="stk-stat"
+          onclick="document.getElementById('low-stock-alert-card')?.scrollIntoView({behavior:'smooth', block:'nearest'})">
+          <b id="dash-low-stock">0</b><span>Kritis / Habis</span></button>
+        <button type="button" class="stk-stat" onclick="openDraftListModal()">
+          <b id="stk-incomplete">0</b><span>Belum Lengkap</span></button>
       </div>
 
-      <!-- Tombol Tambah Produk Manual (Pill Solid Green Sesuai Gambar 2) -->
-      <button type="button" class="btn-add-prod-pill" onclick="openAddProductModal()">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
-          stroke-linecap="round" stroke-linejoin="round">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-        <span>Tambah Produk Manual</span>
-      </button>
-
-      <div class="grid-2">
-        <div class="stat-card">
-          <div style="font-size:11px; font-weight:700; color:var(--text-sub);">Total Produk</div>
-          <div style="font-size:20px; font-weight:800; margin-top:4px;" id="dash-total-prods">0</div>
-        </div>
-        <div class="stat-card" style="cursor:pointer;"
-          onclick="document.getElementById('low-stock-alert-card')?.scrollIntoView({behavior:'smooth', block:'nearest'})"
-          title="Lihat barang stok kritis / habis">
-          <div style="font-size:11px; font-weight:700; color:var(--text-sub);">Stok Kritis / Habis</div>
-          <div style="font-size:20px; font-weight:800; color:var(--danger); margin-top:4px;" id="dash-low-stock">0</div>
+      <div class="stk-card">
+        <div class="stk-card-title">Tambah Barang</div>
+        <div class="stk-add-grid">
+          <button type="button" class="stk-add is-main" onclick="openBulkAddModal()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11M3 12h11M3 18h7M18 14v6M15 17h6"></path></svg>
+            <b>Banyak Sekaligus</b><small>Isi beberapa barang, simpan sekali</small></button>
+          <button type="button" class="stk-add" onclick="openAddProductModal()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+            <b>Satu Barang</b><small>Lengkap dengan foto dan titipan</small></button>
+          <button type="button" class="stk-add" onclick="openOcrPhotoModal()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+            <b>Foto Catatan</b><small>Dibaca otomatis oleh AI</small></button>
+          <button type="button" class="stk-add" onclick="openSpreadsheetModal()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path></svg>
+            <b>File Excel</b><small>Unggah dari .xlsx atau .csv</small></button>
         </div>
       </div>
 
@@ -8446,21 +8368,14 @@
         <button class="btn-close-x" onclick="closeOcrPhotoModal()">✕</button>
       </div>
 
-      <!-- Panduan Langkah Singkat -->
-      <div style="font-size:11.5px; color:var(--text-sub); line-height:1.5; margin-bottom:10px;">
-        <div>1. Tulis nama produk, harga, dan stok dengan jelas di kertas.</div>
-        <div>2. Pastikan pencahayaan cukup dan kertas tidak terpotong.</div>
-        <div>3. Pilih gambar dari galeri atau ambil foto langsung.</div>
-      </div>
-
-      <!-- Area Contoh Foto Catatan Yang Benar -->
       <div id="ocr-example-container" style="margin-bottom:12px;">
-        <div style="font-size:11px; font-weight:700; color:var(--text-sub); margin-bottom:6px;">Contoh Format Foto yang
-          Benar:</div>
-        <div
-          style="background:var(--surface2); border:1px solid var(--border-card); border-radius:10px; padding:6px; overflow:hidden;">
-          <img id="ocr-example-image" src="contoh_catatan.jpg" alt="Contoh Catatan Yang Benar"
-            style="width:100%; height:auto; max-height:160px; object-fit:contain; display:block; margin:0 auto; border-radius:6px;" />
+        <div class="tp-sub" style="font-size:12px; margin:0 0 10px;">Untuk tiap barang, tulis <b>nama, harga beli, harga jual, stok</b>. Pastikan tulisannya jelas dan kertas tidak terpotong.</div>
+        <div class="tp-label" style="margin-bottom:6px;">Contoh catatan</div>
+        <div class="ex-paper">
+          <div>Beras Ramos 5kg, beli 70.000, jual 79.000, stok 20</div>
+          <div>Minyak Filma 2L, beli 33.000, jual 36.800, stok 15</div>
+          <div>Gula Pasir 1kg, beli 15.500, jual 17.500, stok 30</div>
+          <div>Risoles, beli 2.000, jual 3.000, stok 15, titipan Bu Sari</div>
         </div>
       </div>
 
@@ -8579,15 +8494,31 @@
     </div>
   </div>
 
-  <!-- ── MODAL BARANG PERLU DILENGKAPI ── -->
+  <!-- ── MODAL ISI HARGA BELI SEKALIGUS ── -->
   <div class="modal-overlay" id="draft-list-modal">
-    <div class="modal-card has-sticky-head" style="text-align:left; max-width:420px; padding:18px;">
+    <div class="modal-card has-sticky-head" style="text-align:left; max-width:440px; padding:18px;">
       <div class="modal-sticky-head">
-        <h3 style="font-size:16px; font-weight:800; color:var(--text-white); margin:0;">Perlu Dilengkapi</h3>
+        <h3 style="font-size:16px; font-weight:800; color:var(--text-white); margin:0;">Isi Harga Beli</h3>
         <button type="button" class="btn-close-x" onclick="closeDraftListModal()" aria-label="Tutup">✕</button>
       </div>
-      <div class="tp-sub" style="font-size:12px; margin:0 0 12px;">Barang ini ditambahkan saat transaksi. Isi Harga Beli dan stoknya supaya untung dan stok terhitung.</div>
+      <div class="tp-sub" style="font-size:12px; margin:0 0 12px;">Isi yang kamu tahu saja, sisanya bisa nanti. Harga Beli dipakai untuk menghitung untung.</div>
+      <input type="text" id="fill-cost-search" class="pos-search-box" style="margin-bottom:10px;" placeholder="Cari nama barang..." oninput="filterFillCost()" />
       <div id="draft-list-body"></div>
+      <div class="bulk-foot"><button type="button" class="tp-pay-btn" id="fill-cost-save" onclick="saveFillCost()" disabled>Simpan</button></div>
+    </div>
+  </div>
+
+  <!-- ── MODAL TAMBAH BANYAK BARANG ── -->
+  <div class="modal-overlay" id="bulk-add-modal">
+    <div class="modal-card has-sticky-head" style="text-align:left; max-width:460px; padding:18px;">
+      <div class="modal-sticky-head">
+        <h3 style="font-size:16px; font-weight:800; color:var(--text-white); margin:0;">Tambah Banyak Barang</h3>
+        <button type="button" class="btn-close-x" onclick="closeBulkAddModal()" aria-label="Tutup">✕</button>
+      </div>
+      <div class="tp-sub" style="font-size:12px; margin:0 0 12px;">Baris kosong diabaikan. Kalau barangnya sudah ada di katalog, stok yang diisi akan ditambahkan.</div>
+      <div id="bulk-add-body"></div>
+      <button type="button" class="bulk-more" onclick="addBulkRow(true)">+ Tambah Baris</button>
+      <div class="bulk-foot"><button type="button" class="tp-pay-btn" id="bulk-add-save" onclick="saveBulkAdd()" disabled>Simpan</button></div>
     </div>
   </div>
 
@@ -8618,29 +8549,24 @@
         <button class="btn-close-x" onclick="closeSpreadsheetModal()">✕</button>
       </div>
 
-      <!-- Panduan Singkat -->
-      <p style="font-size:11.5px; color:var(--text-sub); line-height:1.4; margin-bottom:10px;">
-        Format kolom: SKU (Opsional), Nama Produk, Kategori, Harga Beli, Untung (% / Rp), Harga Jual, Stok, Konsinyasi
-        (Ya/Tidak), Supplier.
-      </p>
-
-      <!-- Area Contoh Format Spreadsheet -->
       <div id="excel-example-container" style="margin-bottom:12px;">
-        <div style="font-size:11px; font-weight:700; color:var(--text-sub); margin-bottom:6px;">Contoh Format File yang
-          Benar:</div>
-        <div
-          style="background:var(--surface2); border:1px solid var(--border-card); border-radius:10px; padding:6px; overflow:hidden;">
-          <img id="excel-example-image" src="contoh_spreadsheet.png" alt="Contoh Format Spreadsheet"
-            style="width:100%; height:auto; max-height:160px; object-fit:contain; display:block; margin:0 auto; border-radius:6px;" />
-        </div>
+        <div class="tp-sub" style="font-size:12px; margin:0 0 10px;">Baris pertama berisi judul kolom seperti contoh. Yang wajib hanya <b>Nama Produk</b>. Harga dan stok ditulis angka saja.</div>
+        <div class="tp-label" style="margin-bottom:6px;">Contoh isi file (geser ke samping)</div>
+        <div class="ex-sheet"><table>
+            <tr><th>Nama Produk</th><th>Kategori</th><th>Harga Beli</th><th>Harga Jual</th><th>Stok</th><th>Konsinyasi</th><th>Supplier</th></tr>
+            <tr><td>Beras Ramos 5kg</td><td>Sembako</td><td class="n">70000</td><td class="n">79000</td><td class="n">20</td><td>Tidak</td><td></td></tr>
+            <tr><td>Indomie Goreng</td><td>Makanan</td><td class="n">2700</td><td class="n">3100</td><td class="n">116</td><td>Tidak</td><td></td></tr>
+            <tr><td>Risoles</td><td>Makanan</td><td class="n">2000</td><td class="n">3000</td><td class="n">15</td><td>Ya</td><td>Bu Sari</td></tr>
+        </table></div>
+        <div class="tp-sub" style="margin-top:8px;">Untuk barang yang sudah ada, angka Stok <b>menggantikan</b> stok lama. Sel yang kosong tidak mengubah apa pun.</div>
       </div>
 
       <!-- Unduh Template -->
       <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
-        <span style="font-size:11.5px; color:var(--text-sub);">Belum punya file?</span>
+        <span style="font-size:11.5px; color:var(--text-sub);">Mulai dari data toko sekarang</span>
         <a id="btn-download-excel" href="/api/mini/stock/export-excel?tenant_id=1" download
           style="color:#38bdf8; text-decoration:none; font-size:11.5px; font-weight:700;">
-          Unduh Template (.xlsx)
+          Unduh Excel (.xlsx)
         </a>
       </div>
 
@@ -10994,7 +10920,7 @@
 
         const editSvg = `<svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>`;
         const stockBadgeClass = p.is_draft ? 'is-draft' : isOutOfStock ? 'is-empty' : (isLowStock ? 'is-low' : '');
-        const stockText = p.is_draft ? 'Perlu dilengkapi' : isOutOfStock ? 'Habis (0)' : `Stok ${currentStock}`;
+        const stockText = p.is_draft ? 'Belum lengkap' : isOutOfStock ? 'Habis (0)' : `Stok ${currentStock}`;
 
         const topContent = isPosImageMode ? `
           <div style="position:relative;">
@@ -11057,33 +10983,283 @@
       return `<button type="button" class="quick-new-card" onclick="openQuickProductModal(posSearchText())">+ Jual "${escHtml(posSearchText())}" sebagai barang baru</button>`;
     }
 
-    function draftProducts() {
-      return allCatalogProducts.filter(p => p.is_draft);
+    // Barang yang Harga Belinya belum diisi, termasuk barang baru dari transaksi
+    function incompleteProducts() {
+      return allCatalogProducts
+        .filter(p => p.is_draft || !(Number(p.cost_price) > 0))
+        .sort((a, b) => Number(b.is_draft || 0) - Number(a.is_draft || 0));
     }
 
     function renderDraftStrip() {
-      const n = draftProducts().length;
+      const n = incompleteProducts().length;
       document.querySelectorAll('.draft-strip').forEach(el => {
         el.classList.toggle('visible', n > 0);
-        el.innerHTML = `<span>${n} barang perlu dilengkapi</span><span>Lengkapi ›</span>`;
+        el.innerHTML = `<span>${n} barang belum ada Harga Beli</span><span>Isi ›</span>`;
       });
+      const stat = document.getElementById('stk-incomplete');
+      if (stat) {
+        stat.textContent = n;
+        stat.style.color = n ? 'var(--blue)' : '';
+      }
     }
 
+    const digitsOf = v => parseInt(String(v || '').replace(/\D/g, ''), 10) || 0;
+    const groupDigits = v => { const n = digitsOf(v); return n ? n.toLocaleString('id-ID') : ''; };
+
+    function profitNote(el, cost, price) {
+      if (!el) return;
+      const profit = price - cost;
+      el.className = 'bulk-note' + (cost && price ? (profit < 0 ? ' is-err' : ' is-ok') : '');
+      el.textContent = !cost || !price ? '' : profit < 0 ? `Rugi ${fmtRp(-profit)} per barang`
+        : profit === 0 ? 'Belum ada untung' : `Untung ${fmtRp(profit)} per barang`;
+    }
+
+    let fillCostValues = {};
+    let fillCostSaving = false;
+
     function openDraftListModal() {
-      const list = draftProducts();
-      document.getElementById('draft-list-body').innerHTML = list.length ? list.map(p => `
-        <button type="button" class="tp-row" onclick="closeDraftListModal(); openEditProductModal(${p.id})">
-          <div class="tp-row-main">
-            <div class="tp-name">${escHtml(p.item_name)}</div>
-            <div class="tp-sub">Harga jual ${fmtRp(p.price)}</div>
-          </div>
-          <span class="tp-badge is-due">Lengkapi ›</span>
-        </button>`).join('') : '<div class="tp-empty">Semua barang sudah lengkap.</div>';
+      document.getElementById('fill-cost-search').value = '';
+      renderFillCost();
       document.getElementById('draft-list-modal').classList.add('active');
     }
 
     function closeDraftListModal() {
       document.getElementById('draft-list-modal').classList.remove('active');
+    }
+
+    function renderFillCost() {
+      const list = incompleteProducts();
+      document.getElementById('fill-cost-search').style.display = list.length > 6 ? '' : 'none';
+      document.getElementById('draft-list-body').innerHTML = list.length ? list.map(p => {
+        const v = fillCostValues[p.id] || {};
+        return `<div class="bulk-row" data-fill-id="${p.id}" data-name="${escHtml(p.item_name.toLowerCase())}">
+          <div class="bulk-head">
+            <button type="button" class="bulk-link" onclick="closeDraftListModal(); openEditProductModal(${p.id})">${escHtml(p.item_name)}</button>
+            ${p.is_draft ? '<span class="pos-stock-pill is-draft">Barang baru</span>' : `<span class="pos-stock-pill">Stok ${Number(p.stock) || 0}</span>`}
+          </div>
+          <div class="bulk-grid" style="grid-template-columns:${p.is_draft ? '1fr 1fr 64px' : '1fr 1fr'};">
+            <label>Harga Beli<input class="bulk-in" type="text" inputmode="numeric" autocomplete="off" maxlength="11" placeholder="0" value="${escHtml(v.cost || '')}" oninput="onFillCost(${p.id}, 'cost', this)" /></label>
+            <div style="font-size:11px; font-weight:700; color:var(--text-sub);">Harga Jual<div style="height:40px; margin-top:4px; display:flex; align-items:center; font-size:14px; color:var(--text-white);">${fmtRp(p.price)}</div></div>
+            ${p.is_draft ? `<label>Stok<input class="bulk-in" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="Isi" value="${escHtml(v.stock || '')}" oninput="onFillCost(${p.id}, 'stock', this)" /></label>` : ''}
+          </div>
+          <div class="bulk-note"></div>
+        </div>`;
+      }).join('') : '<div class="tp-empty">Semua barang sudah punya Harga Beli.</div>';
+      list.forEach(p => updateFillCostRow(p.id));
+      updateFillCostSave();
+    }
+
+    function filterFillCost() {
+      const q = document.getElementById('fill-cost-search').value.trim().toLowerCase();
+      document.querySelectorAll('[data-fill-id]').forEach(el => { el.style.display = el.dataset.name.includes(q) ? '' : 'none'; });
+    }
+
+    function onFillCost(id, field, input) {
+      input.value = field === 'cost' ? groupDigits(input.value) : input.value.replace(/\D/g, '');
+      fillCostValues[id] = { ...fillCostValues[id], [field]: input.value };
+      updateFillCostRow(id);
+      updateFillCostSave();
+    }
+
+    function updateFillCostRow(id) {
+      const p = allCatalogProducts.find(x => x.id === id);
+      const note = document.querySelector(`[data-fill-id="${id}"] .bulk-note`);
+      const v = fillCostValues[id] || {};
+      profitNote(note, digitsOf(v.cost), Number(p?.price) || 0);
+      if (p?.is_draft && digitsOf(v.cost) && !v.stock) {
+        note.className = 'bulk-note is-info';
+        note.textContent = 'Isi juga stok yang ada di toko sekarang.';
+      }
+    }
+
+    function fillCostItems() {
+      return incompleteProducts()
+        .map(p => ({ p, v: fillCostValues[p.id] || {} }))
+        .filter(({ p, v }) => digitsOf(v.cost) > 0 && (!p.is_draft || v.stock))
+        .map(({ p, v }) => ({ product_id: p.id, cost_price: digitsOf(v.cost), stock: p.is_draft ? digitsOf(v.stock) : null }));
+    }
+
+    function updateFillCostSave() {
+      const btn = document.getElementById('fill-cost-save');
+      const n = fillCostItems().length;
+      btn.disabled = fillCostSaving || !n;
+      btn.textContent = fillCostSaving ? 'Menyimpan...' : n ? `Simpan ${n} Barang` : 'Simpan';
+    }
+
+    async function postStockJson(path, items) {
+      try {
+        const res = await fetch(`${API_BASE}${path}`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tenant_id: activeTenantId, items })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) return data;
+        alert('❌ ' + (typeof data.detail === 'string' ? data.detail : 'Gagal menyimpan. Coba lagi.'));
+      } catch (e) {
+        alert('❌ Gagal menyimpan. Periksa koneksi internet lalu coba lagi.');
+      }
+      return null;
+    }
+
+    async function saveFillCost() {
+      const items = fillCostItems();
+      if (fillCostSaving || !items.length) return;
+      fillCostSaving = true;
+      updateFillCostSave();
+      const data = await postStockJson('/api/mini/stock/fill-cost', items);
+      if (data) {
+        items.forEach(it => delete fillCostValues[it.product_id]);
+        alert('✅ ' + data.message);
+        await loadPosCatalog();
+        await loadDashboardData();
+      }
+      fillCostSaving = false;
+      if (data && !incompleteProducts().length) closeDraftListModal();
+      if (data) { renderFillCost(); filterFillCost(); } else updateFillCostSave();
+    }
+
+    // ── Tambah banyak barang ──
+    let bulkRows = [];
+    let bulkRowSeq = 0;
+    let bulkSaving = false;
+    const normName = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+    function openBulkAddModal() {
+      if (!bulkRows.length) for (let i = 0; i < 3; i++) addBulkRow(false);
+      renderBulkRows();
+      document.getElementById('bulk-add-modal').classList.add('active');
+    }
+
+    // Isian tetap disimpan saat ditutup, supaya tidak hilang kalau salah pencet
+    function closeBulkAddModal() {
+      document.getElementById('bulk-add-modal').classList.remove('active');
+    }
+
+    function bulkCategories() {
+      return currentDbCategories.length ? currentDbCategories.map(c => c.name) : ['Sembako', 'Makanan', 'Minuman', 'Kebersihan', 'Obat & Mandi'];
+    }
+
+    function addBulkRow(focus) {
+      const last = bulkRows[bulkRows.length - 1];
+      const row = { id: ++bulkRowSeq, name: '', cost: '', price: '', stock: '', cat: last ? last.cat : bulkCategories()[0] };
+      bulkRows.push(row);
+      if (!focus) return;
+      document.getElementById('bulk-add-body').insertAdjacentHTML('beforeend', bulkRowHtml(row, bulkRows.length));
+      updateBulkState();
+      document.querySelector(`[data-bulk-id="${row.id}"] input`).focus();
+    }
+
+    function removeBulkRow(id) {
+      bulkRows = bulkRows.filter(r => r.id !== id);
+      if (!bulkRows.length) addBulkRow(false);
+      renderBulkRows();
+    }
+
+    function bulkRowHtml(r, no) {
+      const num = (f, label, max) => `<label>${label}<input class="bulk-in" type="text" inputmode="numeric" autocomplete="off" maxlength="${max}" placeholder="0" value="${escHtml(r[f])}" oninput="onBulkInput(${r.id}, '${f}', this)" onkeydown="onBulkEnter(event)" /></label>`;
+      return `<div class="bulk-row" data-bulk-id="${r.id}">
+        <div class="bulk-head">
+          <span class="bulk-no">${no}</span>
+          <input class="bulk-in" type="text" autocomplete="off" maxlength="200" placeholder="Nama barang" aria-label="Nama barang ${no}" value="${escHtml(r.name)}" oninput="onBulkInput(${r.id}, 'name', this)" onkeydown="onBulkEnter(event)" />
+          <button type="button" class="bulk-del" onclick="removeBulkRow(${r.id})" aria-label="Hapus baris ${no}">✕</button>
+        </div>
+        <div class="bulk-grid">${num('cost', 'Harga Beli', 11)}${num('price', 'Harga Jual', 11)}${num('stock', 'Stok', 4)}</div>
+        <label class="bulk-cat">Kategori
+          <select class="bulk-in" onchange="onBulkInput(${r.id}, 'cat', this)">${bulkCategories().map(c => `<option value="${escHtml(c)}" ${c === r.cat ? 'selected' : ''}>${escHtml(c)}</option>`).join('')}</select>
+        </label>
+        <div class="bulk-note"></div>
+      </div>`;
+    }
+
+    function renderBulkRows() {
+      document.getElementById('bulk-add-body').innerHTML = bulkRows.map((r, i) => bulkRowHtml(r, i + 1)).join('');
+      updateBulkState();
+    }
+
+    function onBulkInput(id, field, input) {
+      const row = bulkRows.find(r => r.id === id);
+      if (!row) return;
+      if (field === 'cost' || field === 'price') input.value = groupDigits(input.value);
+      if (field === 'stock') input.value = input.value.replace(/\D/g, '');
+      row[field] = input.value;
+      updateBulkState();
+    }
+
+    // Enter pindah ke kolom berikutnya, dan membuat baris baru di kolom terakhir
+    function onBulkEnter(e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const all = [...document.querySelectorAll('#bulk-add-body input')];
+      const next = all[all.indexOf(e.target) + 1];
+      if (next) next.focus(); else addBulkRow(true);
+    }
+
+    function checkBulkRow(r) {
+      const name = normName(r.name);
+      const cost = digitsOf(r.cost), price = digitsOf(r.price), stock = digitsOf(r.stock);
+      if (!name && !cost && !price && !stock) return { empty: true };
+      if (name.length < 2) return { error: 'Isi nama barangnya.' };
+      if (bulkRows.find(x => normName(x.name) === name).id !== r.id) return { error: 'Nama ini sudah ditulis di baris lain.' };
+      const found = allCatalogProducts.find(p => normName(p.item_name) === name);
+      if (found) {
+        if (!cost && !price && !stock) return { found, error: 'Sudah ada di katalog. Isi stok atau harga yang mau diubah.' };
+        if (found.is_draft && !cost) return { found, error: 'Barang ini belum lengkap. Isi Harga Belinya juga.' };
+        const old = Number(found.stock) || 0;
+        return { found, info: `Sudah ada di katalog. Stok ${old} jadi ${old + stock}${cost || price ? ', harga ikut diperbarui' : ''}.` };
+      }
+      if (!price) return { error: 'Isi Harga Jualnya.' };
+      const similar = name.length < 4 ? null : allCatalogProducts.find(p => {
+        const n = normName(p.item_name);
+        return n.length >= 4 && (n.includes(name) || name.includes(n));
+      });
+      if (similar) return { info: `Mirip dengan "${similar.item_name}". Kalau barangnya sama, samakan namanya.` };
+      if (!cost) return { info: 'Harga Beli bisa diisi nanti.' };
+      return {};
+    }
+
+    function updateBulkState() {
+      let ready = 0, errors = 0;
+      bulkRows.forEach(r => {
+        const note = document.querySelector(`[data-bulk-id="${r.id}"] .bulk-note`);
+        const st = checkBulkRow(r);
+        if (!st.empty) st.error ? errors++ : ready++;
+        profitNote(note, digitsOf(r.cost), digitsOf(r.price));
+        const catEl = document.querySelector(`[data-bulk-id="${r.id}"] .bulk-cat`);
+        if (catEl) catEl.style.display = st.found ? 'none' : '';
+        const msg = st.error || st.info;
+        if (msg && note) {
+          note.className = `bulk-note ${st.error ? 'is-err' : 'is-info'}`;
+          note.textContent = msg;
+        }
+      });
+      const btn = document.getElementById('bulk-add-save');
+      btn.disabled = bulkSaving || !ready || errors > 0;
+      btn.textContent = bulkSaving ? 'Menyimpan...' : errors ? `Lengkapi ${errors} baris dulu` : ready ? `Simpan ${ready} Barang` : 'Simpan';
+    }
+
+    async function saveBulkAdd() {
+      if (bulkSaving) return;
+      const items = bulkRows.map(r => ({ r, st: checkBulkRow(r) })).filter(x => !x.st.empty).map(({ r, st }) => ({
+        name: st.found ? st.found.item_name : r.name.trim().replace(/\s+/g, ' '),
+        category: st.found ? (st.found.category || 'Lainnya') : r.cat,
+        cost_price: digitsOf(r.cost),
+        price: digitsOf(r.price) || Number(st.found?.price) || 0,
+        stock: digitsOf(r.stock),
+        target_product_id: st.found ? st.found.id : null,
+        create_new: !st.found
+      }));
+      if (!items.length) return;
+      bulkSaving = true;
+      updateBulkState();
+      const data = await postStockJson('/api/mini/stock/save-batch', items);
+      bulkSaving = false;
+      if (!data) return updateBulkState();
+      bulkRows = [];
+      closeBulkAddModal();
+      alert('✅ ' + [data.added && `${data.added} barang ditambahkan`, data.updated && `${data.updated} barang diperbarui`].filter(Boolean).join(', ') + '.');
+      await loadPosCatalog();
+      await loadDashboardData();
     }
 
     let quickProdSaving = false;
@@ -11977,7 +12153,10 @@
           const elTotalProds = document.getElementById('dash-total-prods');
           if (elTotalProds) elTotalProds.textContent = data.stock.total_products || 0;
           const elLowStock = document.getElementById('dash-low-stock');
-          if (elLowStock) elLowStock.textContent = data.stock.low_stock || 0;
+          if (elLowStock) {
+            elLowStock.textContent = data.stock.low_stock || 0;
+            elLowStock.style.color = data.stock.low_stock ? 'var(--danger)' : '';
+          }
           const repLow = document.getElementById('rep-kpi-low-stock');
           if (repLow) repLow.textContent = data.stock.low_stock || 0;
           renderLowStockAlertCard(data.stock.low_stock_items || []);
@@ -13902,7 +14081,7 @@
       tbody.innerHTML = rows.slice(0, 100).map(p => {
         const st = Number(p.stock ?? 0);
         const stCls = st <= 0 && !p.is_draft ? 'is-zero' : '';
-        const stLabel = p.is_draft ? 'Perlu dilengkapi' : st <= 0 ? 'Habis (0)' : `Stok ${st}`;
+        const stLabel = p.is_draft ? 'Belum lengkap' : st <= 0 ? 'Habis (0)' : `Stok ${st}`;
         const safeName = escHtml(p.item_name).replace(/'/g, "\\'");
         return `<div class="sku-modern-card">
           <div class="sku-modern-top">

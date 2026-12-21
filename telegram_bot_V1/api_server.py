@@ -5446,6 +5446,56 @@ async def mini_quick_product(
         db.close()
 
 
+class FillCostItem(BaseModel):
+    product_id: int
+    cost_price: int
+    stock: int | None = None
+
+
+class FillCostRequest(BaseModel):
+    tenant_id: int | None = None
+    items: list[FillCostItem]
+
+
+@app.post("/api/mini/stock/fill-cost")
+async def mini_stock_fill_cost(
+    req: FillCostRequest,
+    current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
+):
+    """Isi Harga Beli banyak barang sekaligus. Stok hanya diisi untuk barang baru dari transaksi."""
+    if not req.items:
+        raise HTTPException(status_code=400, detail="Belum ada Harga Beli yang diisi.")
+    tid = req.tenant_id or current_user.tenant_id or 2
+    db = SessionLocal()
+    try:
+        for it in req.items:
+            prod = db.query(Product).filter(
+                Product.id == it.product_id,
+                (Product.tenant_id == tid) | (Product.tenant_id == None)  # noqa: E711
+            ).first()
+            if not prod:
+                raise HTTPException(status_code=404, detail="Ada barang yang sudah tidak ada di katalog. Muat ulang lalu coba lagi.")
+            if not 0 < it.cost_price <= 100_000_000:
+                raise HTTPException(status_code=400, detail=f"Harga Beli '{prod.item_name}' harus lebih dari 0.")
+            prod.cost_price = it.cost_price
+            if prod.is_draft:
+                if it.stock is None:
+                    raise HTTPException(status_code=400, detail=f"Isi juga stok '{prod.item_name}'.")
+                old_stock = prod.stock or 0
+                prod.stock = max(0, min(it.stock, 99999))
+                complete_draft_product(db, prod)
+                if prod.stock != old_stock:
+                    diff = prod.stock - old_stock
+                    db.add(StockMovement(
+                        product_id=prod.id, tenant_id=tid, movement_type="in" if diff > 0 else "out",
+                        quantity=diff, created_by=current_user.telegram_id,
+                    ))
+        db.commit()
+        return {"success": True, "message": f"Harga Beli {len(req.items)} barang tersimpan.", "updated": len(req.items)}
+    finally:
+        db.close()
+
+
 @app.put("/api/mini/product/{product_id}")
 async def mini_update_product(
     product_id: int,
@@ -5916,8 +5966,8 @@ PENTING TENTANG STOK DAN HARGA (HINDARI ANOMALI):
 Untuk setiap produk yang ditemukan, berikan field:
 - name: nama produk yang jelas dan rapi (misal: "Beras Rojolele 5kg", "Telur Ayam Negeri 1kg", "Indomie Goreng", "Sabun Lifebuoy")
 - category: pilih salah satu kategori yang paling cocok dari: "Sembako", "Makanan", "Minuman", "Kebersihan", "Obat & Mandi", atau "Lainnya"
-- cost_price: harga beli / modal / setor ke supplier dalam integer bulat (0 jika tidak tertera di catatan)
-- price: harga jual dalam angka integer bulat (jika tidak tertera, 0 atau perkiraan wajar)
+- cost_price: harga beli / modal / setor ke supplier dalam integer bulat, biasanya ditulis setelah kata 'beli' atau 'modal' (0 jika tidak tertera di catatan)
+- price: harga jual dalam angka integer bulat, biasanya ditulis setelah kata 'jual'. Jika hanya ada satu harga tanpa keterangan, anggap itu harga jual (jika tidak tertera, 0 atau perkiraan wajar)
 - stock: jumlah stok/kuantitas dalam angka integer (default 10 jika tidak tertera)
 - is_consignment: true jika catatan menyebut titipan/konsinyasi, selain itu false
 - consignment_supplier: nama supplier/penitip jika ada di catatan (string kosong "" jika tidak ada)
@@ -6089,7 +6139,7 @@ async def mini_stock_save_batch(
                 db.close()
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Exception SKU Belum Sesuai: Produk '{dup_exact.item_name}' sudah ada dengan SKU '{dup_exact.sku or '-'}'. Pilih SKU tersebut untuk menambah stok."
+                    detail=f"'{dup_exact.item_name}' sudah ada di katalog (SKU {dup_exact.sku or '-'}). Pilih barang itu untuk menambah stoknya."
                 )
 
         if existing:
@@ -6661,7 +6711,10 @@ async def mini_stock_import_excel(
     def _parse_strict_num(row_obj, key, prod_name, is_float=False):
         if key not in col_map or _is_empty_cell(row_obj.get(col_map[key])):
             return None
-        raw_val = str(row_obj.get(col_map[key])).strip()
+        cell = row_obj.get(col_map[key])
+        raw_val = str(cell).strip()
+        if isinstance(cell, str) and not is_float and re.fullmatch(r"\d{1,3}(\.\d{3})+", raw_val):
+            raw_val = raw_val.replace(".", "")  # teks "38.500" = 38500, bukan 38,5
         try:
             num = float(raw_val)
             return num if is_float else int(num)
@@ -6669,7 +6722,7 @@ async def mini_stock_import_excel(
             db.close()
             raise HTTPException(
                 status_code=400,
-                detail=f"Exception Spreadsheet pada '{prod_name}': nilai '{raw_val}' pada kolom '{col_map[key]}' harus berupa angka (tidak boleh huruf)."
+                detail=f"Barang '{prod_name}': isi kolom {col_map[key]} harus angka, bukan '{raw_val}'."
             )
 
     for row in rows_list:
@@ -6678,10 +6731,12 @@ async def mini_stock_import_excel(
             continue
 
         cat = None
+        cat_given = True
         if "category" in col_map and not _is_empty_cell(row.get(col_map["category"])):
             cat = str(row.get(col_map["category"])).strip()
         if not cat or cat.lower() in ["nan", "none", "null", ""]:
             cat = _infer_smart_category(raw_name)
+            cat_given = False
 
         if cat:
             cat_exists = db.query(Category).filter(
@@ -6724,7 +6779,7 @@ async def mini_stock_import_excel(
             db.close()
             raise HTTPException(
                 status_code=400,
-                detail=f"Exception Spreadsheet pada '{raw_name}': nama Supplier wajib diisi untuk produk konsinyasi."
+                detail=f"Barang '{raw_name}': kolom Supplier wajib diisi untuk barang konsinyasi."
             )
 
         raw_sku = None
@@ -6769,9 +6824,12 @@ async def mini_stock_import_excel(
                 if is_consign:
                     existing.is_consignment = True
                     existing.consignment_supplier = consign_sup
+                # Sel kosong berarti tidak diubah, bukan 0
+                if raw_stock_val is None:
+                    stock = old_s
                 existing.stock = stock
                 complete_draft_product(db, existing)
-                if cat:
+                if cat_given or not existing.category:
                     existing.category = cat
                 if stock > old_s:
                     db.add(StockMovement(product_id=existing.id, tenant_id=tid, movement_type="in", quantity=stock - old_s, created_by=current_user.telegram_id))
