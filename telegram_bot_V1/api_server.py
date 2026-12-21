@@ -43,6 +43,7 @@ from database import (
     Product, TransactionItem, StockMovement, Promotion, StoreSchedule,
     QrisTransaction, SeasonalPeriod, Category,
     CustomerChatSession, ChatRelayMessage, StoreStatusRequest,
+    ConsignmentPayment, NO_SUPPLIER_NAME,
 )
 from sqlalchemy import func, desc
 from receipt_generator import generate_receipt_image
@@ -961,7 +962,7 @@ def _transaction_profits(db, txns) -> dict[int, int]:
         else:
             cost = 0.0
             for it in its:
-                c = cost_map.get(it.product_id, 0)
+                c = int(it.cost_price or 0) or cost_map.get(it.product_id, 0)
                 qty = int(it.quantity or 0)
                 if c > 0:
                     cost += c * qty
@@ -6082,139 +6083,165 @@ async def mini_stock_save_batch(
     }
 
 
+def _supplier_key(name: str | None) -> str:
+    return " ".join((name or NO_SUPPLIER_NAME).split()).lower()
+
+
+def _consignment_ledger(db, tid: int) -> dict[str, dict]:
+    """Hitung penjualan, kewajiban setor, dan setoran tiap penitip.
+
+    Harga setor memakai harga yang dikunci saat barang terjual, sehingga mengubah
+    Harga Beli atau penitip produk tidak mengubah utang yang sudah terjadi.
+    """
+    ledger: dict[str, dict] = {}
+
+    def bucket(name):
+        clean = " ".join((name or NO_SUPPLIER_NAME).split())
+        return ledger.setdefault(clean.lower(), {
+            "supplier_name": clean, "products": {}, "sales": [], "payments": [],
+        })
+
+    def product_row(b, pid, prod, fallback_name="-"):
+        return b["products"].setdefault(pid, {
+            "id": pid,
+            "sku": (prod.sku if prod else None) or "-",
+            "item_name": prod.item_name if prod else fallback_name,
+            "category": (prod.category if prod else None) or "-",
+            "cost_price": int(prod.cost_price or 0) if prod else 0,
+            "price": int(prod.price or 0) if prod else 0,
+            "stock": 0,
+            "qty_sold": 0,
+            "revenue": 0,
+            "supplier_due": 0,
+            "profit": 0,
+            "missing_cost_qty": 0,
+        })
+
+    for p in db.query(Product).filter(
+        (Product.tenant_id == tid) | (Product.tenant_id == None),
+        Product.is_consignment == True,
+    ).order_by(Product.item_name).all():
+        product_row(bucket(p.consignment_supplier), p.id, p)["stock"] = int(p.stock or 0)
+
+    rows = (
+        db.query(TransactionItem, Transaction, Product)
+        .join(Transaction, TransactionItem.transaction_id == Transaction.id)
+        .outerjoin(Product, TransactionItem.product_id == Product.id)
+        .filter(
+            Transaction.tenant_id == tid,
+            Transaction.status == "completed",
+            TransactionItem.consignment_supplier != None,
+        )
+        .order_by(desc(Transaction.created_at))
+        .all()
+    )
+    for ti, trx, prod in rows:
+        b = bucket(ti.consignment_supplier)
+        r = product_row(b, ti.product_id, prod, ti.product_name or "-")
+        qty = int(ti.quantity or 0)
+        cost = int(ti.cost_price or 0) or (int(prod.cost_price or 0) if prod else 0)
+        r["qty_sold"] += qty
+        rev = int(ti.subtotal) if ti.subtotal is not None else int(ti.unit_price or 0) * qty
+        r["revenue"] += rev
+        if cost > 0:
+            r["supplier_due"] += cost * qty
+            r["profit"] += rev - cost * qty
+        else:
+            r["missing_cost_qty"] += qty   # untung & setoran belum bisa dihitung
+        b["sales"].append((ti, trx, prod))
+
+    for pay in (
+        db.query(ConsignmentPayment)
+        .filter(ConsignmentPayment.tenant_id == tid)
+        .order_by(desc(ConsignmentPayment.created_at), desc(ConsignmentPayment.id))
+        .all()
+    ):
+        bucket(pay.supplier_name)["payments"].append(pay)
+
+    for b in ledger.values():
+        prods = list(b["products"].values())
+        for r in prods:
+            r["unit_profit"] = r["price"] - r["cost_price"]
+        active = [p for p in b["payments"] if p.voided_at is None]
+        due = sum(r["supplier_due"] for r in prods)
+        paid = sum(int(p.amount or 0) for p in active)
+        revenue = sum(r["revenue"] for r in prods)
+        b["summary"] = {
+            "product_count": len(prods),
+            "total_stock": sum(r["stock"] for r in prods),
+            "total_qty_sold": sum(r["qty_sold"] for r in prods),
+            "total_revenue": revenue,
+            "total_supplier_due": due,
+            "total_profit": sum(r["profit"] for r in prods),
+            "total_paid": paid,
+            "unpaid": due - paid,   # minus = lebih bayar (misal penjualan dibatalkan setelah disetor)
+            "missing_cost_qty": sum(r["missing_cost_qty"] for r in prods),
+            "last_paid_at": active[0].created_at.strftime("%d/%m/%Y") if active and active[0].created_at else None,
+        }
+    return ledger
+
+
 @app.get("/api/mini/consignment-report")
 async def mini_consignment_report(
     tenant_id: int | None = None,
     current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
 ):
-    """Laporan total omzet, modal/setor, dan untung (keseluruhan + per supplier konsinyasi)."""
-    db = SessionLocal()
+    """Ringkasan barang titipan: omzet, kewajiban setor, setoran, dan sisa utang per penitip."""
     tid = tenant_id or current_user.tenant_id or 1
+    db = SessionLocal()
+    try:
+        suppliers = [
+            {"supplier_name": b["supplier_name"], **b["summary"]}
+            for b in _consignment_ledger(db, tid).values()
+        ]
+    finally:
+        db.close()
+    suppliers.sort(key=lambda x: (-x["unpaid"], x["supplier_name"].lower()))
 
-    # Sales per product_id for this tenant
-    sales_rows = (
-        db.query(
-            TransactionItem.product_id,
-            func.sum(TransactionItem.quantity).label("qty_sold"),
-            func.sum(TransactionItem.unit_price * TransactionItem.quantity).label("revenue"),
-        )
-        .join(Transaction, TransactionItem.transaction_id == Transaction.id)
-        .filter(
-            Transaction.tenant_id == tid,
-            Transaction.status == "completed",
-        )
-        .group_by(TransactionItem.product_id)
-        .all()
-    )
-    sales_map = {
-        r.product_id: {"qty_sold": int(r.qty_sold or 0), "revenue": int(r.revenue or 0)}
-        for r in sales_rows
-    }
-
-    products = db.query(Product).filter(
-        (Product.tenant_id == tid) | (Product.tenant_id == None)
-    ).all()
-
-    overall_rev = 0
-    overall_cost = 0
-    supplier_map: dict[str, dict] = {}
-
-    for p in products:
-        s = sales_map.get(p.id, {"qty_sold": 0, "revenue": 0})
-        qty_sold = s["qty_sold"]
-        rev = s["revenue"]
-        unit_cost = int(p.cost_price or 0)
-        cost_total = unit_cost * qty_sold
-        profit = rev - cost_total
-
-        overall_rev += rev
-        overall_cost += cost_total
-
-        if p.is_consignment:
-            sup_name = (p.consignment_supplier or "Tanpa Nama Supplier").strip()
-            if sup_name not in supplier_map:
-                supplier_map[sup_name] = {
-                    "supplier_name": sup_name,
-                    "product_count": 0,
-                    "total_stock": 0,
-                    "total_qty_sold": 0,
-                    "total_revenue": 0,
-                    "total_supplier_due": 0,
-                    "total_profit": 0,
-                    "products": [],
-                }
-            bucket = supplier_map[sup_name]
-            bucket["product_count"] += 1
-            bucket["total_stock"] += int(p.stock or 0)
-            bucket["total_qty_sold"] += qty_sold
-            bucket["total_revenue"] += rev
-            bucket["total_supplier_due"] += cost_total
-            bucket["total_profit"] += profit
-            bucket["products"].append({
-                "id": p.id,
-                "sku": p.sku or "-",
-                "item_name": p.item_name,
-                "stock": int(p.stock or 0),
-                "cost_price": unit_cost,
-                "price": int(p.price or 0),
-                "qty_sold": qty_sold,
-                "revenue": rev,
-                "supplier_due": cost_total,
-                "profit": profit,
-            })
-
-    suppliers = sorted(
-        supplier_map.values(),
-        key=lambda x: (x["total_revenue"], x["product_count"]),
-        reverse=True,
-    )
-    db.close()
+    def total(key):
+        return sum(x[key] for x in suppliers)
 
     return {
         "overall": {
-            "total_revenue": overall_rev,
-            "total_cost": overall_cost,
-            "total_profit": overall_rev - overall_cost,
+            "total_revenue": total("total_revenue"),
+            "total_cost": total("total_supplier_due"),
+            "total_profit": total("total_profit"),
+            "total_paid": total("total_paid"),
+            "total_unpaid": sum(max(0, x["unpaid"]) for x in suppliers),
+            "unpaid_suppliers": sum(1 for x in suppliers if x["unpaid"] > 0),
         },
         "suppliers": suppliers,
     }
 
 
-@app.get("/api/mini/consignment-supplier/{supplier_name}")
+@app.get("/api/mini/consignment-supplier/{supplier_name:path}")
 async def mini_consignment_supplier_detail(
     supplier_name: str,
     tenant_id: int | None = None,
     current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
 ):
-    """Rincian lengkap 1 supplier konsinyasi: daftar produk titipan + logs masuk/pengambilan barang."""
-    from urllib.parse import unquote
-    sup_clean = unquote(supplier_name).strip()
-    db = SessionLocal()
+    """Rincian 1 penitip: produk, setoran, serta riwayat barang masuk/terjual."""
     tid = tenant_id or current_user.tenant_id or 1
+    db = SessionLocal()
+    try:
+        b = _consignment_ledger(db, tid).get(_supplier_key(supplier_name))
+        if not b:
+            raise HTTPException(status_code=404, detail="Penitip tidak ditemukan.")
 
-    products = db.query(Product).filter(
-        (Product.tenant_id == tid) | (Product.tenant_id == None),
-        Product.is_consignment == True,
-        func.lower(Product.consignment_supplier) == sup_clean.lower(),
-    ).order_by(Product.item_name).all()
+        logs = []
+        for ti, trx, prod in b["sales"][:150]:
+            logs.append({
+                "sort_ts": trx.created_at.isoformat() if trx.created_at else "",
+                "timestamp": trx.created_at.strftime("%d/%m/%Y %H:%M") if trx.created_at else "-",
+                "type": "out",
+                "activity": "Terjual",
+                "sku": (prod.sku if prod else None) or "-",
+                "item_name": ti.product_name or (prod.item_name if prod else "-"),
+                "quantity": -int(ti.quantity or 0),
+                "actor": trx.invoice_no or f"INV-{trx.id}",
+            })
 
-    prod_ids = [p.id for p in products]
-    prod_map = {p.id: p for p in products}
-
-    sales_rows = []
-    mov_rows = []
-    if prod_ids:
-        sales_rows = (
-            db.query(TransactionItem, Transaction)
-            .join(Transaction, TransactionItem.transaction_id == Transaction.id)
-            .filter(
-                TransactionItem.product_id.in_(prod_ids),
-                Transaction.tenant_id == tid,
-                Transaction.status == "completed",
-            )
-            .order_by(desc(Transaction.created_at))
-            .all()
-        )
+        prod_ids = list(b["products"])
         mov_rows = (
             db.query(StockMovement, BotUser)
             .outerjoin(BotUser, StockMovement.created_by == BotUser.telegram_id)
@@ -6225,94 +6252,114 @@ async def mini_consignment_supplier_detail(
             .order_by(desc(StockMovement.created_at), desc(StockMovement.id))
             .limit(150)
             .all()
-        )
+        ) if prod_ids else []
+        for mov, usr in mov_rows:
+            if usr:
+                actor = usr.full_name or (f"@{usr.telegram_username}" if usr.telegram_username else str(usr.telegram_id))
+            else:
+                actor = f"User #{mov.created_by}" if mov.created_by else "Sistem"
+            qty = int(mov.quantity or 0)
+            r = b["products"][mov.product_id]
+            logs.append({
+                "sort_ts": mov.created_at.isoformat() if mov.created_at else "",
+                "timestamp": mov.created_at.strftime("%d/%m/%Y %H:%M") if mov.created_at else "-",
+                "type": "in" if qty >= 0 else "adj",
+                "activity": "Barang Masuk" if qty >= 0 else "Stok Dikurangi",
+                "sku": r["sku"],
+                "item_name": r["item_name"],
+                "quantity": qty,
+                "actor": actor,
+            })
+        logs.sort(key=lambda x: x["sort_ts"], reverse=True)
 
-    sold_by_pid: dict[int, dict] = {}
-    logs = []
-    for ti, trx in sales_rows:
-        entry = sold_by_pid.setdefault(ti.product_id, {"qty": 0, "rev": 0})
-        qty = int(ti.quantity or 0)
-        rev = int(ti.unit_price or 0) * qty
-        entry["qty"] += qty
-        entry["rev"] += rev
-        p = prod_map.get(ti.product_id)
-        logs.append({
-            "sort_ts": trx.created_at.isoformat() if trx.created_at else "",
-            "timestamp": trx.created_at.strftime("%d/%m/%Y %H:%M:%S") if trx.created_at else "-",
-            "type": "out",
-            "activity": "Pengambilan / Terjual",
-            "sku": p.sku if p else "-",
-            "item_name": ti.product_name or (p.item_name if p else "-"),
-            "quantity": -qty,
-            "actor": trx.invoice_no or f"INV-{trx.id}",
-        })
+        return {
+            "supplier_name": b["supplier_name"],
+            "summary": b["summary"],
+            "products": sorted(b["products"].values(), key=lambda r: (r["item_name"] or "").lower()),
+            "payments": [
+                {
+                    "id": p.id,
+                    "amount": int(p.amount or 0),
+                    "note": p.note or "",
+                    "timestamp": p.created_at.strftime("%d/%m/%Y %H:%M") if p.created_at else "-",
+                    "actor": p.paid_by_name or "-",
+                    "voided": p.voided_at is not None,
+                    "voided_by": p.voided_by_name or "",
+                }
+                for p in b["payments"]
+            ],
+            "logs": logs[:150],
+        }
+    finally:
+        db.close()
 
-    for mov, usr in mov_rows:
-        p = prod_map.get(mov.product_id)
-        if usr:
-            actor = usr.full_name or (f"@{usr.telegram_username}" if usr.telegram_username else str(usr.telegram_id))
-        elif mov.created_by:
-            actor = f"User #{mov.created_by}"
-        else:
-            actor = "Sistem"
-        is_in = (mov.quantity or 0) >= 0
-        logs.append({
-            "sort_ts": mov.created_at.isoformat() if mov.created_at else "",
-            "timestamp": mov.created_at.strftime("%d/%m/%Y %H:%M:%S") if mov.created_at else "-",
-            "type": "in" if is_in else "adj",
-            "activity": "Input / Barang Masuk" if is_in else "Pengambilan / Keluar",
-            "sku": p.sku if p else "-",
-            "item_name": p.item_name if p else "-",
-            "quantity": int(mov.quantity or 0),
-            "actor": actor,
-        })
 
-    logs.sort(key=lambda x: x["sort_ts"], reverse=True)
+class ConsignmentPaymentRequest(BaseModel):
+    supplier_name: str
+    amount: int
+    note: str | None = None
+    tenant_id: int | None = None
 
-    prod_list = []
-    tot_stock = tot_qty_sold = tot_rev = tot_due = tot_profit = 0
-    for p in products:
-        s = sold_by_pid.get(p.id, {"qty": 0, "rev": 0})
-        cost = int(p.cost_price or 0)
-        price = int(p.price or 0)
-        qty_sold = s["qty"]
-        rev = s["rev"]
-        due = cost * qty_sold
-        profit = rev - due
-        tot_stock += int(p.stock or 0)
-        tot_qty_sold += qty_sold
-        tot_rev += rev
-        tot_due += due
-        tot_profit += profit
-        prod_list.append({
-            "id": p.id,
-            "sku": p.sku or "-",
-            "item_name": p.item_name,
-            "category": p.category or "-",
-            "cost_price": cost,
-            "price": price,
-            "unit_profit": price - cost,
-            "stock": int(p.stock or 0),
-            "qty_sold": qty_sold,
-            "revenue": rev,
-            "supplier_due": due,
-            "profit": profit,
-        })
 
-    db.close()
-    return {
-        "supplier_name": sup_clean,
-        "summary": {
-            "product_count": len(prod_list),
-            "total_stock": tot_stock,
-            "total_qty_sold": tot_qty_sold,
-            "total_revenue": tot_rev,
-            "total_supplier_due": tot_due,
-            "total_profit": tot_profit,
-        },
-        "products": prod_list,
-        "logs": logs[:150],
-    }
+@app.post("/api/mini/consignment-payment")
+async def mini_consignment_payment(
+    req: ConsignmentPaymentRequest,
+    current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
+):
+    """Catat uang yang sudah diserahkan ke penitip (boleh sebagian)."""
+    tid = req.tenant_id or current_user.tenant_id or 1
+    db = SessionLocal()
+    try:
+        # Kunci baris toko supaya dua orang tidak mencatat setoran yang sama bersamaan
+        db.query(Tenant.id).filter(Tenant.id == tid).with_for_update().first()
+        b = _consignment_ledger(db, tid).get(_supplier_key(req.supplier_name))
+        if not b:
+            raise HTTPException(status_code=404, detail="Penitip tidak ditemukan.")
+        unpaid = b["summary"]["unpaid"]
+        if req.amount <= 0:
+            raise HTTPException(status_code=400, detail="Jumlah setoran harus lebih dari 0.")
+        if unpaid <= 0:
+            raise HTTPException(status_code=400, detail="Setoran ke penitip ini sudah lunas.")
+        if req.amount > unpaid:
+            sisa = f"{unpaid:,}".replace(",", ".")
+            raise HTTPException(status_code=400, detail=f"Jumlah melebihi yang belum disetor (Rp{sisa}).")
+        db.add(ConsignmentPayment(
+            tenant_id=tid,
+            supplier_name=b["supplier_name"],
+            amount=req.amount,
+            note=(req.note or "").strip()[:255] or None,
+            paid_by=current_user.telegram_id,
+            paid_by_name=(current_user.full_name or str(current_user.telegram_id))[:100],
+        ))
+        db.commit()
+        return {"success": True, "unpaid": unpaid - req.amount}
+    finally:
+        db.close()
+
+
+@app.post("/api/mini/consignment-payment/{payment_id}/void")
+async def mini_consignment_payment_void(
+    payment_id: int,
+    tenant_id: int | None = None,
+    current_user: AuthUser = Depends(require_real_owner)
+):
+    """Batalkan catatan setoran yang salah (khusus Owner). Catatannya tetap tersimpan."""
+    tid = tenant_id or current_user.tenant_id or 1
+    db = SessionLocal()
+    try:
+        pay = db.query(ConsignmentPayment).filter(
+            ConsignmentPayment.id == payment_id, ConsignmentPayment.tenant_id == tid
+        ).first()
+        if not pay:
+            raise HTTPException(status_code=404, detail="Catatan setoran tidak ditemukan.")
+        if pay.voided_at is not None:
+            raise HTTPException(status_code=400, detail="Setoran ini sudah dibatalkan.")
+        pay.voided_at = datetime.now()
+        pay.voided_by_name = (current_user.full_name or str(current_user.telegram_id))[:100]
+        db.commit()
+        return {"success": True}
+    finally:
+        db.close()
 
 
 @app.get("/api/mini/stock/logs")
