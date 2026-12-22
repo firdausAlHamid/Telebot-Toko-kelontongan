@@ -75,7 +75,7 @@ from auth import (
 )
 from menu_helpers import (
     build_main_menu, show_main_menu, build_onboarding_keyboard,
-    get_miniapp_urls,
+    get_miniapp_urls, dashboard_label,
 )
 from daily_report import daily_report_loop
 from dev_handlers import get_dev_handlers
@@ -652,7 +652,12 @@ async def refresh_chat_menu_button(bot, chat_id: int, user_id: int):
         base = API_BASE_URL.rstrip('/')
         if not base.startswith("https://"):
             return
-        page, label = ("dashboard.html", "💻 Kasir") if staff else ("index.html", "🛍️ Belanja")
+        if auth_is_owner(user_id):
+            page, label = "dashboard.html", dashboard_label(True)
+        elif staff:
+            page, label = "dashboard.html", "💻 Kasir"
+        else:
+            page, label = "index.html", "🛍️ Belanja"
         await bot.set_chat_menu_button(
             chat_id=chat_id,
             menu_button=MenuButtonWebApp(
@@ -1399,9 +1404,10 @@ async def handler_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "<i>Kasir baru? Kirim kode undangan dari owner di chat ini.</i>"
         )
     else:
-        text = (
-            "📖 <b>Bantuan</b>\n\n"
-            "💻 <b>Buka Kasir</b>: transaksi di toko\n"
+        text = "📖 <b>Bantuan</b>\n\n" + (
+            "🏪 <b>Kelola Toko</b>: transaksi, stok, laporan, dan kasir\n"
+            if auth_is_owner(user_id) else "💻 <b>Buka Kasir</b>: transaksi di toko\n"
+        ) + (
             "🛍️ <b>Pesanan</b>: cocokkan kode, lalu tandai sudah diambil\n"
             "💬 <b>Chat</b>: balas pelanggan dari sini\n"
             "⚠️ <b>Stok Kritis</b>: barang yang hampir habis\n"

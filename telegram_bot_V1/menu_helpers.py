@@ -54,12 +54,17 @@ def resolve_tid(user_id: int) -> int:
         db.close()
 
 
+def dashboard_label(owner: bool) -> str:
+    """Nama tombol pembuka dashboard. Owner juga mengurus laporan dan kasir dari sana."""
+    return "🏪 Kelola Toko" if owner else "💻 Buka Kasir"
+
+
 def build_persistent_reply_keyboard(user_id: int | None = None):
     """Build persistent keyboard with web_app button at bottom of chat."""
     urls = get_miniapp_urls()
     if user_id and (is_kasir(user_id) or is_owner(user_id)):
         return ReplyKeyboardMarkup(
-            [[KeyboardButton("💻 Buka Kasir (POS)", web_app=WebAppInfo(url=urls["dashboard"]))]],
+            [[KeyboardButton(dashboard_label(is_owner(user_id)), web_app=WebAppInfo(url=urls["dashboard"]))]],
             resize_keyboard=True,
             is_persistent=True
         )
@@ -107,7 +112,7 @@ def build_main_menu_keyboard(user_id: int, snap: dict | None = None):
     if not owner:
         store_label = store_label.replace(" ", " Minta ", 1)
     kb = [
-        [InlineKeyboardButton("💻 Buka Kasir", web_app=WebAppInfo(url=urls["dashboard"]))],
+        [InlineKeyboardButton(dashboard_label(owner), web_app=WebAppInfo(url=urls["dashboard"]))],
         [
             InlineKeyboardButton(_with_count("🛍️ Pesanan", snap["orders"]), callback_data="tg_quick_orders"),
             InlineKeyboardButton(_with_count("💬 Chat", snap["chats"]), callback_data="tg_quick_chats"),
