@@ -6040,17 +6040,22 @@
     .stk-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
     .stk-head .stk-card-title { margin: 0; }
     .stk-count { font-size: 11px; font-weight: 700; color: var(--text-sub); }
-    .sl-tools { display: grid; grid-template-columns: 1fr 125px; gap: 8px; margin-bottom: 10px; }
-    .sl-tools .pos-search-box { margin: 0; padding-left: 14px; }
-    .sl-tools .pa-sort-select { width: 100%; }
-    .sl-chips { display: flex; gap: 6px; margin: 0 -14px 10px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
-    .sl-chips::-webkit-scrollbar { display: none; }
-    .sl-chip { flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 9999px; border: 1px solid var(--border-card); background: var(--surface2); color: var(--text-sub); font-family: var(--font-main); font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
-    .sl-chip span, .adv-tabs button span { margin-left: 2px; font-weight: 600; opacity: 0.75; }
-    .sl-chip.active { background: #16a34a; border-color: #16a34a; color: #ffffff; }
-    .sl-sort { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 11.5px; font-weight: 600; color: var(--text-sub); }
-    .sl-sort .pa-sort-select { flex: 1; min-width: 0; height: 32px; }
-    .sl-row { width: 100%; padding-left: 0; padding-right: 0; border-width: 1px 0 0; background: none; font-family: var(--font-main); text-align: left; cursor: pointer; }
+    .adv-tabs button span { margin-left: 2px; font-weight: 600; opacity: 0.75; }
+    .sl-search { margin: 0 0 8px; padding-left: 14px; }
+    .sl-tools { display: grid; grid-template-columns: 1.25fr 1.15fr 1fr 34px; gap: 6px; margin-bottom: 6px; }
+    .sl-tools select, .sl-tools button { min-width: 0; height: 34px; padding: 0 6px; border: none; border-radius: 9px; background: var(--surface2); color: var(--text-sub); font-family: var(--font-main); font-size: 11.5px; font-weight: 600; text-overflow: ellipsis; outline: none; cursor: pointer; }
+    .sl-tools button { font-size: 15px; }
+    .sl-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 0; border: none; border-top: 1px solid var(--border-card); background: none; font-family: var(--font-main); text-align: left; cursor: pointer; }
+    .sl-row:first-child { border-top: none; }
+    .sl-main { flex: 1; min-width: 0; }
+    .sl-name { font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--text-white); overflow-wrap: anywhere; }
+    .sl-sub { margin-top: 3px; font-size: 11.5px; font-weight: 500; color: var(--text-sub); }
+    .sl-red { color: #f87171; }
+    .sl-amber { color: #fbbf24; }
+    body.light-mode .sl-red { color: #b91c1c; }
+    body.light-mode .sl-amber { color: #b45309; }
+    .sl-num { flex-shrink: 0; font-size: 13.5px; font-weight: 700; color: var(--text-white); font-variant-numeric: tabular-nums; }
+    .sl-num span { font-size: 11.5px; font-weight: 500; color: var(--text-sub); }
     .sl-val { flex-shrink: 0; text-align: right; }
     .sl-val b { display: block; font-size: 13px; font-weight: 800; color: var(--text-white); }
     .sl-val span { display: block; margin: 1px 0; font-size: 11px; font-weight: 500; color: var(--text-sub); }
@@ -6593,25 +6598,22 @@
             <div class="stk-card-title">Stok &amp; Penjualan</div>
             <span class="stk-count" id="var-c-sku-count">Memuat...</span>
           </div>
+          <input type="text" class="pos-search-box sl-search" id="var-c-search" placeholder="Cari barang..."
+            oninput="renderVarCMasterTable()" />
           <div class="sl-tools">
-            <input type="text" class="pos-search-box" id="var-c-search" placeholder="Cari barang..."
-              oninput="renderVarCMasterTable()" />
-            <select class="pa-sort-select" id="var-c-cat-filter" onchange="renderVarCMasterTable()" aria-label="Kategori">
-              <option value="all">Semua Kategori</option>
+            <select id="var-c-cat-filter" onchange="renderVarCMasterTable()" aria-label="Kategori">
+              <option value="all">Kategori</option>
             </select>
-          </div>
-          <div class="sl-chips" id="var-c-status-chips"></div>
-          <div class="sl-sort">
-            <label for="var-c-sort">Urutkan</label>
-            <select class="pa-sort-select" id="var-c-sort" onchange="setSalesSort(this.value)">
+            <select id="var-c-status" onchange="setSalesStatus(this.value)" aria-label="Status stok"></select>
+            <select id="var-c-sort" onchange="setSalesSort(this.value)" aria-label="Urutkan">
               <option value="qty">Terjual</option>
               <option value="rev">Omzet</option>
-              <option value="runway">Perkiraan habis</option>
+              <option value="runway">Cepat habis</option>
               <option value="stock">Sisa stok</option>
-              <option value="status">Status stok</option>
-              <option value="name">Nama barang</option>
+              <option value="status">Paling gawat</option>
+              <option value="name">Nama</option>
             </select>
-            <button type="button" class="sku-act-btn" id="var-c-dir" onclick="toggleSalesSortDir()"></button>
+            <button type="button" id="var-c-dir" onclick="toggleSalesSortDir()"></button>
           </div>
           <div id="var-c-master-body"><div class="tp-empty">Memuat data barang...</div></div>
         </div>
@@ -9512,7 +9514,7 @@
       const selVarC = document.getElementById('var-c-cat-filter');
       if (selVarC) {
         const currVal = selVarC.value || 'all';
-        selVarC.innerHTML = `<option value="all">Semua Kategori</option>` +
+        selVarC.innerHTML = `<option value="all">Kategori</option>` +
           catNames.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
         selVarC.value = currVal;
       }
@@ -12253,9 +12255,7 @@
       return `${Math.round(d).toLocaleString('id-ID')} hari`;
     }
 
-    const STATUS_BADGE = {
-      'Habis': 'is-bad', 'Kritis': 'is-bad', 'Menipis': 'is-due', 'Aman': 'is-ok', 'Berlebih': 'is-info'
-    };
+    const SALES_ALERT = { 'Habis': 'sl-red', 'Kritis': 'sl-red', 'Menipis': 'sl-amber' };
 
     function renderVarCMasterTable() {
       const listEl = document.getElementById('var-c-master-body');
@@ -12271,15 +12271,17 @@
       const counts = {};
       base.forEach(i => { counts[i.stock_label] = (counts[i.stock_label] || 0) + 1; });
       const statuses = Object.keys(STATUS_SORT_ORDER).filter(k => counts[k] || k === salesStatus);
-      document.getElementById('var-c-status-chips').innerHTML = [['Semua', 'Semua', base.length],
-        ...statuses.map(k => [k, labelOf({ stock_label: k }), counts[k] || 0])]
-        .map(([k, text, n]) => `<button type="button" class="sl-chip ${salesStatus === k ? 'active' : ''}" onclick="setSalesStatus('${k}')">${text} <span>${n}</span></button>`).join('');
+      document.getElementById('var-c-status').innerHTML = `<option value="Semua">Status</option>`
+        + statuses.map(k => `<option value="${k}" ${k === salesStatus ? 'selected' : ''}>${labelOf({ stock_label: k })} (${counts[k] || 0})</option>`).join('');
 
       document.getElementById('var-c-sort').value = varCSortColumn;
       const dirText = varCSortColumn === 'name' ? ['A ke Z', 'Z ke A']
         : varCSortColumn === 'status' ? ['Paling gawat', 'Paling aman']
         : varCSortColumn === 'runway' ? ['Tercepat', 'Terlama'] : ['Tersedikit', 'Terbanyak'];
-      document.getElementById('var-c-dir').textContent = varCSortAsc ? `↑ ${dirText[0]}` : `↓ ${dirText[1]}`;
+      const dirBtn = document.getElementById('var-c-dir');
+      dirBtn.textContent = varCSortAsc ? '↑' : '↓';
+      dirBtn.title = `Urutan: ${dirText[varCSortAsc ? 0 : 1]}`;
+      dirBtn.setAttribute('aria-label', dirBtn.title);
 
       const items = base.filter(i => salesStatus === 'Semua' || i.stock_label === salesStatus);
       document.getElementById('var-c-sku-count').textContent = `${items.length} barang`;
@@ -12306,18 +12308,17 @@
       });
 
       listEl.innerHTML = '<div>' + (salesExpanded ? items : items.slice(0, SALES_PREVIEW)).map(i => {
+        // Warna hanya untuk barang yang perlu perhatian, supaya daftarnya tenang
         const draft = i.stock_label === 'Perlu Dilengkapi';
         const facts = [];
-        if (!draft && i.stock > 0) {
-          facts.push(`Stok ${i.stock}`);
-          if (i.days_cover != null) facts.push(`habis ± ${fmtDaysLeft(i.days_cover)}`);
-        }
-        return `<button type="button" class="inv-row sl-row" onclick="openProductAnalytics(${i.id})">
-          <div class="inv-main">
-            <div class="inv-name">${escHtml(i.name)}</div>
-            <div class="inv-sub"><span class="tp-badge ${STATUS_BADGE[i.stock_label] || 'is-none'}">${escHtml(labelOf(i))}</span>${facts.length ? `<span>${facts.join(' · ')}</span>` : ''}</div>
-          </div>
-          <div class="sl-val"><b>${(i.qty_30d || 0).toLocaleString('id-ID')} terjual</b><span>${fmtRp(i.revenue_30d || 0)}</span></div>
+        if (SALES_ALERT[i.stock_label]) facts.push(`<span class="${SALES_ALERT[i.stock_label]}">${i.stock_label}</span>`);
+        if (draft) facts.push('Stok belum diisi');
+        else if (i.stock > 0) facts.push(`Stok ${i.stock}`);
+        if (!draft && i.stock > 0 && i.days_cover != null && i.days_cover <= 60) facts.push(`cukup ${fmtDaysLeft(i.days_cover)}`);
+        return `<button type="button" class="sl-row" onclick="openProductAnalytics(${i.id})">
+          <div class="sl-main"><div class="sl-name">${escHtml(i.name)}</div><div class="sl-sub">${facts.join(' · ')}</div></div>
+          <div class="sl-num">${varCSortColumn === 'rev' ? fmtRp(i.revenue_30d || 0)
+            : `${(i.qty_30d || 0).toLocaleString('id-ID')} <span>terjual</span>`}</div>
         </button>`;
       }).join('') + '</div>' + (items.length > SALES_PREVIEW
         ? `<button type="button" class="inv-more" onclick="toggleSalesList()">${salesExpanded ? 'Tampilkan lebih sedikit' : `Lihat semua ${items.length} barang`}</button>` : '');
