@@ -76,7 +76,7 @@
     if (localStorage.getItem('theme_mode') === 'light') document.body.classList.add('light-mode');
     let tg = null;
     const API_BASE = window.location.origin;
-    const activeTenantId = Number(new URLSearchParams(window.location.search).get('tenant_id') || localStorage.getItem('cust_tenant_id') || 2);
+    const activeTenantId = Number(new URLSearchParams(window.location.search).get('tenant_id') || localStorage.getItem('cust_tenant_id') || 3);
     let dataCache = { belum_diambil: [], sudah_diambil: [], orders: [] };
     let activeTab = 'all';
 

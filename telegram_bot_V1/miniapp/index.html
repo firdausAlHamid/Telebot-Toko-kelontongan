@@ -1790,7 +1790,7 @@
     <div class="header-name" id="user-greeting-cust">Selamat Datang!</div>
 
     <!-- ── Mode Data Switcher Sederhana (Simulasi vs Toko Asli) ── -->
-    <div class="mode-seg-control" id="data-mode-bar">
+    <div class="mode-seg-control" id="data-mode-bar" style="display:none;">
       <button type="button" class="mode-seg-btn active" id="btn-mode-simulasi"
         onclick="switchDataMode('simulasi')">Simulasi</button>
       <button type="button" class="mode-seg-btn" id="btn-mode-asli"
@@ -2230,8 +2230,9 @@
     let isCustImageMode = localStorage.getItem('cust_image_mode') === 'true';
     let cart = {}; // { productId: { item, qty } }
     let selectedPayment = 'qris';
-    let currentDataMode = localStorage.getItem('pos_data_mode') || 'simulasi';
-    let activeTenantId = (currentDataMode === 'asli') ? 3 : 2;
+    // Pelanggan selalu di Toko Asli; Simulasi hanya untuk kasir/owner yang melihat tampilan pembeli
+    let currentDataMode = 'asli';
+    let activeTenantId = 3;
     let storeBotUsername = null;
     let currentQrisOrderId = null;
     let currentInvoiceNo = null;
@@ -2359,13 +2360,8 @@
       applyTheme(currentTheme);
       const urlParams = new URLSearchParams(window.location.search);
       const paramTenantId = urlParams.get('tenant_id') || urlParams.get('toko');
-      if (paramTenantId) {
-        activeTenantId = parseInt(paramTenantId) || 2;
-        currentDataMode = (activeTenantId === 3) ? 'asli' : 'simulasi';
-      } else {
-        currentDataMode = localStorage.getItem('pos_data_mode') || 'simulasi';
-        activeTenantId = (currentDataMode === 'asli') ? 3 : 2;
-      }
+      const linkedTenantId = parseInt(paramTenantId) || 0;
+      if (linkedTenantId && linkedTenantId !== 2) activeTenantId = linkedTenantId;
       updateDataModeUI();
 
       // Check role: if staff (kasir / owner), auto-redirect to dashboard POS unless explicitly in customer mode
@@ -2385,6 +2381,11 @@
               return;
             }
             applyCustStaffRolePicker(roleData.real_role || roleData.role);
+            if (!linkedTenantId || linkedTenantId === 2) {
+              currentDataMode = linkedTenantId === 2 ? 'simulasi' : (localStorage.getItem('pos_data_mode') || 'asli');
+              activeTenantId = (currentDataMode === 'asli') ? 3 : 2;
+              updateDataModeUI();
+            }
           }
         }
       } catch (e) {
@@ -2540,6 +2541,7 @@
       if (!wrap || (rr !== 'owner' && rr !== 'kasir')) return;
       custRealStaffRole = rr;
       wrap.style.display = 'block';
+      document.getElementById('data-mode-bar').style.display = '';
       const sepEl = document.getElementById('cust-role-sep');
       const metaRoleEl = document.getElementById('cust-current-role-meta');
       if (sepEl) sepEl.style.display = 'inline';

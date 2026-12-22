@@ -14,6 +14,7 @@ from datetime import datetime
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update, WebAppInfo
 from telegram.ext import ContextTypes
 
+from store_mode import real_store_id, store_team
 from auth import get_tenant_id, is_kasir, is_owner
 from config import DEV_TELEGRAM_IDS, OWNER_TELEGRAM_ID
 from database import BotUser, ChatRelayMessage, CustomerChatSession, SessionLocal, Tenant
@@ -31,7 +32,7 @@ def get_store_staff_ids(db, tenant_id: int | None, fallback_user_id: int | None 
     )
     ids = [
         int(u.telegram_id)
-        for u in (base_q.filter(BotUser.tenant_id == tenant_id).all() if tenant_id is not None else base_q.all())
+        for u in (base_q.filter(BotUser.tenant_id.in_(store_team(tenant_id))).all() if tenant_id is not None else base_q.all())
         if u.telegram_id
     ]
 
@@ -63,7 +64,7 @@ def set_customer_chat_session(customer_id: int, tenant_id: int | None, active: b
         resolved_tid = tenant_id
         if resolved_tid is None:
             first_t = db.query(Tenant).filter(Tenant.is_active == True).order_by(Tenant.id).first()  # noqa: E712
-            resolved_tid = first_t.id if first_t else 2
+            resolved_tid = real_store_id(first_t.id) if first_t else 2
 
         sess = db.query(CustomerChatSession).filter(
             CustomerChatSession.customer_telegram_id == customer_id
@@ -115,6 +116,8 @@ async def start_customer_chat_mode(
     tg_user = update.effective_user
     user_id = tg_user.id
     resolved_tid = tenant_id if tenant_id is not None else get_tenant_id(user_id)
+    if not is_kasir(user_id):
+        resolved_tid = real_store_id(resolved_tid)  # tombol di pesan lama masih membawa toko Simulasi
     resolved_tid = set_customer_chat_session(user_id, resolved_tid, active=True)
 
     db = SessionLocal()
@@ -485,7 +488,7 @@ async def handle_chat_relay_message(update: Update, context: ContextTypes.DEFAUL
                 customer_id=user_id,
                 customer_name=tg_user.full_name or tg_user.first_name or "Pelanggan",
                 customer_username=tg_user.username,
-                tenant_id=sess.tenant_id,
+                tenant_id=real_store_id(sess.tenant_id),
                 text_body=text_body,
                 photo_file_id=photo_file_id,
             )

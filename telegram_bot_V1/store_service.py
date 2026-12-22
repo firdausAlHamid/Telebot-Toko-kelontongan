@@ -18,6 +18,7 @@ from database import (
     SessionLocal, BotUser, ChatRelayMessage, Product, QrisTransaction, StoreSchedule,
     StoreStatusRequest, Tenant, Transaction, TransactionItem,
 )
+from store_mode import data_mode, store_team
 from transaction_service import QRIS_DEAD_STATUSES
 
 try:
@@ -116,7 +117,7 @@ def store_owner_ids(db, tenant_id: int) -> list[int]:
     ids = {
         int(u.telegram_id)
         for u in db.query(BotUser).filter(
-            BotUser.tenant_id == tenant_id, BotUser.role == "owner",
+            BotUser.tenant_id.in_(store_team(tenant_id)), BotUser.role == "owner",
             BotUser.is_active == True, BotUser.telegram_id > 0,
         ).all()
     }
@@ -228,7 +229,7 @@ async def create_store_request(tid: int, user_id: int, full_name: str | None, st
         + ("<i>Buka dashboard untuk menyetujui. Alasan tutup diisi oleh owner.</i>" if status_ == "Tutup"
            else "<i>Buka dashboard untuk menyetujui atau menolak.</i>")
     )
-    kb = {"inline_keyboard": [[{"text": "📋 Tinjau Permintaan", "web_app": {"url": f"{dash}?store_req={data['id']}"}}]]} if dash.startswith("https://") else None
+    kb = {"inline_keyboard": [[{"text": "📋 Tinjau Permintaan", "web_app": {"url": f"{dash}?store_req={data['id']}&data={data_mode(tid)}"}}]]} if dash.startswith("https://") else None
     for oid in owners:
         await _tg_send(oid, text, kb)
     return data

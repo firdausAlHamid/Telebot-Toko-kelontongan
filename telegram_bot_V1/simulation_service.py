@@ -14,9 +14,9 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, or_
 
 from database import ChatRelayMessage, Product, StockMovement, Transaction, TransactionItem
+from store_mode import SIM_TENANT_ID
 from transaction_service import apply_sale_stock
 
-SIM_TENANT_ID = 2
 SIM_PREFIX = "SIM-"
 SIM_CUSTOMERS = {   # ID negatif di luar rentang ID tamu Mini App (-100000 s/d -999999)
     -8000001: "Rani (Simulasi)",

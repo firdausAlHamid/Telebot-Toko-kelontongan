@@ -264,7 +264,7 @@ async def _show_store_status(query, user_id: int):
     if is_owner(user_id):
         if pend:
             text += f"\n\n⏳ {html.escape(pend[2])} meminta toko <b>{pend[1]}</b>."
-            btn = _webapp_btn("📋 Tinjau Permintaan", f"{get_miniapp_urls()['dashboard']}?store_req={pend[0]}")
+            btn = _webapp_btn("📋 Tinjau Permintaan", f"{get_miniapp_urls()['dashboard']}?store_req={pend[0]}&data=asli")
             if btn:
                 rows.append([btn])
         rows.append([

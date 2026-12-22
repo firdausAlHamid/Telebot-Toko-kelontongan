@@ -68,6 +68,7 @@ from store_service import (
     store_request_dict as _store_request_dict,
 )
 import simulation_service
+from store_mode import data_mode
 from transaction_service import (
     apply_sale_stock,
     restore_sale_stock,
@@ -2723,12 +2724,12 @@ async def _send_order_notifications(
                 "callback_data": f"chat_reply_{int(customer_tg_id)}_{tenant_id}",
             }
         ]
-        pesanan_url = str(urls.get("pesanan") or "")
+        pesanan_url = str(urls.get("pesanan") or "").replace("data=asli", f"data={data_mode(tenant_id)}")
         if pesanan_url.startswith("https://"):
             row1.append({"text": "📋 Kelola Pesanan", "web_app": {"url": pesanan_url}})
         staff_kb_rows.append(row1)
     else:
-        pesanan_url = str(urls.get("pesanan") or "")
+        pesanan_url = str(urls.get("pesanan") or "").replace("data=asli", f"data={data_mode(tenant_id)}")
         if pesanan_url.startswith("https://"):
             staff_kb_rows.append([{"text": "📋 Lihat Daftar Pesanan", "web_app": {"url": pesanan_url}}])
 

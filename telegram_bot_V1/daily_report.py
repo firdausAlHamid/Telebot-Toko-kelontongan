@@ -17,6 +17,7 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from database import DailyReportSetting, SessionLocal, Tenant, Transaction, TransactionItem
 from menu_helpers import get_miniapp_urls
+from store_mode import REAL_TENANT_ID, SIM_TENANT_ID, real_store_id
 from store_service import critical_products, orders_to_pick_up, store_owner_ids
 
 logger = logging.getLogger(__name__)
@@ -44,7 +45,22 @@ def _now() -> datetime:
 
 # ── Pengaturan ──
 
+def _move_from_simulation(db) -> None:
+    """Pengaturan yang dibuat saat bot masih memakai toko Simulasi ikut pindah ke Toko Asli."""
+    if real_store_id(SIM_TENANT_ID) != REAL_TENANT_ID:
+        return
+    old = db.query(DailyReportSetting).filter(DailyReportSetting.tenant_id == SIM_TENANT_ID).first()
+    if not old:
+        return
+    if db.query(DailyReportSetting.id).filter(DailyReportSetting.tenant_id == REAL_TENANT_ID).first():
+        old.enabled = False
+    else:
+        old.tenant_id = REAL_TENANT_ID
+    db.commit()
+
+
 def _row(db, tid: int) -> DailyReportSetting:
+    _move_from_simulation(db)
     s = db.query(DailyReportSetting).filter(DailyReportSetting.tenant_id == tid).first()
     if not s:
         s = DailyReportSetting(tenant_id=tid)
@@ -182,6 +198,7 @@ def _claim_due() -> list[tuple[int, dict, list[int]]]:
     due = []
     db = SessionLocal()
     try:
+        _move_from_simulation(db)
         rows = db.query(DailyReportSetting).filter(
             DailyReportSetting.enabled.is_(True),
             DailyReportSetting.hour <= now.hour,

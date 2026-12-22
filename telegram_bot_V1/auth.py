@@ -20,6 +20,7 @@ import secrets
 from datetime import datetime, timedelta
 
 from database import SessionLocal, BotUser, Tenant, RegistrationToken
+from store_mode import real_store_id
 
 try:
     from config import OWNER_TELEGRAM_ID
@@ -35,7 +36,7 @@ def _is_super_owner(telegram_id: int) -> bool:
 
 def _default_tenant_id(db) -> int:
     t = db.query(Tenant).filter(Tenant.is_active == True).order_by(Tenant.id).first()
-    return t.id if t else 1
+    return real_store_id(t.id) if t else 1
 
 
 # ==============================================================================
@@ -287,10 +288,10 @@ def register_new_store_owner(
 
 
 def get_tenant_id(telegram_id: int):
-    """Return the tenant_id for a user, or None."""
+    """Return the tenant_id for a user, or None. Akun Simulasi dibaca sebagai Toko Asli."""
     user = _get_bot_user(telegram_id)
     if user and user.tenant_id:
-        return user.tenant_id
+        return real_store_id(user.tenant_id)
     if _is_super_owner(telegram_id):
         db = SessionLocal()
         tid = _default_tenant_id(db)
@@ -521,7 +522,7 @@ def generate_kasir_token(owner_telegram_id: int) -> tuple[bool, str]:
     new_token = RegistrationToken(
         token=token_str,
         role="kasir",
-        tenant_id=owner.tenant_id,
+        tenant_id=real_store_id(owner.tenant_id),
         created_by=owner_telegram_id,
         expires_at=expires,
     )
