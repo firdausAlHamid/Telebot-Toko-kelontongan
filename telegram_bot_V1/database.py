@@ -273,6 +273,21 @@ class StoreStatusRequest(Base):
     decided_at = Column(DateTime, nullable=True)
 
 
+class DailyReportSetting(Base):
+    """Pengaturan laporan harian otomatis ke owner, satu baris per toko."""
+    __tablename__ = "daily_report_settings"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, unique=True)
+    enabled = Column(Boolean, default=False, nullable=False)
+    hour = Column(Integer, default=21, nullable=False)      # jam kirim, WIB
+    show_payment = Column(Boolean, default=True, nullable=False)
+    show_top = Column(Boolean, default=True, nullable=False)
+    show_stock = Column(Boolean, default=True, nullable=False)
+    show_orders = Column(Boolean, default=True, nullable=False)
+    last_sent = Column(Date, nullable=True)                 # tanggal WIB terakhir terkirim
+
+
 class SeasonalPeriod(Base):
     __tablename__ = "seasonal_periods"
 
@@ -363,7 +378,11 @@ engine = create_engine(
 SessionLocal = sessionmaker(bind=engine)
 
 # Create the table schema if it doesn't exist yet
-Base.metadata.create_all(engine)
+try:
+    Base.metadata.create_all(engine)
+except Exception:
+    # Bot dan API menyala bersamaan bisa membuat tabel yang sama; cek ulang sekali lagi
+    Base.metadata.create_all(engine)
 
 # Auto-migration for schema upgrades
 def _run_migrations(eng):

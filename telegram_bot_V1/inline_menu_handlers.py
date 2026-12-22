@@ -35,6 +35,7 @@ from database import (
     Transaction,
     TransactionItem,
 )
+import daily_report
 from menu_helpers import (
     build_main_menu_keyboard,
     build_onboarding_keyboard,
@@ -369,6 +370,80 @@ async def handle_close_reason_text(update: Update, context: ContextTypes.DEFAULT
     return True
 
 
+async def _show_report_settings(query, tid: int, new_message: bool = False):
+    cfg = daily_report.get_settings(tid)
+    on, hour = cfg["enabled"], cfg["hour"]
+    covers = "penjualan kemarin, sehari penuh" if hour in daily_report.MORNING_HOURS else "penjualan hari ini sampai jam itu"
+    text = (
+        "⏰ <b>Laporan Otomatis</b>\n\n"
+        + (f"🟢 <b>Aktif</b>, dikirim tiap hari jam <b>{hour:02d}.00 WIB</b>\n" if on
+           else f"⚪ <b>Mati</b>. Kalau diaktifkan, dikirim jam <b>{hour:02d}.00 WIB</b>\n")
+        + f"Isinya {covers}.\n\nKetuk bagian di bawah untuk menampilkan atau menyembunyikannya."
+    )
+    rows = [
+        [InlineKeyboardButton("🔕 Matikan" if on else "🔔 Aktifkan", callback_data=f"tg_report_{'off' if on else 'on'}")],
+        [InlineKeyboardButton(f"🕘 Ganti Jam ({hour:02d}.00)", callback_data="tg_report_time")],
+    ]
+    rows += [
+        [InlineKeyboardButton(f"{'✅' if cfg[key] else '⬜'} {label}", callback_data=f"tg_report_t_{key}")]
+        for key, label in daily_report.SECTIONS
+    ]
+    rows.append([
+        InlineKeyboardButton("👁️ Lihat Contoh", callback_data="tg_report_preview"),
+        InlineKeyboardButton("⬅️ Kembali", callback_data="main_menu"),
+    ])
+    if new_message:
+        await query.message.reply_text(text, parse_mode="HTML", reply_markup=InlineKeyboardMarkup(rows))
+    else:
+        await _edit(query, text, rows)
+
+
+async def _handle_report_callback(query, user_id: int, data: str) -> None:
+    if not is_owner(user_id):
+        await query.answer("Hanya owner yang bisa mengatur laporan otomatis.", show_alert=True)
+        return
+    tid = resolve_tid(user_id)
+    action = data[len("tg_report_"):]
+    toast = None
+    if action == "time":
+        await query.answer()
+        now_hour = daily_report.get_settings(tid)["hour"]
+
+        def hour_rows(hours):
+            btns = [
+                InlineKeyboardButton(f"{'✅ ' if h == now_hour else ''}{h:02d}.00", callback_data=f"tg_report_h_{h}")
+                for h in hours
+            ]
+            return [btns[i:i + 4] for i in range(0, len(btns), 4)]
+
+        await _edit(
+            query,
+            "🕘 <b>Mau dikirim jam berapa? (WIB)</b>\n\n"
+            "• <b>Pagi</b>: rekap kemarin, sehari penuh\n"
+            "• <b>Sore/malam</b>: penjualan hari ini sampai jam itu",
+            hour_rows(daily_report.MORNING_HOURS) + hour_rows(daily_report.EVENING_HOURS)
+            + [[InlineKeyboardButton("⬅️ Kembali", callback_data="tg_report_open")]],
+        )
+        return
+    if action == "preview":
+        await query.answer()
+        await query.message.reply_text(
+            daily_report.build_report(tid, daily_report.get_settings(tid)),
+            parse_mode="HTML", reply_markup=daily_report.report_keyboard(),
+        )
+        return
+    if action in ("on", "off"):
+        daily_report.set_enabled(tid, action == "on")
+        toast = "Laporan otomatis aktif" if action == "on" else "Laporan otomatis dimatikan"
+    elif action.startswith("h_") and action[2:].isdigit():
+        daily_report.set_hour(tid, int(action[2:]))
+        toast = f"Jam diganti ke {int(action[2:]):02d}.00"
+    elif action.startswith("t_"):
+        daily_report.toggle_section(tid, action[2:])
+    await query.answer(toast)
+    await _show_report_settings(query, tid, new_message=action == "new")
+
+
 async def _show_cust_quick_orders(query, user_id: int):
     urls = get_miniapp_urls()
     waiting, ready, done, kb_rows = [], [], [], []
@@ -554,6 +629,10 @@ async def handle_inline_menu_callback(update: Update, context: ContextTypes.DEFA
 
     if data == "tg_toggle_store" or data.startswith("tg_store_"):
         await _handle_store_callback(query, context, user_id, data)
+        return
+
+    if data.startswith("tg_report_"):
+        await _handle_report_callback(query, user_id, data)
         return
 
     if data == "cust_quick_info":
