@@ -1,8 +1,8 @@
 """
-simulation_service.py — Kejadian contoh untuk mode Simulasi (pesanan, chat, penjualan, stok menipis).
+simulation_service.py — Kejadian contoh untuk mode Simulasi (pesanan, chat, penjualan, stok menipis, momen).
 
 Hanya berlaku di toko Simulasi. Semua data contoh ditandai: nota & pergerakan stok berawalan "SIM-",
-chat memakai ID pelanggan khusus. Reset hanya menghapus data bertanda itu dan mengembalikan stoknya,
+chat memakai ID pelanggan khusus, momen memakai jenis "simulation". Reset hanya menghapus data bertanda itu dan mengembalikan stoknya,
 jadi pesanan pelanggan sungguhan dan transaksi latihan yang dibuat sendiri tidak tersentuh.
 """
 
@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import func, or_
 
-from database import ChatRelayMessage, Product, StockMovement, Transaction, TransactionItem
+from database import ChatRelayMessage, Product, SeasonalPeriod, StockMovement, Transaction, TransactionItem
 from store_mode import SIM_TENANT_ID
 from transaction_service import apply_sale_stock
 
@@ -31,6 +31,9 @@ QUESTIONS = (
 ANSWERS = ("Oke kak, makasih ya!", "Siap kak, nanti saya ke toko.", "Baik kak, saya pesan lewat aplikasi ya.")
 SALES_PER_RUN = 10
 LOW_STOCK_LEFT = 2
+SIM_MOMENT = "simulation"   # SeasonalPeriod.phase_type untuk momen contoh
+EXAM_NAME, NORMAL_NAME = "Pekan ujian (contoh)", "Pekan biasa (contoh)"
+EXAM_WORDS = ("kopi", "mie", "pop mie", "aqua", "le minerale", "teh", "chitato", "silverqueen", "biskuit", "roti", "tolak angin")
 
 
 class SimulationError(Exception):
@@ -62,11 +65,11 @@ def _next_code(db, col, prefix: str) -> str:
     return f"{base}{max(used, default=1000) + 1}"
 
 
-def _sale(db, products: list, status: str, method: str, at: datetime) -> Transaction:
+def _sale(db, products: list, status: str, method: str, at: datetime, code: str = "") -> Transaction:
     picks = [(p, random.randint(1, 3)) for p in random.sample(products, min(len(products), random.randint(1, 3)))]
     total = sum(int(p.price) * q for p, q in picks)
     trx = Transaction(
-        invoice_no=_next_code(db, Transaction.invoice_no, SIM_PREFIX), user_id=0, tenant_id=SIM_TENANT_ID,
+        invoice_no=code or _next_code(db, Transaction.invoice_no, SIM_PREFIX), user_id=0, tenant_id=SIM_TENANT_ID,
         payment_method=method, is_itemized=True, total_amount=total, subtotal=total, total_discount=0,
         grand_total=total, status=status, created_at=at,
     )
@@ -146,8 +149,46 @@ def answer_staff(db, tenant_id: int, customer_id: int) -> None:
         db.commit()
 
 
+def simulate_moment(db, user_id: int) -> dict:
+    """Dua pekan penjualan yang sudah lewat beserta dua momennya, supaya perbandingannya langsung bisa dilihat.
+
+    Stok tidak dikurangi: penjualannya terjadi di masa lalu, dan stok sekarang adalah sisa setelahnya.
+    """
+    result = {"tab": "ringkasan", "sub": "siklus"}
+    exam = _sim_moments(db).filter(SeasonalPeriod.name == EXAM_NAME).first()
+    if exam:
+        return {**result, "moment_id": exam.id, "message": "Contoh momennya sudah ada."}
+
+    products = _products(db, 1)
+    # Barang yang jauh lebih mahal (beras karungan, galon) dilewati: satu nota saja bisa membalik hasil contohnya
+    typical = sorted(int(p.price) for p in products)[len(products) // 2]
+    products = [p for p in products if int(p.price) <= typical * 3]
+    snacks = [p for p in products if any(w in (p.item_name or "").lower() for w in EXAM_WORDS)] or products[:5]
+    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    base, number = _next_code(db, Transaction.invoice_no, SIM_PREFIX).rsplit("-", 1)
+    number = int(number)
+    for days_ago in range(14, 0, -1):
+        in_exam = days_ago <= 7
+        for _ in range(random.randint(11, 14) if in_exam else random.randint(4, 5)):
+            pool = snacks if in_exam and random.random() < 0.8 else products
+            at = today - timedelta(days=days_ago) + timedelta(minutes=random.randint(8 * 60, 22 * 60))
+            _sale(db, pool, "completed", random.choice(("Tunai", "Tunai", "QRIS Toko")), at, code=f"{base}-{number}")
+            number += 1
+
+    day = today.date()
+    _sim_moments(db).delete(synchronize_session=False)
+    exam = SeasonalPeriod(name=EXAM_NAME, start_date=day - timedelta(days=7), end_date=day - timedelta(days=1))
+    normal = SeasonalPeriod(name=NORMAL_NAME, start_date=day - timedelta(days=14), end_date=day - timedelta(days=8))
+    for m in (exam, normal):
+        m.tenant_id, m.phase_type, m.target_daily_revenue, m.is_active = SIM_TENANT_ID, SIM_MOMENT, 0, True
+        db.add(m)
+    db.commit()
+    return {**result, "moment_id": exam.id, "message": "Pekan ujian dan pekan biasa siap dibandingkan."}
+
+
 ACTIONS = {
     "order": simulate_order, "sales": simulate_sales, "low_stock": simulate_low_stock, "chat": simulate_chat,
+    "moment": simulate_moment,
 }
 
 
@@ -163,11 +204,17 @@ def _sim_chats(db):
     )
 
 
+def _sim_moments(db):
+    return db.query(SeasonalPeriod).filter(
+        SeasonalPeriod.tenant_id == SIM_TENANT_ID, SeasonalPeriod.phase_type == SIM_MOMENT,
+    )
+
+
 def count_simulated(db) -> int:
     stock = db.query(StockMovement).filter(
         StockMovement.tenant_id == SIM_TENANT_ID, StockMovement.reference.like(f"{SIM_PREFIX}STOK-%"),
     ).count()
-    return _sim_trx(db).count() + _sim_chats(db).count() + stock
+    return _sim_trx(db).count() + _sim_chats(db).count() + _sim_moments(db).count() + stock
 
 
 def reset_simulation(db) -> int:
@@ -189,5 +236,6 @@ def reset_simulation(db) -> int:
         db.query(TransactionItem).filter(TransactionItem.transaction_id.in_(ids)).delete(synchronize_session=False)
         db.query(Transaction).filter(Transaction.id.in_(ids)).delete(synchronize_session=False)
     _sim_chats(db).delete(synchronize_session=False)
+    _sim_moments(db).delete(synchronize_session=False)
     db.commit()
     return total
