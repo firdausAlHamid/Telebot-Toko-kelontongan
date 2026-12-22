@@ -1,9 +1,14 @@
+import html
+
 from telegram import (
     InlineKeyboardMarkup, InlineKeyboardButton, Update, WebAppInfo,
     ReplyKeyboardMarkup, KeyboardButton
 )
+from telegram.error import BadRequest
 from telegram.ext import ContextTypes, ConversationHandler
-from auth import is_registered, get_store_name, can, is_kasir, is_owner
+from auth import is_registered, get_store_name, get_tenant_id, is_kasir, is_owner
+from database import SessionLocal, Tenant
+from store_service import store_snapshot
 
 try:
     from config import API_BASE_URL
@@ -36,6 +41,18 @@ def get_miniapp_urls():
     }
 
 
+def resolve_tid(user_id: int) -> int:
+    tid = get_tenant_id(user_id)
+    if tid:
+        return int(tid)
+    db = SessionLocal()
+    try:
+        t = db.query(Tenant).filter(Tenant.is_active == True).order_by(Tenant.id).first()  # noqa: E712
+        return int(t.id) if t else 2
+    finally:
+        db.close()
+
+
 def build_persistent_reply_keyboard(user_id: int | None = None):
     """Build persistent keyboard with web_app button at bottom of chat."""
     urls = get_miniapp_urls()
@@ -62,44 +79,73 @@ def build_onboarding_keyboard():
 
 
 def build_customer_menu_keyboard():
-    """Build hybrid Telegram menu for customers (purchased/unpicked tracker + chat + store Mini App)."""
+    """Menu pelanggan: belanja, pesanan, chat, dan info toko."""
     urls = get_miniapp_urls()
-    kb = [
-        [InlineKeyboardButton("🛍️ Buka Toko (Belanja)", web_app=WebAppInfo(url=urls["store"]))],
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("🛍️ Belanja", web_app=WebAppInfo(url=urls["store"]))],
+        [InlineKeyboardButton("📦 Pesanan Saya", callback_data="cust_quick_orders")],
         [
-            InlineKeyboardButton("📦 Barang Belum Diambil", callback_data="cust_quick_orders"),
             InlineKeyboardButton("💬 Chat Kasir", callback_data="chat_start"),
+            InlineKeyboardButton("🏪 Info Toko", callback_data="cust_quick_info"),
         ],
-        [
-            InlineKeyboardButton("🏪 Info & Jam Buka", callback_data="cust_quick_info"),
-            InlineKeyboardButton("🧾 Daftar Barang Dibeli", web_app=WebAppInfo(url=urls["cust_history"])),
-        ],
-    ]
-    return InlineKeyboardMarkup(kb)
+    ])
 
 
-def build_main_menu_keyboard(user_id: int):
-    """Build streamlined hybrid menu: full app, essential inline chat actions, and a shortcut picker."""
-    urls = get_miniapp_urls()
-    if not (is_kasir(user_id) or is_owner(user_id)):
+def _with_count(label: str, n: int) -> str:
+    return f"{label} ({n})" if n else label
+
+
+def build_main_menu_keyboard(user_id: int, snap: dict | None = None):
+    """Menu utama sesuai peran. Angka di tombol = yang masih perlu diurus."""
+    if not is_kasir(user_id):
         return build_customer_menu_keyboard()
-
+    urls = get_miniapp_urls()
+    owner = is_owner(user_id)
+    snap = snap or store_snapshot(resolve_tid(user_id))
+    store_label = "🔒 Tutup Toko" if snap["status"] == "Buka" else "🔓 Buka Toko"
+    if not owner:
+        store_label = store_label.replace(" ", " Minta ", 1)
     kb = [
-        [InlineKeyboardButton("💻 Buka Aplikasi Utuh (Kasir POS)", web_app=WebAppInfo(url=urls["dashboard"]))],
+        [InlineKeyboardButton("💻 Buka Kasir", web_app=WebAppInfo(url=urls["dashboard"]))],
         [
-            InlineKeyboardButton("📊 Omzet Hari Ini", callback_data="tg_quick_summary"),
-            InlineKeyboardButton("🛍️ Pesanan & Ambil", callback_data="tg_quick_orders"),
+            InlineKeyboardButton(_with_count("🛍️ Pesanan", snap["orders"]), callback_data="tg_quick_orders"),
+            InlineKeyboardButton(_with_count("💬 Chat", snap["chats"]), callback_data="tg_quick_chats"),
         ],
         [
-            InlineKeyboardButton("⚠️ Stok Kritis (+5)", callback_data="tg_quick_lowstock"),
-            InlineKeyboardButton("🏪 Buka / Tutup Toko", callback_data="tg_toggle_store"),
-        ],
-        [
-            InlineKeyboardButton("💬 Chat Pelanggan", callback_data="tg_quick_chats"),
-            InlineKeyboardButton("🧩 Buka Menu Tertentu", callback_data="tg_miniweb_menu"),
+            InlineKeyboardButton(_with_count("⚠️ Stok Kritis", snap["critical"]), callback_data="tg_quick_lowstock"),
+            InlineKeyboardButton(store_label, callback_data="tg_toggle_store"),
         ],
     ]
+    if owner:
+        kb.append([
+            InlineKeyboardButton("📈 Laporan", web_app=WebAppInfo(url=urls["laporan"])),
+            InlineKeyboardButton("👥 Undang Kasir", callback_data="tg_gen_kasir_token"),
+        ])
     return InlineKeyboardMarkup(kb)
+
+
+def build_main_menu(tg_user) -> tuple[str, InlineKeyboardMarkup]:
+    """Teks (HTML) dan tombol menu utama untuk pengguna yang sudah terdaftar."""
+    user_id = tg_user.id
+    hello = f"👋 Halo, <b>{html.escape(tg_user.first_name or 'Kak')}</b>!"
+    store = html.escape(get_store_name(user_id) or "Toko Ciamis")
+    if not is_kasir(user_id):
+        return (
+            f"{hello}\nSelamat datang di <b>{store}</b>.\n\nMau belanja atau cek pesanan?",
+            build_customer_menu_keyboard(),
+        )
+    snap = store_snapshot(resolve_tid(user_id))
+    closed = snap["status"] != "Buka"
+    status = "🔴 Tutup" if closed else "🟢 Buka"
+    if closed and snap["reason"]:
+        status += f" · <i>{html.escape(snap['reason'])}</i>"
+    revenue = f"{snap['revenue']:,}".replace(",", ".")
+    text = (
+        f"{hello}\n"
+        f"🏪 <b>{store}</b> · {status}\n"
+        f"💰 Hari ini <b>Rp{revenue}</b> dari {snap['sales']} transaksi"
+    )
+    return text, build_main_menu_keyboard(user_id, snap)
 
 
 async def show_main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -108,6 +154,7 @@ async def show_main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     tg_user = update.effective_user
 
+    context.user_data.pop("awaiting_close_reason", None)
     if query:
         await query.answer()
 
@@ -124,21 +171,14 @@ async def show_main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(onboarding_text, parse_mode="Markdown", reply_markup=kb)
         return ConversationHandler.END
 
-    store_name = get_store_name(user_id) or "Toko Kelontong"
-    text = (
-        f"👋 Halo, *{tg_user.first_name}*!\n"
-        f"🏪 Toko: *{store_name}*\n\n"
-        f"Pilih *menu cepat langsung di chat* atau buka aplikasinya lewat tombol di bawah ini:"
-    )
-
-    if not (is_kasir(user_id) or is_owner(user_id)):
-        reply_markup = build_customer_menu_keyboard()
-    else:
-        reply_markup = build_main_menu_keyboard(user_id=user_id)
-
+    text, reply_markup = build_main_menu(tg_user)
     if query:
-        await query.edit_message_text(text, parse_mode="Markdown", reply_markup=reply_markup)
+        try:
+            await query.edit_message_text(text, parse_mode="HTML", reply_markup=reply_markup)
+        except BadRequest as exc:  # menu yang sama ditekan dua kali
+            if "not modified" not in str(exc).lower():
+                raise
     else:
-        await update.message.reply_text(text, parse_mode="Markdown", reply_markup=reply_markup)
-    
+        await update.message.reply_text(text, parse_mode="HTML", reply_markup=reply_markup)
+
     return ConversationHandler.END
