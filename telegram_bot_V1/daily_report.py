@@ -19,6 +19,7 @@ from database import DailyReportSetting, SessionLocal, Tenant, Transaction, Tran
 from menu_helpers import get_miniapp_urls
 from store_mode import REAL_TENANT_ID, SIM_TENANT_ID, real_store_id
 from store_service import critical_products, orders_to_pick_up, store_owner_ids
+from transaction_service import is_online_order
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ EVENING_HOURS = (17, 18, 19, 20, 21, 22, 23)
 GRACE_HOURS = 2       # bot sempat mati/restart: masih dikirim bila telatnya di bawah ini
 CHECK_EVERY = 30      # detik
 SECTIONS = (
-    ("show_payment", "Tunai & QRIS"),
+    ("show_payment", "Di toko & online"),
     ("show_top", "Barang terlaris"),
     ("show_stock", "Stok kritis"),
     ("show_orders", "Pesanan belum diambil"),
@@ -143,15 +144,15 @@ def build_report(tid: int, cfg: dict) -> str:
     db = SessionLocal()
     try:
         t = db.query(Tenant).filter(Tenant.id == tid).first()
-        total, count, cash = 0, 0, 0
+        total, count, online = 0, 0, 0
         for method, n, amount in (
             db.query(Transaction.payment_method, func.count(Transaction.id), func.sum(Transaction.grand_total))
             .filter(*sales).group_by(Transaction.payment_method)
         ):
             total += int(amount or 0)
             count += n
-            if "QRIS" not in (method or "").upper():
-                cash += int(amount or 0)
+            if is_online_order(method):
+                online += int(amount or 0)
         lines = [
             f"📊 <b>{html.escape((t.store_name if t else None) or 'Toko')}</b>",
             f"{'Kemarin' if yesterday else 'Hari ini'}, {day:%d/%m/%Y}",
@@ -159,7 +160,7 @@ def build_report(tid: int, cfg: dict) -> str:
             f"💰 <b>{_rp(total)}</b> dari {count} transaksi" if count else "💰 Belum ada penjualan",
         ]
         if cfg["show_payment"] and count:
-            lines.append(f"💵 Tunai {_rp(cash)} · QRIS {_rp(total - cash)}")
+            lines.append(f"🏪 Di toko {_rp(total - online)} · Online {_rp(online)}")
         if cfg["show_top"] and count:
             qty = func.sum(TransactionItem.quantity)
             top = (

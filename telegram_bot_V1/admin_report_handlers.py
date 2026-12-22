@@ -144,7 +144,7 @@ def _build_summary_text(title, summary):
 
     # Payment breakdown
     if summary['payment_breakdown']:
-        text += "💳 *Metode Pembayaran:*\n"
+        text += "🛍️ *Asal Penjualan:*\n"
         for method, info in summary['payment_breakdown'].items():
             text += f"   • {method}: {info['count']}x — Rp{info['amount']:,}\n"
         text += "\n"

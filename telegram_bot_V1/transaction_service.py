@@ -303,8 +303,7 @@ def restore_sale_stock(db, trx, notes="Void", created_by=None):
 
 def is_customer_pickup_transaction(trx) -> bool:
     """True for Mini App customer orders awaiting physical pickup (stock cut on cashier confirmation)."""
-    pm = (getattr(trx, "payment_method", None) or "").lower()
-    return ("ambil mandiri" in pm) or ("delivery" in pm) or ("online" in pm)
+    return is_online_order(getattr(trx, "payment_method", None))
 
 
 def settle_qris_paid(order_id, paid_at=None):
@@ -551,6 +550,17 @@ def void_transaction(transaction_id, reason="Dibatalkan oleh admin", tenant_id=N
 # SALES REPORTS
 # =============================================================================
 
+def is_online_order(payment_method) -> bool:
+    """Pesanan pelanggan lewat Mini App; selain itu penjualan langsung di toko."""
+    pm = (payment_method or "").lower()
+    return ("ambil mandiri" in pm) or ("delivery" in pm) or ("online" in pm)
+
+
+def sale_source(payment_method) -> str:
+    """Kasir tidak mencatat cara bayar, jadi laporan memakai asal penjualannya."""
+    return "Online" if is_online_order(payment_method) else "Di toko"
+
+
 def get_daily_summary(target_date=None, tenant_id=None):
     """
     Get sales summary for a specific date.
@@ -582,10 +592,10 @@ def get_daily_summary(target_date=None, tenant_id=None):
     total_discount = sum(t.total_discount or 0 for t in completed)
     avg_transaction = total_revenue // total_transactions if total_transactions > 0 else 0
 
-    # Payment method breakdown
+    # Asal penjualan: di toko / online
     payment_breakdown = {}
     for t in completed:
-        method = t.payment_method or "Tidak diketahui"
+        method = sale_source(t.payment_method)
         if method not in payment_breakdown:
             payment_breakdown[method] = {"count": 0, "amount": 0}
         payment_breakdown[method]["count"] += 1
@@ -648,7 +658,7 @@ def get_period_summary(start_date, end_date, tenant_id=None):
 
     payment_breakdown = {}
     for t in completed:
-        method = t.payment_method or "Tidak diketahui"
+        method = sale_source(t.payment_method)
         if method not in payment_breakdown:
             payment_breakdown[method] = {"count": 0, "amount": 0}
         payment_breakdown[method]["count"] += 1

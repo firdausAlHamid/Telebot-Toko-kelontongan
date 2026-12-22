@@ -25,6 +25,7 @@ import math
 import re
 import secrets
 from datetime import datetime, timedelta, date
+from types import SimpleNamespace
 from typing import Optional, List, Dict, Any
 from urllib.parse import unquote, parse_qsl, urlencode
 
@@ -71,6 +72,8 @@ import simulation_service
 from store_mode import data_mode
 from transaction_service import (
     apply_sale_stock,
+    is_online_order,
+    sale_source,
     restore_sale_stock,
     settle_qris_paid,
     mark_qris_terminal,
@@ -658,7 +661,7 @@ async def mini_dashboard(request: Request):
     # Payment breakdown
     payment_breakdown = {}
     for t in txns:
-        method = t.payment_method or "Lainnya"
+        method = sale_source(t.payment_method)
         if method not in payment_breakdown:
             payment_breakdown[method] = {"count": 0, "amount": 0}
         payment_breakdown[method]["count"] += 1
@@ -1278,7 +1281,7 @@ def _build_report_xlsx(
     # Sheet 3: Riwayat Transaksi
     ws_trx = wb.create_sheet("Riwayat Transaksi")
     trx_headers = [
-        "No. Invoice", "Tanggal & Waktu", "Tipe Transaksi", "Metode Bayar",
+        "No. Invoice", "Tanggal & Waktu", "Tipe Transaksi", "Asal Penjualan",
         "Status", "Rincian Barang", "Subtotal (Rp)", "Diskon (Rp)",
         "Grand Total (Rp)", "Laba (Rp)"
     ]
@@ -1294,7 +1297,7 @@ def _build_report_xlsx(
 
     for r_idx, t in enumerate(trx_rows, 2):
         vals = [
-            t["invoice_no"], t["created_at"], t["type"], t["payment_method"],
+            t["invoice_no"], t["created_at"], t["type"], t["source"],
             t["status"], t["items_summary"], t["subtotal"], t["discount"],
             t["grand_total"], t["est_profit"]
         ]
@@ -1385,13 +1388,13 @@ def _build_report_csv(
 
     writer.writerow([f"RIWAYAT TRANSAKSI ({period_label})"])
     writer.writerow([
-        "No. Invoice", "Tanggal & Waktu", "Tipe Transaksi", "Metode Bayar",
+        "No. Invoice", "Tanggal & Waktu", "Tipe Transaksi", "Asal Penjualan",
         "Status", "Rincian Barang", "Subtotal (Rp)", "Diskon (Rp)",
         "Grand Total (Rp)", "Laba (Rp)"
     ])
     for t in trx_rows:
         writer.writerow([
-            t["invoice_no"], t["created_at"], t["type"], t["payment_method"],
+            t["invoice_no"], t["created_at"], t["type"], t["source"],
             t["status"], t["items_summary"], t["subtotal"], t["discount"],
             t["grand_total"], t["est_profit"]
         ])
@@ -1476,7 +1479,7 @@ def _prepare_report_payload(db, tid: int, period: str, now: datetime) -> dict[st
             "invoice_no": t.invoice_no or f"INV-{t.id:06d}",
             "created_at": t.created_at.strftime("%Y-%m-%d %H:%M:%S") if t.created_at else "-",
             "type": "Penjualan Cepat" if is_quick else "Reguler",
-            "payment_method": t.payment_method or "-",
+            "source": sale_source(t.payment_method),
             "status": t.status or "-",
             "items_summary": summary_items,
             "subtotal": sub,
@@ -1654,16 +1657,16 @@ async def mini_product_analytics_detail(product_id: int, request: Request):
         me = agg_30.get(product_id, {"qty": 0, "revenue": 0, "trx": set(), "days": set()})
         me_prev = agg_prev.get(product_id, {"qty": 0, "revenue": 0, "trx": set(), "days": set()})
 
-        # --- Split metode bayar (seperti split populasi L/P) ---
-        cash_qty = qris_qty = 0
+        # --- Asal penjualan: di toko / online ---
+        store_qty = online_qty = 0
         for pid, qty, _s, _u, _t, _c, pm in rows_30:
             if pid != product_id:
                 continue
-            if pm and "qris" in pm.lower():
-                qris_qty += qty or 0
+            if is_online_order(pm):
+                online_qty += qty or 0
             else:
-                cash_qty += qty or 0
-        tot_pm = cash_qty + qris_qty
+                store_qty += qty or 0
+        tot_src = store_qty + online_qty
 
         # --- Tren 6 bulan ---
         month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -1763,9 +1766,9 @@ async def mini_product_analytics_detail(product_id: int, request: Request):
             "kpi": {
                 "qty_30d": me["qty"], "revenue_30d": me["revenue"], "trx_30d": len(me["trx"]),
                 "active_days": len(me["days"]),
-                "cash_qty": cash_qty, "qris_qty": qris_qty,
-                "cash_pct": round(cash_qty / tot_pm * 100, 1) if tot_pm else 0,
-                "qris_pct": round(qris_qty / tot_pm * 100, 1) if tot_pm else 0,
+                "store_qty": store_qty, "online_qty": online_qty,
+                "store_pct": round(store_qty / tot_src * 100, 1) if tot_src else 0,
+                "online_pct": round(online_qty / tot_src * 100, 1) if tot_src else 0,
             },
             "score": scores[product_id],
             "rank": ranks[product_id],
@@ -1788,11 +1791,11 @@ async def mini_product_analytics_detail(product_id: int, request: Request):
 
 # ── Seasonal Academic Cycles & Predictive Restock Analytics ───────────────
 class SeasonCreateRequest(BaseModel):
-    name: str
-    phase_type: str = "active"  # "active", "short_break", "long_break"
+    name: str = "Libur kampus"
+    phase_type: str = "short_break"  # "active", "short_break", "long_break"
     start_date: str
     end_date: str
-    target_daily_revenue: float = 8500000.0
+    target_daily_revenue: float = 0
     notes: Optional[str] = ""
 
 class SeasonUpdateRequest(BaseModel):
@@ -1803,6 +1806,43 @@ class SeasonUpdateRequest(BaseModel):
     target_daily_revenue: Optional[float] = None
     notes: Optional[str] = None
     is_active: Optional[bool] = None
+
+
+def _check_break_overlap(db, tenant_id: int, start, end, skip_id: int | None = None) -> None:
+    """Dua libur tidak boleh bertumpuk, supaya hitung mundurnya jelas."""
+    clash = db.query(SeasonalPeriod).filter(
+        SeasonalPeriod.tenant_id == tenant_id,
+        SeasonalPeriod.phase_type.like("%break%"),
+        SeasonalPeriod.start_date <= end,
+        SeasonalPeriod.end_date >= start,
+        SeasonalPeriod.id != (skip_id or 0),
+    ).first()
+    if clash:
+        raise HTTPException(status_code=409, detail="Tanggalnya bertumpuk dengan libur lain yang sudah tersimpan.")
+
+
+def _campus_phase(periods, today):
+    """(periode sekarang, periode berikutnya). Yang diisi pemilik cukup liburnya; hari lain dianggap masa kuliah.
+
+    Masa kuliah berjalan dari akhir libur sebelumnya sampai libur berikutnya; tanggal yang belum diketahui = None.
+    """
+    if not periods:
+        return None, None
+    day = timedelta(days=1)
+    breaks = [p for p in periods if "break" in (p.phase_type or "")]
+    now_break = next((p for p in breaks if p.start_date <= today <= p.end_date), None)
+    if now_break:
+        study = SimpleNamespace(id=None, name="Masa kuliah", phase_type="active", start_date=now_break.end_date + day, end_date=None)
+        return now_break, study
+    upcoming = min((p for p in breaks if p.start_date > today), key=lambda p: p.start_date, default=None)
+    ends = [p.end_date + day for p in breaks if p.end_date < today]
+    # Data lama: periode kuliah yang dulu diisi manual hanya dipakai bila belum ada libur sebelumnya
+    starts = ends or [p.start_date for p in periods if p not in breaks and p.start_date <= today]
+    current = SimpleNamespace(
+        id=0, name="Masa kuliah", phase_type="active", notes="",
+        start_date=max(starts, default=None), end_date=upcoming.start_date - day if upcoming else None,
+    )
+    return current, upcoming
 
 
 @app.get("/api/mini/seasons")
@@ -1852,6 +1892,9 @@ async def create_season(
 
         if s_date > e_date:
             raise HTTPException(status_code=400, detail="Tanggal mulai tidak boleh lebih besar dari tanggal selesai")
+
+        if "break" in req.phase_type:
+            _check_break_overlap(db, tenant_id, s_date, e_date)
 
         season = SeasonalPeriod(
             tenant_id=tenant_id,
@@ -1911,6 +1954,9 @@ async def update_season(
             season.end_date = datetime.strptime(req.end_date, "%Y-%m-%d").date()
         if season.start_date > season.end_date:
             raise HTTPException(status_code=400, detail="Tanggal mulai tidak boleh lebih besar dari tanggal selesai")
+        if "break" in season.phase_type:
+            with db.no_autoflush:
+                _check_break_overlap(db, tenant_id, season.start_date, season.end_date, skip_id=season.id)
         if req.target_daily_revenue is not None:
             season.target_daily_revenue = req.target_daily_revenue
         if req.notes is not None:
@@ -1977,18 +2023,10 @@ async def get_seasonal_analytics(request: Request):
             .all()
         )
 
-        current_period = None
-        next_period = None
+        current_period, next_period = _campus_phase(periods, today)
 
-        for p in periods:
-            if p.start_date <= today <= p.end_date:
-                current_period = p
-            elif p.start_date > today and next_period is None:
-                next_period = p
-
-        # Hanya periode yang benar-benar mencakup hari ini yang dianggap "sedang berjalan".
-        # Phase timeline metrics
-        if current_period:
+        # Hitungan minggu hanya bisa dibuat bila tanggal awal dan akhirnya diketahui
+        if current_period and current_period.start_date and current_period.end_date:
             total_days = max(1, (current_period.end_date - current_period.start_date).days + 1)
             elapsed_days = max(1, min(total_days, (today - current_period.start_date).days + 1))
             remaining_days = max(0, (current_period.end_date - today).days)
@@ -2012,7 +2050,11 @@ async def get_seasonal_analytics(request: Request):
         days_until_next = (next_period.start_date - today).days if next_period else None
 
         # Distinct days & sales by phase for tenant
-        active_start = current_period.start_date if current_period and current_period.phase_type == "active" else (today - timedelta(days=60))
+        active_start = today - timedelta(days=60)
+        if current_period and current_period.phase_type == "active" and current_period.start_date:
+            active_start = current_period.start_date
+            if not current_period.end_date:
+                active_start = max(active_start, today - timedelta(days=120))
         # Rata-rata hanya dari hari yang sudah lewat: omzet hari ini belum lengkap dan menurunkan rata-rata.
         today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         act_distinct_days = db.query(func.count(func.distinct(func.date(Transaction.created_at)))).filter(
@@ -2031,9 +2073,9 @@ async def get_seasonal_analytics(request: Request):
         avg_active_daily = round(float(total_act_rev) / max(1, act_distinct_days))
 
         # Break sales
-        break_periods = [p for p in periods if "break" in p.phase_type]
+        break_periods = [p for p in periods if "break" in p.phase_type and p.start_date <= today]
         if break_periods:
-            bp = break_periods[0]
+            bp = break_periods[-1]  # libur terakhir; libur yang belum mulai belum punya penjualan
             brk_start, brk_end = bp.start_date, bp.end_date
         else:
             brk_start, brk_end = today - timedelta(days=150), today - timedelta(days=61)
@@ -2177,12 +2219,13 @@ async def get_seasonal_analytics(request: Request):
 
         return {
             "configured": bool(periods),
+            "has_break_data": bool(break_periods),
             "current_period": {
                 "id": current_period.id if current_period else 0,
                 "name": current_period.name if current_period else "",
                 "phase_type": current_period.phase_type if current_period else "none",
-                "start_date": current_period.start_date.isoformat() if current_period else None,
-                "end_date": current_period.end_date.isoformat() if current_period else None,
+                "start_date": current_period.start_date.isoformat() if current_period and current_period.start_date else None,
+                "end_date": current_period.end_date.isoformat() if current_period and current_period.end_date else None,
                 "total_days": total_days,
                 "elapsed_days": elapsed_days,
                 "remaining_days": remaining_days,
@@ -4604,11 +4647,6 @@ async def get_recent_pos_transactions(tenant_id: int | None = None, limit: int =
 # ONLINE ORDERS MANAGEMENT (Khusus Kasir & Owner)
 # ==============================================================================
 
-def _is_customer_online_order(payment_method: str | None) -> bool:
-    pm = (payment_method or "").lower()
-    return ("ambil mandiri" in pm) or ("delivery" in pm) or ("online" in pm)
-
-
 @app.get("/api/pos/orders")
 async def get_pos_online_orders(
     tenant_id: int | None = None,
@@ -4686,7 +4724,7 @@ async def get_pos_online_orders(
         results = []
         for o in orders:
             items = db.query(TransactionItem).filter(TransactionItem.transaction_id == o.id).all()
-            order_source = "customer" if _is_customer_online_order(o.payment_method) else "kasir"
+            order_source = "customer" if is_online_order(o.payment_method) else "kasir"
             uid = int(o.user_id) if o.user_id else 0
             inv_no = o.invoice_no or f"INV-{o.id:06d}"
             results.append({
@@ -4877,7 +4915,7 @@ async def mini_customer_cancel_order(invoice_no: str, request: Request, tenant_i
         trx = q.first()
         if not trx:
             raise HTTPException(status_code=404, detail="Pesanan tidak ditemukan.")
-        if not _is_customer_online_order(trx.payment_method):
+        if not is_online_order(trx.payment_method):
             raise HTTPException(status_code=403, detail="Transaksi ini bukan pesanan pelanggan.")
 
         owner_uid = int(trx.user_id or 0)
@@ -4931,7 +4969,7 @@ async def mini_customer_confirm_pickup(invoice_no: str, request: Request, tenant
         if not trx:
             raise HTTPException(status_code=404, detail="Pesanan tidak ditemukan.")
 
-        if not _is_customer_online_order(trx.payment_method):
+        if not is_online_order(trx.payment_method):
             raise HTTPException(status_code=403, detail="Transaksi ini bukan pesanan pelanggan.")
 
         # Jika dibuka dari Telegram Mini App, pastikan pesanan milik user (atau pesanan lokal tanpa user_id)
