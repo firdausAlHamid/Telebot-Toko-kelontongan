@@ -10802,7 +10802,9 @@
         const displayCode = formatInvoiceCode(o.invoice_no, o.created_at);
         const isCustomer = (o.order_source || 'customer') === 'customer';
         const stLower = String(o.status || 'diproses').toLowerCase();
-        const statusText = isCustomer
+        // QRIS belum lunas: belum boleh diserahkan (server juga menolaknya)
+        const unpaid = isCustomer && stLower === 'pending' && /qris/i.test(o.payment_method || '');
+        const statusText = unpaid ? 'Belum Dibayar' : isCustomer
           ? (ORDER_STATUS_LABELS[stLower] || o.status)
           : (stLower === 'completed' ? 'Lunas (POS)' : (ORDER_STATUS_LABELS[stLower] || o.status));
         if (isCustomer) {
@@ -10815,7 +10817,7 @@
             totalText: fmtRp(o.grand_total)
           };
         }
-        const pickupCodeHtml = (isCustomer && o.pickup_code)
+        const pickupCodeHtml = (isCustomer && o.pickup_code && !unpaid)
           ? `<span class="pickup-code-pill"><span>Kode Ambil</span><strong>${escHtml(o.pickup_code)}</strong></span>`
           : '';
         const custLabelHtml = (isCustomer && (o.customer_name || pickupCodeHtml))
@@ -10824,7 +10826,7 @@
         const chatBtnHtml = (isCustomer && o.customer_tg_id)
           ? `<button class="btn-order-act" onclick="openOrderCustomerChat(${Number(o.customer_tg_id)}, '${escKChat(o.customer_name || 'Pelanggan')}', ${Number(o.id)})">Chat</button>`
           : '';
-        const pickupActHtml = (isCustomer && (stLower === 'pending' || stLower === 'diproses' || stLower === 'siap_diambil'))
+        const pickupActHtml = (isCustomer && !unpaid && (stLower === 'pending' || stLower === 'diproses' || stLower === 'siap_diambil'))
           ? `<button class="btn-order-act btn-order-confirm" onclick="updateOrderStatus(${o.id}, 'completed')">Konfirmasi Diambil</button>`
           : '';
 
@@ -10932,8 +10934,13 @@
         });
         if (res.ok) {
           await loadOnlineOrders();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert(err.detail || 'Status pesanan gagal diubah.');
         }
-      } catch (e) { }
+      } catch (e) {
+        alert('Tidak bisa terhubung ke server. Coba lagi.');
+      }
     }
 
     // ── Dashboard Statistics ──

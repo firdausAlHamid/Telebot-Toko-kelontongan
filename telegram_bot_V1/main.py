@@ -9,7 +9,7 @@ def _ipv4_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
 socket.getaddrinfo = _ipv4_getaddrinfo
 # ====================================================================
 
-from telegram import Update, BotCommand, CallbackQuery
+from telegram import Update, BotCommand, BotCommandScopeChat, CallbackQuery
 from telegram.ext import ApplicationBuilder, ContextTypes, CommandHandler, MessageHandler, filters, CallbackQueryHandler
 from telegram import ReplyKeyboardMarkup, ReplyKeyboardRemove, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton, MenuButtonWebApp, WebAppInfo
 import telegram.error
@@ -43,7 +43,7 @@ async def _safe_edit_text(self, *args, **kwargs):
 Message.edit_text = _safe_edit_text
 # ============================================================================
 from sqlalchemy import func
-from database import SessionLocal, CartItem, Product, Transaction, TransactionItem, StockMovement, Category
+from database import SessionLocal, BotUser, CartItem, Product, Transaction, TransactionItem, StockMovement, Category
 from receipt_generator import generate_receipt_image
 from config import BOT_TOKEN, WHATSAPP_NUMBER, OWNER_TELEGRAM_ID
 from promotion_service import get_active_promos_for_products, calculate_cart_with_discounts, get_recommendations
@@ -74,8 +74,7 @@ from auth import (
     register_new_store_owner,
 )
 from menu_helpers import (
-    build_main_menu_keyboard, show_main_menu,
-    build_persistent_reply_keyboard, build_customer_menu_keyboard, build_onboarding_keyboard,
+    build_main_menu, show_main_menu, build_onboarding_keyboard,
     get_miniapp_urls,
 )
 from dev_handlers import get_dev_handlers
@@ -85,13 +84,14 @@ from chat_relay_handlers import (
     handle_chat_relay_message,
     start_customer_chat_mode,
 )
-from inline_menu_handlers import handle_inline_menu_callback
+from inline_menu_handlers import handle_close_reason_text, handle_inline_menu_callback
 import math
 import datetime
 import os
 import random
 import secrets
 import time
+from functools import wraps
 import json
 import logging
 
@@ -608,26 +608,54 @@ def build_products_keyboard(category_prefix, page=1, tenant_id=None, is_customer
 # --- Handler Functions ---
 
 
-async def refresh_chat_menu_button(bot, chat_id: int, user_id: int):
-    """Set this chat's bottom-left menu button to a fresh, role-aware Mini App URL.
+CUSTOMER_COMMANDS = [
+    BotCommand("start", "🏠 Menu utama"),
+    BotCommand("belanja", "🛍️ Belanja"),
+    BotCommand("riwayat", "🧾 Pesanan saya"),
+    BotCommand("chat", "💬 Chat dengan kasir"),
+    BotCommand("help", "📖 Bantuan"),
+]
+KASIR_COMMANDS = [
+    BotCommand("start", "🏠 Menu utama"),
+    BotCommand("stok", "📦 Kelola stok"),
+    BotCommand("riwayat", "🧾 Pesanan pelanggan"),
+    BotCommand("help", "📖 Bantuan"),
+]
+OWNER_COMMANDS = [
+    BotCommand("start", "🏠 Menu utama"),
+    BotCommand("stok", "📦 Kelola stok"),
+    BotCommand("riwayat", "🧾 Pesanan pelanggan"),
+    BotCommand("laporan", "📈 Laporan penjualan"),
+    BotCommand("panel", "👥 Kelola kasir"),
+    BotCommand("jadwal", "🗓️ Jadwal libur toko"),
+    BotCommand("void", "❌ Batalkan transaksi"),
+    BotCommand("help", "📖 Bantuan"),
+]
 
-    The global button is only set once at startup, so a tunnel URL change or a
-    role change (customer -> kasir) leaves it stale. Staff go straight to the
-    POS dashboard; customers get the storefront.
+
+async def refresh_chat_menu_button(bot, chat_id: int, user_id: int):
+    """Samakan tombol kiri bawah dan daftar perintah "/" di chat ini dengan peran pengguna.
+
+    Pengaturan global hanya dipasang saat bot menyala, jadi perubahan peran
+    (pelanggan jadi kasir, atau sebaliknya) diperbarui di sini.
     """
+    staff = auth_is_kasir(user_id)
+    commands = OWNER_COMMANDS if auth_is_owner(user_id) else KASIR_COMMANDS if staff else CUSTOMER_COMMANDS
+    try:
+        await bot.set_my_commands(commands, scope=BotCommandScopeChat(chat_id=chat_id))
+    except Exception as e:
+        logger.warning("Failed to refresh chat commands (non-fatal): %s", e)
     try:
         from config import API_BASE_URL
         base = API_BASE_URL.rstrip('/')
         if not base.startswith("https://"):
             return
-        v = int(time.time())
-        if is_registered(user_id) and (auth_is_kasir(user_id) or auth_is_owner(user_id)):
-            url = f"{base}/miniapp/dashboard.html?v={v}"
-        else:
-            url = f"{base}/miniapp/index.html?v={v}"
+        page, label = ("dashboard.html", "💻 Kasir") if staff else ("index.html", "🛍️ Belanja")
         await bot.set_chat_menu_button(
             chat_id=chat_id,
-            menu_button=MenuButtonWebApp(text="🛍️ Belanja", web_app=WebAppInfo(url=url)),
+            menu_button=MenuButtonWebApp(
+                text=label, web_app=WebAppInfo(url=f"{base}/miniapp/{page}?v={int(time.time())}")
+            ),
         )
     except Exception as e:
         logger.warning("Failed to refresh chat menu button (non-fatal): %s", e)
@@ -675,7 +703,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception:
         miniapp_url = "http://localhost:8001/miniapp/index.html"
 
-    persistent_kb = build_persistent_reply_keyboard(user_id=user_id)
+    context.user_data.pop("awaiting_close_reason", None)
     await refresh_chat_menu_button(context.bot, update.effective_chat.id, user_id)
 
     if not is_registered(user_id):
@@ -695,32 +723,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
-    if not (auth_is_kasir(user_id) or auth_is_owner(user_id)):
-        text = (
-            f"👋 Halo, *{tg_user.first_name}*!\n\n"
-            f"Silakan belanja lewat etalase toko atau cek barang pembelian dan chat kasir langsung di sini:\n\n"
-            f"🔑 _Jika Anda Staf/Kasir baru, kirim token `POS-KASIR-XXXX` dari Owner di chat ini._"
-        )
-        await update.message.reply_text(
-            text,
-            parse_mode="Markdown",
-            reply_markup=build_customer_menu_keyboard()
-        )
-        return
-
-    # Registered staff
-    from auth import get_store_name
-    store_name = get_store_name(user_id) or "Toko Kamu"
-    
-    # Send persistent reply keyboard so the bottom button appears
-    await update.message.reply_text(
-        f"👋 Halo, *{tg_user.first_name}*!\n"
-        f"🏪 Toko: *{store_name}*\n\n"
-        f"Pilih *menu cepat langsung di chat* (omzet, pesanan masuk, stok kritis, chat pelanggan), "
-        f"*buka menu tertentu*, atau jalankan *Kasir (POS) Utuh*:",
-        parse_mode="Markdown",
-        reply_markup=build_main_menu_keyboard(user_id=user_id)
-    )
+    text, reply_markup = build_main_menu(tg_user)
+    await update.message.reply_text(text, parse_mode="HTML", reply_markup=reply_markup)
 
 
 async def handler_mulai_inline(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1361,6 +1365,10 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(msg, parse_mode="Markdown")
         return
 
+    # ── Alasan tutup toko dari owner ──────────────────────────────────────
+    if await handle_close_reason_text(update, context):
+        return
+
     # ── Customer <-> Cashier Chat Relay ───────────────────────────────────
     if await handle_chat_relay_message(update, context):
         return
@@ -1372,42 +1380,71 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "atau langsung paste token kamu di sini."
         )
     else:
-        await update.message.reply_text("Silakan gunakan tombol menu di bawah.")
+        await show_main_menu(update, context)
 
 
 async def handler_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Handler for /help command."""
-    text = (
-        "📖 *Panduan Penggunaan Bot Toko Kelontong*\n\n"
-        "🛒 *Untuk Pelanggan:*\n"
-        "▪️ Tekan 🚀 Mulai untuk mulai belanja\n"
-        "▪️ Pilih kategori → pilih produk → ✅ Selesai Memilih\n"
-        "▪️ Pilih metode bayar (Tunai/QRIS) → terima struk\n"
-        "▪️ /riwayat — Lihat riwayat transaksi kamu\n\n"
-        "🔧 *Untuk Admin:*\n"
-        "▪️ /laporan — Laporan penjualan (harian/mingguan/bulanan)\n"
-        "▪️ /void — Void/batalkan transaksi hari ini\n"
-        "▪️ /jadwal — Kelola jadwal operasional toko\n\n"
-        "▪️ /cancel — Batalkan operasi yang sedang berjalan"
+    """Bantuan sesuai peran."""
+    user_id = update.effective_user.id
+    if not auth_is_kasir(user_id):
+        text = (
+            "📖 <b>Cara belanja</b>\n\n"
+            "1. Ketuk <b>Belanja</b>, lalu pilih barang.\n"
+            "2. Bayar dengan QRIS.\n"
+            "3. Tunjukkan <b>kode ambil</b> ke kasir di toko.\n\n"
+            "Kode ambil dan pesanan yang belum dibayar ada di <b>Pesanan Saya</b>. "
+            "Ada pertanyaan? Pilih <b>Chat Kasir</b>.\n\n"
+            "<i>Kasir baru? Kirim kode undangan dari owner di chat ini.</i>"
+        )
+    else:
+        text = (
+            "📖 <b>Bantuan</b>\n\n"
+            "💻 <b>Buka Kasir</b>: transaksi di toko\n"
+            "🛍️ <b>Pesanan</b>: cocokkan kode, lalu tandai sudah diambil\n"
+            "💬 <b>Chat</b>: balas pelanggan dari sini\n"
+            "⚠️ <b>Stok Kritis</b>: barang yang hampir habis\n"
+        )
+        if auth_is_owner(user_id):
+            text += (
+                "🔒 <b>Tutup Toko</b>: pelanggan tidak bisa belanja, alasan wajib diisi\n"
+                "👥 <b>Undang Kasir</b>: buat kode untuk kasir baru\n\n"
+                "/jadwal untuk libur di tanggal tertentu\n"
+                "/void untuk membatalkan transaksi\n"
+                "/promo untuk mengatur promo"
+            )
+        else:
+            text += "🔒 <b>Minta Tutup Toko</b>: dikirim ke owner untuk disetujui"
+    await update.message.reply_text(
+        text, parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Menu Utama", callback_data="main_menu")]]),
     )
-    await update.message.reply_text(text, parse_mode="Markdown")
+
+
+async def handler_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/cancel di luar percakapan khusus: batalkan isian yang sedang ditunggu bot."""
+    pending = [context.user_data.pop(k, None) for k in ("awaiting_new_store_name", "awaiting_close_reason")]
+    await update.message.reply_text(
+        "Dibatalkan. Kirim /start untuk kembali ke menu." if any(pending) else "Tidak ada yang perlu dibatalkan."
+    )
 
 
 async def post_init(application):
     """Register bot commands on startup."""
-    commands = [
-        BotCommand("start",   "🚀 Mulai / cek status akun"),
-        BotCommand("chat",    "💬 Chat dengan kasir toko"),
-        BotCommand("help",    "📖 Panduan penggunaan"),
-        BotCommand("panel",   "🏤 Panel owner (pemilik toko)"),
-        BotCommand("riwayat", "📜 Riwayat transaksi"),
-        BotCommand("laporan", "📊 Laporan penjualan (owner)"),
-        BotCommand("void",    "❌ Void transaksi (owner)"),
-        BotCommand("jadwal",  "🗓️ Kelola jadwal toko (owner)"),
-        BotCommand("cancel",  "❌ Batalkan operasi"),
-    ]
-    await application.bot.set_my_commands(commands)
-    
+    await application.bot.set_my_commands(CUSTOMER_COMMANDS)
+
+    # Staf yang sudah terdaftar langsung mendapat perintah sesuai perannya
+    db = SessionLocal()
+    try:
+        staff_ids = [
+            int(tid) for (tid,) in db.query(BotUser.telegram_id).filter(
+                BotUser.role.in_(["owner", "kasir"]), BotUser.is_active.is_(True), BotUser.telegram_id > 0,
+            )
+        ]
+    finally:
+        db.close()
+    for staff_id in staff_ids:
+        await refresh_chat_menu_button(application.bot, staff_id, staff_id)
+
     # Set the bottom-left Menu button to open the Mini App Storefront
     try:
         from config import API_BASE_URL
@@ -1481,6 +1518,19 @@ async def handle_web_app_data(update: Update, context: ContextTypes.DEFAULT_TYPE
     )
 
 
+def _staff_only(owner_only: bool = False):
+    """Perintah staf: pelanggan diarahkan kembali ke menu utamanya."""
+    def deco(func):
+        @wraps(func)
+        async def wrapper(update: Update, context: ContextTypes.DEFAULT_TYPE):
+            allowed = auth_is_owner if owner_only else auth_is_kasir
+            if not allowed(update.effective_user.id):
+                return await show_main_menu(update, context)
+            return await func(update, context)
+        return wrapper
+    return deco
+
+
 async def cmd_store_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Command handler for /katalog, /toko, /belanja — pops up Storefront Mini App."""
     urls = get_miniapp_urls()
@@ -1493,6 +1543,7 @@ async def cmd_store_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
+@_staff_only()
 async def cmd_stock_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Command handler for /stock, /stok, /produk — pops up Stock Mini App."""
     urls = get_miniapp_urls()
@@ -1509,6 +1560,7 @@ async def cmd_stock_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
+@_staff_only()
 async def cmd_photo_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Command handler for /foto, /scan, /ocr — pops up OCR Photo modal."""
     urls = get_miniapp_urls()
@@ -1521,6 +1573,7 @@ async def cmd_photo_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
+@_staff_only()
 async def cmd_excel_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Command handler for /excel, /spreadsheet, /sheet — pops up Spreadsheet modal."""
     urls = get_miniapp_urls()
@@ -1533,6 +1586,7 @@ async def cmd_excel_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
+@_staff_only()
 async def cmd_report_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Command handler for /laporan — pops up Report Mini App."""
     urls = get_miniapp_urls()
@@ -1546,17 +1600,19 @@ async def cmd_report_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 
 async def cmd_riwayat_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Command handler for /riwayat — pops up Transactions Mini App."""
+    """/riwayat — pelanggan: pesanan miliknya; staf: daftar pesanan toko."""
     urls = get_miniapp_urls()
+    if auth_is_kasir(update.effective_user.id):
+        text, label, url = "🧾 <b>Pesanan pelanggan</b>", "📋 Buka Pesanan", urls["pesanan"]
+    else:
+        text, label, url = "🧾 <b>Pesanan Saya</b>", "🧾 Lihat Pesanan", urls["cust_history"]
     await update.message.reply_text(
-        "🧾 *Riwayat Transaksi*\n\nKetuk tombol di bawah untuk melihat riwayat:",
-        parse_mode="Markdown",
-        reply_markup=InlineKeyboardMarkup([[
-            InlineKeyboardButton("🧾 Buka Riwayat Transaksi", web_app=WebAppInfo(url=urls["transaksi"]))
-        ]])
+        text, parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton(label, web_app=WebAppInfo(url=url))]]),
     )
 
 
+@_staff_only(owner_only=True)
 async def cmd_panel_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Command handler for /panel — pops up Owner Panel Mini App."""
     urls = get_miniapp_urls()
@@ -1607,6 +1663,7 @@ if __name__ == "__main__":
     app.add_handler(CommandHandler(["batalchat", "selesaichat"], handle_chat_relay_message))
     app.add_handler(CommandHandler("start",    start))
     app.add_handler(CommandHandler("help",     handler_help))
+    app.add_handler(CommandHandler("cancel",   handler_cancel))
 
     # Main menu inline routes (bridges to the commands)
     app.add_handler(CallbackQueryHandler(handler_mulai_inline, pattern="^main_transaksi$"))
@@ -1617,7 +1674,7 @@ if __name__ == "__main__":
     # Customer <-> Cashier chat relay callbacks
     app.add_handler(CallbackQueryHandler(handle_chat_callback, pattern="^chat_"))
     # Native Telegram inline quick menu & action callbacks
-    app.add_handler(CallbackQueryHandler(handle_inline_menu_callback, pattern="^(tg_quick_|tg_order_set_|tg_restock_|tg_toggle_store|tg_store_set_|tg_miniweb_menu|tg_gen_kasir_token|onboard_|cust_quick_)"))
+    app.add_handler(CallbackQueryHandler(handle_inline_menu_callback, pattern="^(tg_quick_|tg_order_set_|tg_restock_|tg_toggle_store|tg_store_|tg_miniweb_menu|tg_gen_kasir_token|onboard_|cust_quick_)"))
     # Transaction detail callback handler
     app.add_handler(CallbackQueryHandler(handle_trx_detail_callback, pattern="^trx_detail_"))
     app.add_handler(CallbackQueryHandler(button_click))
