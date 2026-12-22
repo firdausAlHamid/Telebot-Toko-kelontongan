@@ -7323,6 +7323,9 @@
         <button type="button" class="stk-add" onclick="runSimulation('low_stock', this)">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
           <b>Stok Menipis</b><small>Satu barang tinggal sedikit</small></button>
+        <button type="button" class="stk-add" style="grid-column:1 / -1;" onclick="runSimulation('moment', this)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"></path></svg>
+          <b>Bandingkan Momen</b><small>Penjualan pekan ujian dan pekan biasa</small></button>
       </div>
       <button type="button" class="setup-btn sim-reset" id="sim-reset-btn" onclick="resetSimulation()">Hapus hasil simulasi</button>
     </div>
@@ -7887,6 +7890,11 @@
         if (tab && tab.style.display !== 'none') tab.click();
         alert(data.message);
         reloadAllData();
+        if (data.moment_id) {
+          switchReportSubTab(data.sub);
+          await loadMoments();
+          openMoment(data.moment_id);
+        }
       } catch (e) {
         alert(e.message);
       } finally {
