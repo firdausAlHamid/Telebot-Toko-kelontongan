@@ -166,7 +166,6 @@ def test_receipt_uses_telegram_not_whatsapp():
         date_str="26 November 2026 22:00:00",
         cart_items=[(1, "Beras 5kg", 65000, 1)],
         total=65000,
-        payment_method="TUNAI",
         telegram_username="tokociamis_bot",
     )
     data = img_io.getvalue()

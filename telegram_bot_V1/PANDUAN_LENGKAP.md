@@ -9,13 +9,13 @@ Sistem bot ini sudah diubah menjadi **Multi-Tenant** dengan **Role-Based Access 
 Setiap pengguna Telegram yang menggunakan bot ini akan dikelompokkan ke dalam 3 peran (role):
 
 1. **👑 Pemilik Toko (Owner)**
-   - **Bisa apa saja:** Menambah produk, atur harga (pakai suara/tombol), buka tutup jadwal toko, atur diskon/promo, lihat laporan penjualan semua kasir, batalkan (void) transaksi, dan bikin token untuk merekrut kasir baru.
+   - **Bisa apa saja:** Menambah produk, atur harga, buka tutup jadwal toko, lihat laporan penjualan semua kasir, batalkan (void) transaksi, dan mengundang kasir baru.
    - *Hanya melihat data tokonya sendiri.*
 2. **🧾 Kasir**
-   - **Fokus jualan:** Memasukkan barang ke keranjang, cetak struk (bayar), tambah/kurangi stok barang, dan lihat laporan shift miliknya sendiri.
+   - **Fokus jualan:** Memasukkan barang ke keranjang, cetak struk (bayar), tambah/kurangi stok barang.
    - *Tidak bisa* hapus produk, atur harga, atau ngintip panel owner.
 3. **🙋 Pelanggan (Customer)**
-   - **Cuma bisa lihat:** Buka katalog barang, lihat harga, cek promo yang lagi aktif, dan cek jadwal buka/tutup toko.
+   - **Cuma bisa lihat:** Buka katalog barang, lihat harga, dan cek jadwal buka/tutup toko.
    - *Tidak bisa* melihat menu transaksi kasir atau pengaturan toko.
 
 ---
@@ -51,15 +51,14 @@ Bagaimana cara orang awam memakai sistem ini? Begini alur normalnya:
 2. Dia isi nama toko dan username Telegram-nya, lalu klik Daftar.
 3. Website akan kasih dia kode rahasia, misalnya: `POS-OWNER-A1B2C3D4`
 4. Dia buka Telegram, cari `@yabos_bot`, ketik `/start`.
-5. Bot menyuruh masukkan token. Dia paste token `POS-OWNER...` tadi.
+5. Dia kirim kode `POS-OWNER...` tadi ke bot.
 6. **Boom!** Dia langsung diangkat jadi Owner toko tersebut dan menu Owner muncul.
 
 ### B. Alur Kasir (Direkrut oleh Owner)
-1. Owner buka bot Telegram, klik menu **⚙️ Panel Owner**.
-2. Owner klik **🔑 Generate Token Kasir**. Bot ngasih token: `POS-KASIR-99887766`.
-3. Owner ngasih token itu ke karyawannya (Kasir) lewat chat biasa.
-4. Karyawan buka `@yabos_bot`, ketik `/start`, lalu paste token tersebut.
-5. **Boom!** Karyawan resmi jadi Kasir di toko si Owner.
+1. Owner buka bot Telegram, klik **👥 Undang Kasir**.
+2. Owner kirim tautan undangannya ke calon kasir.
+3. Calon kasir membuka tautan itu dan menekan **Start**.
+4. Akunnya langsung aktif sebagai kasir di toko si Owner.
 
 ### C. Alur Customer
 1. Setelah pelanggan selesai belanja di kasir, di struk belanjanya akan ada *QR Code* atau link: `t.me/yabos_bot?start=toko_1` (angka 1 adalah ID toko).

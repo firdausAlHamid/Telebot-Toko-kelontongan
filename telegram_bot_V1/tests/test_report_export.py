@@ -77,7 +77,6 @@ class TestReportExport(unittest.TestCase):
             payment_method="TUNAI",
             is_itemized=True,
             subtotal=36000,
-            total_discount=0,
             total_amount=36000,
             grand_total=36000,
             status="completed",
@@ -90,7 +89,6 @@ class TestReportExport(unittest.TestCase):
             payment_method="QRIS",
             is_itemized=False,
             subtotal=25000,
-            total_discount=0,
             total_amount=25000,
             grand_total=None,
             status="completed",
@@ -103,7 +101,6 @@ class TestReportExport(unittest.TestCase):
             payment_method="TUNAI",
             is_itemized=False,
             subtotal=50000,
-            total_discount=0,
             total_amount=50000,
             grand_total=50000,
             status="completed",
@@ -156,12 +153,12 @@ class TestReportExport(unittest.TestCase):
         )
         self.assertEqual(bad_period.status_code, 400)
 
-        for role in ("kasir", "owner"):
+        for role, expected in (("kasir", 403), ("owner", 200)):
             ok = client.get(
                 f"/api/mini/report/export?format=csv&period=today&tenant_id={self.tid}",
                 headers={"X-Dev-Role": role},
             )
-            self.assertEqual(ok.status_code, 200)
+            self.assertEqual(ok.status_code, expected)
 
     def test_export_xlsx_multi_sheet_and_contents(self):
         prod, trx_reg, trx_quick, _ = self._seed_sample_data()
@@ -201,7 +198,7 @@ class TestReportExport(unittest.TestCase):
                 break
         self.assertIsNotNone(today_row)
         self.assertEqual(today_row[1], 2)
-        self.assertEqual(today_row[4], 61000)
+        self.assertEqual(today_row[2], 61000)
 
         ws_sku = wb["Matriks SKU & Stok"]
         sku_rows = list(ws_sku.iter_rows(min_row=2, values_only=True))
@@ -214,7 +211,7 @@ class TestReportExport(unittest.TestCase):
         self.assertEqual(trx_map[trx_reg.invoice_no][2], "Reguler")
         self.assertEqual(trx_map[trx_quick.invoice_no][2], "Penjualan Cepat")
         self.assertEqual(trx_map[trx_quick.invoice_no][5], "- (Penjualan Cepat)")
-        self.assertEqual(trx_map[trx_quick.invoice_no][8], 25000)
+        self.assertEqual(trx_map[trx_quick.invoice_no][6], 25000)
 
         ws_peak = wb["Analisis Jam Sibuk"]
         peak_rows = [r for r in ws_peak.iter_rows(min_row=5, values_only=True) if r and r[0]]
@@ -225,7 +222,7 @@ class TestReportExport(unittest.TestCase):
 
         res_today = client.get(
             f"/api/mini/report/export?format=csv&period=today&tenant_id={self.tid}",
-            headers={"X-Dev-Role": "kasir"},
+            headers={"X-Dev-Role": "owner"},
         )
         self.assertEqual(res_today.status_code, 200)
         self.assertTrue(res_today.content.startswith(b"\xef\xbb\xbf"))

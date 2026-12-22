@@ -45,15 +45,10 @@ Token for demo: POS-OWNER-DEMO0001
 ### Phase 2: Query Scoping ✅
 - Cache updated to be per-tenant
 - All product queries filter by tenant_id
-- Voice AI prompt dynamically fetches tenant categories
 - Stock management updated for tenant isolation
 
 ### Phase 3: Product Management UI ✅
-- /produk command with inline buttons:
-  - ➕ Tambah Produk - Add new product with category selection
-  - ✏️ Edit Harga - Edit existing product prices
-  - 🗑 Hapus Produk - Delete products
-  - 📋 Lihat Produk - View products by category
+- Produk dan stok dikelola di Mini App (tab Stok)
 
 ### Phase 4: Receipt Improvements ✅
 - Bundled DejaVu fonts for better rendering
@@ -64,13 +59,12 @@ Token for demo: POS-OWNER-DEMO0001
 
 1. Owner creates tenant and gets token via website
 2. Owner activates token in bot
-3. Owner uses /produk to manage products (instead of just voice)
-4. Kasir can add/remove stock via /stock
+3. Owner manages products in the Mini App (Stok tab)
+4. Kasir can add stock from the Mini App or the bot
 5. Products and categories are isolated per tenant
 
 ## Notes
 
 - demo tenant (id=1) gets all initial products
 - New tenants start with empty catalog
-- Voice AI only shows tenant's own products
 - Inline buttons refresh instantly after product changes

@@ -69,17 +69,17 @@
         { title: 'Belanja', items: [
           { q: 'Cara memesan', steps: [
               'Pilih barang, lalu tekan <b>Lihat Keranjang</b>.',
-              'Isi nama pemesan, lalu tekan <b>Konfirmasi Pesanan</b>.',
+              'Isi nama pemesan, lalu tekan <b>Pesan</b>. Barangnya langsung disisihkan untukmu.',
               'Scan QRIS yang muncul dan bayar sesuai jumlahnya, termasuk kode uniknya.',
               'Setelah lunas, kamu mendapat <b>kode ambil</b>.'] },
           { q: 'Mengambil pesanan', steps: [
               'Datang ke toko dan sebutkan kode ambilmu ke kasir.',
-              'Kodenya bisa dilihat lagi di <b>Riwayat</b>.',
+              'Kodenya bisa dilihat lagi di <b>Pesanan Saya</b>.',
               'Kasir menyerahkan barang dan menandai pesananmu sudah diambil.'],
             note: 'Pesanan hanya bisa diambil di toko, belum ada pengantaran.' },
           { q: 'Toko sedang tutup', note: 'Katalog tetap bisa dilihat, tapi pesanan baru dibuka lagi setelah toko buka. Alasan tutupnya tertulis di atas katalog.' }] },
         { title: 'Pembayaran', items: [
-          { q: 'Belum sempat membayar', note: 'Tekan <b>Bayar Sekarang</b> di atas katalog. Kalau batas waktunya sudah habis, buat pesanan baru.' },
+          { q: 'Belum sempat membayar', note: 'Tekan <b>Bayar Sekarang</b> di atas katalog. Kalau batas waktunya habis, pesanan batal sendiri dan kamu bisa memesan lagi.' },
           { q: 'Membatalkan pesanan', note: 'Sebelum dibayar, tekan <b>Batalkan Pesanan</b> di layar QRIS. Kalau sudah dibayar, hubungi kasir lewat <b>Chat</b>.' }] },
         { title: 'Bantuan', items: [
           { q: 'Bertanya ke kasir', note: 'Tekan <b>Chat</b> di bagian atas. Balasan kasir muncul di sana dan juga dikirim ke chat bot Telegram.', go: ['index.html?view=chat', 'Buka chat'] }] }
@@ -88,24 +88,25 @@
       kasir: [
         { title: 'Melayani pembeli', items: [
           { q: 'Mencatat penjualan di toko', steps: [
-              'Buka <b>Kasir POS</b>, lalu pilih barang yang dibeli.',
+              'Buka <b>Kasir</b>, lalu pilih barang yang dibeli.',
               'Tekan <b>Lihat Transaksi</b> dan cocokkan jumlah serta totalnya.',
-              'Tekan <b>Konfirmasi</b>. Stok langsung berkurang dan struknya muncul.'], go: [`${KASIR}?tab=pos`, 'Buka Kasir POS'] },
+              'Tekan <b>Konfirmasi</b>. Stok langsung berkurang.',
+              'Kalau pembeli minta struk, tekan <b>Struk</b> di <b>Transaksi Terakhir</b>.'], go: [`${KASIR}?tab=pos`, 'Buka Kasir'] },
           { q: 'Barangnya belum ada di katalog', note: 'Tekan <b>+ Barang Baru</b>, isi nama, harga jual, dan jumlahnya. Barang masuk ke transaksi, dan data lainnya bisa dilengkapi nanti.' },
           { q: 'Menyerahkan pesanan online', steps: [
               'Buka <b>Pesanan</b>, lalu pilih <b>Belum Diambil</b>.',
               'Cocokkan kode ambil yang disebutkan pembeli.',
-              'Serahkan barangnya, lalu tekan <b>Konfirmasi Diambil</b>. Stok baru berkurang di langkah ini.'], go: [`${KASIR}?tab=pesanan`, 'Buka Pesanan'] },
+              'Serahkan barangnya, lalu tekan <b>Konfirmasi Diambil</b>. Stoknya sudah disisihkan sejak pesanan dibuat.'], go: [`${KASIR}?tab=pesanan`, 'Buka Pesanan'] },
           { q: 'Membalas chat pelanggan', note: 'Buka <b>Chat</b>, lalu pilih nama pelanggan. Kamu juga bisa membalas dari notifikasi di bot Telegram.', go: [`${KASIR}?tab=chat`, 'Buka Chat'] },
           { q: 'Salah mencatat transaksi', note: 'Minta pemilik membatalkannya, karena akun kasir tidak bisa membatalkan transaksi. Stoknya kembali seperti semula.' }] },
         { title: 'Mengurus stok', items: [
-          { q: 'Menambah barang', note: 'Di <b>Kelola Stok</b>, tekan <b>+ Tambah Barang</b>. Barangnya bisa diketik, difoto dari catatan, atau diunggah dari Excel. Periksa dulu hasil baca foto sebelum disimpan.', go: [`${KASIR}?tab=stok`, 'Buka Kelola Stok'] },
-          { q: 'Stok hampir habis', note: 'Barangnya muncul di <b>Perlu Tambah Stok</b>. Setelah barang datang, tekan <b>+5</b> atau <b>+10</b>. Untuk jumlah lain, tekan <b>Atur</b>.' }] },
+          { q: 'Menambah barang', note: 'Di <b>Stok</b>, tekan <b>+ Tambah Barang</b>. Barangnya bisa diketik, difoto dari catatan, atau diunggah dari Excel. Periksa dulu hasil baca foto sebelum disimpan.', go: [`${KASIR}?tab=stok`, 'Buka Stok'] },
+          { q: 'Stok hampir habis', note: 'Barangnya muncul di <b>Perlu Dibeli</b>, lengkap dengan saran jumlahnya. Setelah barang datang, tekan <b>+ Stok</b> dan isi jumlahnya.' }] },
         { title: 'Lainnya', items: [
           { q: 'Meminta toko ditutup atau dibuka', note: 'Tekan status <b>Buka</b> atau <b>Tutup</b> di bagian atas, lalu kirim permintaan. Statusnya berubah setelah pemilik menyetujui.' },
           { q: 'Latihan tanpa mengubah data toko', steps: [
               'Pindah ke <b>Simulasi</b> di bagian atas.',
-              'Di <b>Kasir POS</b>, tekan <b>Coba Simulasi</b> dan pilih kejadiannya.',
+              'Di <b>Kasir</b>, tekan <b>Coba Simulasi</b> dan pilih kejadiannya.',
               'Kalau sudah selesai, kembali ke <b>Toko Asli</b>.'] }] }
       ],
 
@@ -113,27 +114,28 @@
         { title: 'Menyiapkan toko', items: [
           { q: 'Mengisi barang pertama kali', steps: [
               'Pastikan kamu ada di <b>Toko Asli</b>.',
-              'Buka <b>Kelola Stok</b>, lalu tekan <b>+ Tambah Barang</b>.',
+              'Buka <b>Stok</b>, lalu tekan <b>+ Tambah Barang</b>.',
               'Pilih cara mengisinya: diketik, foto catatan, atau file Excel.',
-              'Isi harga beli juga supaya untungnya bisa dihitung.'], go: [`${KASIR}?tab=stok`, 'Buka Kelola Stok'] },
+              'Isi harga beli juga supaya untungnya bisa dihitung.'], go: [`${KASIR}?tab=stok`, 'Buka Stok'] },
           { q: 'Mengundang kasir', steps: [
-              'Di <b>Kelola Kasir</b>, tekan <b>Buat Token Undangan Kasir</b>.',
-              'Kirim token itu ke kasirmu. Masa berlakunya 48 jam.',
-              'Kasir membuka bot, memilih <b>Saya Kasir</b>, lalu mengirim tokennya.'], go: [`${KASIR}?tab=kasir`, 'Buka Kelola Kasir'] }] },
+              'Tekan <b>Pemilik</b> di bagian atas, lalu pilih <b>Kelola Kasir</b>.',
+              'Tekan <b>Undang Kasir</b> dan kirim tautannya. Masa berlakunya 48 jam.',
+              'Kasir membuka tautannya, lalu menekan <b>Start</b>.'], go: [`${KASIR}?tab=kasir`, 'Buka Kelola Kasir'] }] },
         { title: 'Sehari-hari', items: [
-          { q: 'Menutup dan membuka toko', note: 'Tekan status toko di bagian atas. Saat menutup, alasannya wajib diisi karena akan dibaca pelanggan. Selama tutup, pelanggan tidak bisa memesan.' },
-          { q: 'Membatalkan transaksi', note: 'Di <b>Kasir POS</b>, cari transaksinya di <b>Transaksi Terakhir</b>, lalu tekan <b>Batalkan</b>. Stoknya kembali otomatis.', go: [`${KASIR}?tab=pos`, 'Buka Kasir POS'] },
+          { q: 'Menutup dan membuka toko', note: 'Tekan status toko di bagian atas. Saat menutup, alasannya wajib diisi karena akan dibaca pelanggan. Toko tetap tutup sampai kamu membukanya lagi. Untuk libur di tanggal tertentu, kirim <b>/jadwal</b> ke bot.' },
+          { q: 'Membatalkan transaksi', note: 'Di <b>Kasir</b>, cari transaksinya di <b>Transaksi Terakhir</b>, lalu tekan <b>Batalkan</b>. Stoknya kembali otomatis.', go: [`${KASIR}?tab=pos`, 'Buka Kasir'] },
           { q: 'Menyetor uang barang titipan', steps: [
               'Buka <b>Laporan</b>, lalu pilih <b>Titipan</b>.',
               'Pilih nama penitip untuk melihat barang yang laku.',
               'Setelah uangnya diserahkan, tekan <b>Catat Setoran</b>.'], go: [`${KASIR}?tab=ringkasan&sub=titipan`, 'Buka Titipan'] }] },
         { title: 'Memantau penjualan', items: [
           { q: 'Melihat omzet dan untung', note: 'Buka <b>Laporan</b>, lalu <b>Keuangan</b>. Pilih periodenya kalau ingin mengunduh laporan Excel.', go: [`${KASIR}?tab=ringkasan`, 'Buka Laporan'] },
-          { q: 'Menentukan barang yang perlu dibeli', note: '<b>Stok &amp; Laris</b> menunjukkan barang yang cepat habis. <b>Momen &amp; Restok</b> memberi saran belanja dan membandingkan penjualan antar momen, misalnya Ramadan dan hari biasa.', go: [`${KASIR}?tab=ringkasan&sub=sku`, 'Buka Stok & Laris'] },
+          { q: 'Menentukan barang yang perlu dibeli', note: 'Buka <b>Stok</b>, lalu lihat <b>Perlu Dibeli</b>. Saran jumlahnya supaya stok cukup untuk 14 hari.', go: [`${KASIR}?tab=stok`, 'Buka Stok'] },
+          { q: 'Melihat barang yang laku', note: '<b>Stok &amp; Laris</b> menunjukkan penjualan tiap barang. <b>Momen</b> membandingkan penjualan antar waktu, misalnya Ramadan dan hari biasa.', go: [`${KASIR}?tab=ringkasan&sub=sku`, 'Buka Stok & Laris'] },
           { q: 'Laporan harian lewat Telegram', note: 'Di menu utama bot, tekan <b>Laporan Otomatis</b>, lalu <b>Aktifkan</b>. Jam kirim dan isinya bisa kamu pilih.' }] },
         { title: 'Akun', items: [
           { q: 'Kasir sudah tidak bekerja', note: 'Buka <b>Kelola Kasir</b>, lalu tekan <b>Nonaktifkan</b> di samping namanya. Aksesnya langsung dicabut.', go: [`${KASIR}?tab=kasir`, 'Buka Kelola Kasir'] },
-          { q: 'Ganti HP atau akun Telegram', note: 'Di <b>Kelola Kasir</b>, buka <b>Akun &amp; Keamanan Owner</b>. Buat <b>Kode Pemulihan Darurat</b> dari sekarang dan simpan di luar HP. Kodenya dipakai kalau akunmu tidak bisa dibuka.' }] }
+          { q: 'Ganti HP atau akun Telegram', note: 'Di <b>Kelola Kasir</b>, buka <b>Akun &amp; Keamanan</b>. Buat <b>Kode Pemulihan Darurat</b> dari sekarang dan simpan di luar HP. Kodenya dipakai kalau akunmu tidak bisa dibuka.' }] }
       ]
     };
 

@@ -117,10 +117,7 @@ def seed_rich_analytics_data(tenant_id=2):
             inv_no = f"INV-26{trx_date.strftime('%m%d')}-{trx_counter}"
 
             subtotal = sum(p.price * q for p, q in items_pool)
-            discount = 0
-            if subtotal >= 50000 and random.random() < 0.25:
-                discount = random.choice([2000, 5000, 10000])
-            grand_total = max(0, subtotal - discount)
+            grand_total = subtotal
 
             trx = Transaction(
                 invoice_no=inv_no,
@@ -129,7 +126,6 @@ def seed_rich_analytics_data(tenant_id=2):
                 payment_method=pm,
                 total_amount=grand_total,
                 subtotal=subtotal,
-                total_discount=discount,
                 grand_total=grand_total,
                 cash_received=grand_total if pm == "cash" else None,
                 cash_change=0 if pm == "cash" else None,
@@ -147,9 +143,6 @@ def seed_rich_analytics_data(tenant_id=2):
                     product_name=prod.item_name,
                     unit_price=prod.price,
                     quantity=qty,
-                    discount_type=None,
-                    discount_value=0,
-                    discount_amount=0,
                     subtotal=item_subtotal
                 )
                 db.add(t_item)

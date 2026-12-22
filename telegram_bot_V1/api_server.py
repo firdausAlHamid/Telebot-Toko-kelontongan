@@ -40,7 +40,7 @@ import httpx
 
 from database import (
     SessionLocal, BotUser, Tenant, RegistrationToken, Transaction,
-    Product, TransactionItem, StockMovement, Promotion, StoreSchedule,
+    Product, TransactionItem, StockMovement, StoreSchedule,
     QrisTransaction, SeasonalPeriod, Category,
     CustomerChatSession, ChatRelayMessage, StoreStatusRequest,
     ConsignmentPayment, NO_SUPPLIER_NAME,
@@ -58,6 +58,7 @@ from sku_service import (
 from store_service import (
     StoreStatusError,
     create_store_request,
+    customer_order_filter,
     is_unpaid_qris,
     store_hours,
     apply_store_status as _apply_store_status,
@@ -83,6 +84,8 @@ from transaction_service import (
     VOID_STATUSES,
     QRIS_PAID_STATUSES,
     QRIS_DEAD_STATUSES,
+    UNPAID_REASON,
+    InsufficientStockError,
 )
 
 # ── Try to import config, fall back to env vars ───────────────────────────────
@@ -214,7 +217,6 @@ class PosCheckoutRequest(BaseModel):
     items: list[OrderItemSchema] = []
     payment_method: str = "cash"  # "cash" or "qris" or "photo"
     amount_paid: int | None = None
-    discount: int = 0
     customer_name: str = "Pelanggan Toko (Langsung)"
     user_id: int | None = 0
     is_itemized: bool = True
@@ -359,7 +361,7 @@ def get_user_from_init_data(init_data: str, request: Request = None):
             if not user or user.role not in ("owner", "kasir"):
                 raise HTTPException(
                     status_code=401,
-                    detail="Akun Telegram Anda belum terdaftar sebagai Kasir atau Pemilik Toko.",
+                    detail="Akun Telegram kamu belum terdaftar sebagai Kasir atau Pemilik Toko.",
                 )
 
         # Fallback ONLY for direct localhost / automated tests (never over ngrok or Telegram Mini App)
@@ -484,7 +486,7 @@ def get_current_user(request: Request) -> AuthUser:
         # Direct calls without credentials: reject unauthorized
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Autentikasi gagal: Anda belum terdaftar sebagai Kasir atau Pemilik Toko."
+            detail="Akunmu belum terdaftar sebagai kasir atau pemilik toko."
         )
     finally:
         db.close()
@@ -499,7 +501,7 @@ def require_roles(allowed_roles: list[str]):
         if current_user.role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Akses ditolak: Operasi ini membutuhkan peran {allowed_roles}, namun peran Anda adalah '{current_user.role}'."
+                detail=f"Akses ditolak: Operasi ini membutuhkan peran {allowed_roles}, sedangkan akunmu adalah '{current_user.role}'."
             )
         return current_user
     return _role_checker
@@ -510,7 +512,7 @@ def require_real_owner(current_user: AuthUser = Depends(get_current_user)) -> Au
     if current_user.real_role != "owner":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Akses ditolak: Fitur ini hanya untuk Pemilik Toko (Owner)."
+            detail="Bagian ini khusus pemilik toko."
         )
     return current_user
 
@@ -581,7 +583,7 @@ async def register_owner(req: RegisterOwnerRequest):
         "valid_hours": OWNER_TOKEN_HOURS,
         "instructions": (
             f"Buka bot Telegram dan kirim pesan: /start\n"
-            f"Kemudian masukkan token kamu: {token_str}"
+            f"Lalu kirim kode ini: {token_str}"
         )
     }
 
@@ -624,7 +626,7 @@ async def mini_dashboard(request: Request):
     tg_user, bot_user = get_user_from_init_data(init_data, request)
 
     if not bot_user:
-        raise HTTPException(status_code=403, detail="User belum terdaftar. Aktivasi token dulu di bot.")
+        raise HTTPException(status_code=403, detail="Akun belum terdaftar. Pakai undangan dari pemilik toko dulu.")
 
     db = SessionLocal()
     tenant_id = bot_user.tenant_id
@@ -655,7 +657,6 @@ async def mini_dashboard(request: Request):
     txns = base_q.all()
     total_transactions = len(txns)
     total_revenue = sum(t.grand_total or t.total_amount or 0 for t in txns)
-    total_discount = sum(t.total_discount or 0 for t in txns)
 
     # Payment breakdown
     payment_breakdown = {}
@@ -699,8 +700,12 @@ async def mini_dashboard(request: Request):
         cur_stock = int(p.stock or 0)
         threshold = max(int(p.min_stock or 0), 5)
         if cur_stock <= threshold or sh.get("label") in ["Kritis", "Habis"]:
+            per_day = a["qty"] / 30
             low_stock_items.append({
                 "id": p.id,
+                # Cukup untuk 14 hari; barang yang belum laku cukup diisi sampai 2x batas minimalnya
+                "suggested_qty": max(1, max(math.ceil(per_day * 14), threshold * 2) - cur_stock),
+                "days_cover": round(cur_stock / per_day, 1) if per_day > 0 else None,
                 "item_name": p.item_name or "-",
                 "sku": p.sku or "",
                 "category": p.category or "Lainnya",
@@ -731,7 +736,6 @@ async def mini_dashboard(request: Request):
         "today": {
             "total_transactions": total_transactions,
             "total_revenue": total_revenue,
-            "total_discount": total_discount,
             "payment_breakdown": payment_breakdown,
         },
         "month_revenue": month_revenue,
@@ -998,8 +1002,6 @@ def _compute_period_financial_row(
     txns = q.all()
 
     trx_count = len(txns)
-    gross = sum((t.subtotal if t.subtotal is not None else (t.grand_total or t.total_amount or 0)) for t in txns)
-    disc = sum(t.total_discount or 0 for t in txns)
     net = sum((t.grand_total if t.grand_total is not None else (t.total_amount or 0)) for t in txns)
     avg_basket = int(net / trx_count) if trx_count > 0 else 0
     profits = _transaction_profits(db, txns)
@@ -1009,8 +1011,6 @@ def _compute_period_financial_row(
         "key": key,
         "label": label,
         "trx_count": trx_count,
-        "gross_revenue": gross,
-        "discount": disc,
         "net_revenue": net,
         "avg_basket": avg_basket,
         "est_profit": est_profit,
@@ -1149,7 +1149,7 @@ async def mini_product_analytics_list(request: Request):
 
 
 @app.get("/api/mini/financial-ledger")
-async def mini_financial_ledger(request: Request):
+async def mini_financial_ledger(request: Request, current_user: AuthUser = Depends(require_roles(["owner"]))):
     """Multi-period financial breakdown for deep audit ledger view."""
     tenant_id = _analytics_tenant(request)
     db = SessionLocal()
@@ -1221,11 +1221,10 @@ def _build_report_xlsx(
     ws_fin["A1"].font = title_font
     ws_fin["A2"] = f"Periode Ekspor: {period_label}"
     ws_fin["A3"] = f"Dicetak Pada: {generated_at.strftime('%d-%m-%Y %H:%M:%S')} WIB"
-    ws_fin["A4"] = f"Laba = Omzet Bersih - Harga Beli barang (barang tanpa Harga Beli: perkiraan {margin_pct}%)"
+    ws_fin["A4"] = f"Laba = Omzet - Harga Beli barang (barang tanpa Harga Beli: perkiraan {margin_pct}%)"
 
     fin_headers = [
-        "Periode", "Jumlah Trx", "Omzet Kotor (Rp)", "Diskon (Rp)",
-        "Omzet Bersih (Rp)", "Rata-rata/Trx (Rp)", "Laba (Rp)"
+        "Periode", "Jumlah Trx", "Omzet (Rp)", "Rata-rata/Trx (Rp)", "Laba (Rp)"
     ]
     start_row = 6
     for idx, h in enumerate(fin_headers, 1):
@@ -1234,7 +1233,7 @@ def _build_report_xlsx(
 
     for r_idx, row in enumerate(ledger_rows, start_row + 1):
         vals = [
-            row["label"], row["trx_count"], row["gross_revenue"], row["discount"],
+            row["label"], row["trx_count"],
             row["net_revenue"], row["avg_basket"], row["est_profit"],
         ]
         for c_idx, val in enumerate(vals, 1):
@@ -1281,15 +1280,12 @@ def _build_report_xlsx(
     ws_trx = wb.create_sheet("Riwayat Transaksi")
     trx_headers = [
         "No. Invoice", "Tanggal & Waktu", "Tipe Transaksi", "Asal Penjualan",
-        "Status", "Rincian Barang", "Subtotal (Rp)", "Diskon (Rp)",
-        "Grand Total (Rp)", "Laba (Rp)"
+        "Status", "Rincian Barang", "Total (Rp)", "Laba (Rp)"
     ]
     for idx, h in enumerate(trx_headers, 1):
         ws_trx.cell(row=1, column=idx, value=h)
     _style_header(ws_trx, 1, len(trx_headers))
 
-    total_sub = 0
-    total_disc = 0
     total_grand = 0
     total_profit = 0
     completed_cnt = 0
@@ -1297,7 +1293,7 @@ def _build_report_xlsx(
     for r_idx, t in enumerate(trx_rows, 2):
         vals = [
             t["invoice_no"], t["created_at"], t["type"], t["source"],
-            t["status"], t["items_summary"], t["subtotal"], t["discount"],
+            t["status"], t["items_summary"],
             t["grand_total"], t["est_profit"]
         ]
         for c_idx, val in enumerate(vals, 1):
@@ -1308,15 +1304,13 @@ def _build_report_xlsx(
                 cell.alignment = Alignment(horizontal="right")
         if t["status"] == "completed":
             completed_cnt += 1
-            total_sub += t["subtotal"]
-            total_disc += t["discount"]
             total_grand += t["grand_total"]
             total_profit += t["est_profit"]
 
     sum_row = len(trx_rows) + 2
     sum_vals = [
         f"TOTAL SELESAI ({completed_cnt} trx)", "", "", "", "", "",
-        total_sub, total_disc, total_grand, total_profit
+        total_grand, total_profit
     ]
     for c_idx, val in enumerate(sum_vals, 1):
         cell = ws_trx.cell(row=sum_row, column=c_idx, value=val)
@@ -1375,12 +1369,11 @@ def _build_report_csv(
 
     writer.writerow(["RINGKASAN KEUANGAN"])
     writer.writerow([
-        "Periode", "Jumlah Trx", "Omzet Kotor (Rp)", "Diskon (Rp)",
-        "Omzet Bersih (Rp)", "Rata-rata/Trx (Rp)", "Laba (Rp)"
+        "Periode", "Jumlah Trx", "Omzet (Rp)", "Rata-rata/Trx (Rp)", "Laba (Rp)"
     ])
     for row in ledger_rows:
         writer.writerow([
-            row["label"], row["trx_count"], row["gross_revenue"], row["discount"],
+            row["label"], row["trx_count"],
             row["net_revenue"], row["avg_basket"], row["est_profit"]
         ])
     writer.writerow([])
@@ -1388,13 +1381,12 @@ def _build_report_csv(
     writer.writerow([f"RIWAYAT TRANSAKSI ({period_label})"])
     writer.writerow([
         "No. Invoice", "Tanggal & Waktu", "Tipe Transaksi", "Asal Penjualan",
-        "Status", "Rincian Barang", "Subtotal (Rp)", "Diskon (Rp)",
-        "Grand Total (Rp)", "Laba (Rp)"
+        "Status", "Rincian Barang", "Total (Rp)", "Laba (Rp)"
     ])
     for t in trx_rows:
         writer.writerow([
             t["invoice_no"], t["created_at"], t["type"], t["source"],
-            t["status"], t["items_summary"], t["subtotal"], t["discount"],
+            t["status"], t["items_summary"],
             t["grand_total"], t["est_profit"]
         ])
     writer.writerow([])
@@ -1466,8 +1458,6 @@ def _prepare_report_payload(db, tid: int, period: str, now: datetime) -> dict[st
     trx_rows = []
     for t in txns:
         net = t.grand_total if t.grand_total is not None else (t.total_amount or 0)
-        sub = t.subtotal if t.subtotal is not None else net
-        disc = t.total_discount or 0
         is_quick = (t.is_itemized is False)
         summary_items = (
             "- (Penjualan Cepat)"
@@ -1481,8 +1471,6 @@ def _prepare_report_payload(db, tid: int, period: str, now: datetime) -> dict[st
             "source": sale_source(t.payment_method),
             "status": t.status or "-",
             "items_summary": summary_items,
-            "subtotal": sub,
-            "discount": disc,
             "grand_total": net,
             "est_profit": trx_profits.get(t.id, 0) if t.status == "completed" else 0,
         })
@@ -1506,7 +1494,7 @@ async def mini_report_export(
     format: str = "xlsx",
     period: str = "30d",
     tenant_id: int | None = None,
-    current_user: AuthUser = Depends(require_roles(["owner", "kasir"])),
+    current_user: AuthUser = Depends(require_roles(["owner"])),
 ):
     """Unduh laporan lengkap toko (Keuangan, Transaksi, Matriks SKU, Jam Sibuk) dalam format Excel (.xlsx) atau CSV (.csv)."""
     fmt = (format or "xlsx").strip().lower()
@@ -1589,7 +1577,7 @@ async def mini_report_send_telegram(
     request: Request,
     period: str = "30d",
     tenant_id: int | None = None,
-    current_user: AuthUser = Depends(require_roles(["owner", "kasir"])),
+    current_user: AuthUser = Depends(require_roles(["owner"])),
 ):
     """Kirim file laporan Excel (.xlsx) langsung ke chat Telegram pengguna melalui bot."""
     if not BOT_TOKEN:
@@ -1741,9 +1729,9 @@ async def mini_product_analytics_detail(product_id: int, request: Request):
         elif sh["label"] == "Menipis":
             insights.append(("warn", f"Stok cukup ±{sh['days_cover']} hari lagi. Siapkan pemesanan ulang."))
         elif sh["label"] == "Berlebih":
-            insights.append(("info", f"Stok cukup ±{sh['days_cover']} hari — pertimbangkan promo agar perputaran lebih cepat."))
+            insights.append(("info", f"Stok cukup ±{sh['days_cover']} hari — belum perlu dibeli lagi."))
         elif sh["label"] == "Tidak Bergerak":
-            insights.append(("warn", "Tidak ada penjualan 30 hari terakhir. Coba promo/bundling atau pindah posisi display."))
+            insights.append(("warn", "Tidak ada penjualan 30 hari terakhir. Coba pindahkan ke tempat yang lebih terlihat."))
         if growth >= 20 and me["qty"] > 0:
             insights.append(("good", f"Penjualan naik {growth:.0f}% dibanding 30 hari sebelumnya."))
         elif growth <= -20:
@@ -2053,51 +2041,6 @@ async def compare_season(season_id: int, request: Request, other: int | None = N
         db.close()
 
 
-@app.get("/api/mini/seasonal-analytics")
-async def get_seasonal_analytics(request: Request):
-    """Saran belanja stok dari rata-rata penjualan 60 hari terakhir."""
-    tenant_id = _analytics_tenant(request)
-    db = SessionLocal()
-    try:
-        today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-        since = today_start - timedelta(days=60)
-        done = (Transaction.tenant_id == tenant_id, Transaction.status == "completed", Transaction.created_at >= since)
-        # Rata-rata dibagi hari yang ada penjualannya; hari ini belum lengkap jadi tidak ikut dihitung
-        selling_days = db.query(func.count(func.distinct(func.date(Transaction.created_at)))).filter(
-            *done, Transaction.created_at < today_start).scalar() or 1
-        sold = dict(
-            db.query(TransactionItem.product_id, func.sum(TransactionItem.quantity))
-            .join(Transaction, Transaction.id == TransactionItem.transaction_id)
-            .filter(*done, Transaction.is_itemized.isnot(False))
-            .group_by(TransactionItem.product_id).all()
-        )
-
-        staple_words = ("beras", "minyak", "gula", "telur", "tepung", "garam", "sunlight", "wipol", "sarden", "roma", "baygon")
-        restock, hold, staples = [], [], []
-        for p in db.query(Product).filter(Product.tenant_id == tenant_id, Product.is_draft.isnot(True)):
-            per_day = round(int(sold.get(p.id) or 0) / selling_days, 2)
-            stock = p.stock or 0
-            days_cover = round(stock / max(per_day, 0.1), 1)
-            row = {
-                "id": p.id, "name": p.item_name, "stock": stock,
-                "daily_sales": per_day, "days_cover": days_cover,
-            }
-            if p.category == "Sembako" or any(k in p.item_name.lower() for k in staple_words):
-                staples.append(row)
-                continue
-            if stock >= 80 or days_cover >= 6:
-                hold.append({**row, "capital_tied_up": round(stock * p.price)})
-            restock.append({**row, "suggested_order_qty": max(0, math.ceil(per_day * 14) - stock)})
-
-        restock.sort(key=lambda x: (0 if x["days_cover"] < 3 else 1 if x["days_cover"] < 6 else 2, -x["daily_sales"]))
-        hold.sort(key=lambda x: (0 if x["days_cover"] > 8 or x["stock"] >= 120 else 1, -x["capital_tied_up"]))
-        staples.sort(key=lambda x: -x["daily_sales"])
-        return {"restock": restock[:20], "hold": hold[:20], "staples": staples[:20]}
-    finally:
-        db.close()
-
-
-
 @app.get("/api/mini/consignment")
 async def mini_consignment(request: Request):
     """Return list of consignment products and their stock."""
@@ -2388,12 +2331,12 @@ async def mini_delete_kasir_token(token_id: int, request: Request, current_user:
 
     if not tok:
         db.close()
-        raise HTTPException(status_code=404, detail="Token undangan tidak ditemukan atau sudah dipakai.")
+        raise HTTPException(status_code=404, detail="Undangan tidak ditemukan atau sudah dipakai.")
 
     db.delete(tok)
     db.commit()
     db.close()
-    return {"success": True, "message": "Token undangan dibatalkan."}
+    return {"success": True, "message": "Undangan dibatalkan."}
 
 
 class OwnerSelfRemoveRequest(BaseModel):
@@ -2439,7 +2382,7 @@ async def mini_owner_self_remove(
     if (req.confirm_text or "").strip() != "KONFIRMASI":
         raise HTTPException(
             status_code=400,
-            detail="Konfirmasi ditolak: Anda harus mengetik tepat 'KONFIRMASI' untuk menghapus role Owner.",
+            detail="Ketik KONFIRMASI untuk mencabut akses pemilik.",
         )
 
     tid = _resolve_tenant_id(request, current_user.tenant_id)
@@ -2471,7 +2414,7 @@ async def mini_owner_self_remove(
         return {
             "success": True,
             "transfer_token": transfer_token,
-            "message": "Role Owner Anda berhasil dihapus. Gunakan token pemindahan ini di bot Telegram perangkat baru.",
+            "message": "Akses pemilik di akun ini sudah dicabut. Kirim kode pemindahan ini ke bot dari akun Telegram yang baru.",
         }
     finally:
         db.close()
@@ -2485,6 +2428,9 @@ async def health():
 # ==============================================================================
 # STOREFRONT MINI APP ENDPOINTS (Customer E-Commerce Web App)
 # ==============================================================================
+
+from auth import order_key  # noqa: E402
+
 
 def _compute_pickup_code(invoice_no: str, tenant_id: int | None = None) -> str:
     """Delegate pickup code generation to auth.compute_pickup_code for single-source consistency."""
@@ -2642,7 +2588,7 @@ async def _send_staff_order_message(tenant_id: int, tenant_owner_id: int | None,
         db.close()
     if tenant_owner_id and tenant_owner_id > 0:
         recipients.add(int(tenant_owner_id))
-    if OWNER_TELEGRAM_ID and OWNER_TELEGRAM_ID > 0:
+    if OWNER_TELEGRAM_ID and OWNER_TELEGRAM_ID > 0 and is_main_store(tenant_id):
         recipients.add(int(OWNER_TELEGRAM_ID))
 
     async with httpx.AsyncClient(timeout=10.0) as client:
@@ -2707,7 +2653,6 @@ async def mini_store_info(tenant_id: int | None = None):
         "operating_hours": operating_hours,
         "reason": reason,
         "total_products": total_products,
-        "whatsapp": "628123456789",
         "qris_image_url": qris_img,
         "bot_username": bot_uname,
     }
@@ -2858,7 +2803,7 @@ async def mini_get_chat_history(
     db = SessionLocal()
     try:
         tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
-        store_name = tenant.store_name if tenant else "Toko Kelontong"
+        store_name = tenant.store_name if tenant else "Toko Ciamis"
         if cust_id == 0:
             return {"success": True, "store_name": store_name, "customer_id": 0, "unread_staff_count": 0, "messages": []}
 
@@ -2882,11 +2827,11 @@ async def mini_get_chat_history(
                 ChatRelayMessage.tenant_id == tenant_id,
                 ChatRelayMessage.customer_telegram_id == cust_id,
             )
-            .order_by(ChatRelayMessage.created_at.asc(), ChatRelayMessage.id.asc())
-            .limit(120)
+            .order_by(ChatRelayMessage.id.desc())
+            .limit(300)
             .all()
         )
-        msgs = _dedupe_chat_messages(rows)
+        msgs = _dedupe_chat_messages(rows[::-1])
         unread_staff = sum(1 for m in msgs if m["sender_role"] == "staff" and not m["is_read"])
         return {
             "success": True,
@@ -2916,12 +2861,12 @@ async def mini_send_chat_to_kasir(req: CustomerChatRequest, request: Request):
         from chat_relay_handlers import get_store_staff_ids
         tid = req.tenant_id or 2
         tenant = db.query(Tenant).filter(Tenant.id == tid).first()
-        store_name = tenant.store_name if tenant else "Toko Kelontong"
+        store_name = tenant.store_name if tenant else "Toko Ciamis"
 
         real_tg_cust_id = cust_id if cust_id > 0 else 0
         staff_ids = get_store_staff_ids(db, tid, fallback_user_id=real_tg_cust_id)
         if not staff_ids:
-            raise HTTPException(status_code=404, detail="Belum ada kasir atau owner aktif di toko ini.")
+            raise HTTPException(status_code=404, detail="Belum ada kasir yang aktif di toko ini.")
 
         uname_label = f"@{cust_uname}" if cust_uname else (f"ID {cust_id}" if cust_id > 0 else "Via Mini App")
         esc_store = html.escape(str(store_name))
@@ -3005,11 +2950,11 @@ async def mini_send_chat_to_kasir(req: CustomerChatRequest, request: Request):
                                 client,
                                 real_tg_cust_id,
                                 (
-                                    f"💬 <b>Pesan Anda diteruskan ke Kasir — {esc_store}</b>\n"
+                                    f"💬 <b>Pesanmu diteruskan ke kasir — {esc_store}</b>\n"
                                     f"&quot;{esc_msg}&quot;\n\n"
                                     f"Balasan kasir akan masuk ke chat ini &amp; Mini App."
                                 ),
-                                f"Pesan Anda diteruskan ke Kasir — {store_name}\n\"{msg_text}\"\nBalasan kasir akan masuk ke chat ini.",
+                                f"Pesanmu diteruskan ke kasir — {store_name}\n\"{msg_text}\"\nBalasan kasir akan masuk ke chat ini.",
                             )
                         )
                     results = await asyncio.gather(*tasks, return_exceptions=True)
@@ -3096,10 +3041,10 @@ async def mini_kasir_chats(
                     ChatRelayMessage.tenant_id == tid,
                     ChatRelayMessage.customer_telegram_id == customer_id,
                 )
-                .order_by(ChatRelayMessage.created_at.asc(), ChatRelayMessage.id.asc())
-                .limit(150)
+                .order_by(ChatRelayMessage.id.desc())
+                .limit(300)
                 .all()
-            )
+            )[::-1]
             cust_meta = next((r for r in rows if r.customer_name or r.customer_username), None)
             return {
                 "success": True,
@@ -3110,14 +3055,27 @@ async def mini_kasir_chats(
                 "messages": _dedupe_chat_messages(rows),
             }
 
-        all_rows = (
-            db.query(ChatRelayMessage)
+        # Pesan terakhir tiap pelanggan (100 percakapan terbaru) + semua pesan yang belum dibaca.
+        # Satu pesan pelanggan tersimpan sekali per staf, jadi baris kembar digabung.
+        last_ids = [row[0] for row in (
+            db.query(func.max(ChatRelayMessage.id))
             .filter(ChatRelayMessage.tenant_id == tid)
-            .order_by(ChatRelayMessage.created_at.asc(), ChatRelayMessage.id.asc())
-            .limit(600)
+            .group_by(ChatRelayMessage.customer_telegram_id)
+            .order_by(func.max(ChatRelayMessage.id).desc())
+            .limit(100)
+        )]
+        rows = (
+            db.query(ChatRelayMessage)
+            .filter(
+                ChatRelayMessage.tenant_id == tid,
+                ChatRelayMessage.id.in_(last_ids) | (
+                    (ChatRelayMessage.sender_role == "customer") & ChatRelayMessage.is_read.is_(False)
+                ),
+            )
+            .order_by(ChatRelayMessage.customer_telegram_id, ChatRelayMessage.id)
             .all()
         )
-        deduped = _dedupe_chat_messages(all_rows)
+        deduped = _dedupe_chat_messages(rows)
         threads_map: dict[int, dict[str, Any]] = {}
         for m in deduped:
             cid = int(m.get("customer_id") or 0)
@@ -3133,7 +3091,6 @@ async def mini_kasir_chats(
                     "last_is_read": bool(m.get("is_read")),
                     "last_at": m.get("created_at") or "",
                     "last_time_label": m.get("time_label") or "",
-                    "message_count": 0,
                     "unread_count": 0,
                 }
             t = threads_map[cid]
@@ -3146,7 +3103,6 @@ async def mini_kasir_chats(
             t["last_is_read"] = bool(m.get("is_read"))
             t["last_at"] = m.get("created_at") or ""
             t["last_time_label"] = m.get("time_label") or ""
-            t["message_count"] += 1
             if m.get("sender_role") == "customer" and not m.get("is_read"):
                 t["unread_count"] += 1
 
@@ -3180,7 +3136,7 @@ async def mini_kasir_chat_reply(
     db = SessionLocal()
     try:
         tenant = db.query(Tenant).filter(Tenant.id == tid).first()
-        store_name = tenant.store_name if tenant else "Toko Kelontong"
+        store_name = tenant.store_name if tenant else "Toko Ciamis"
         staff_name = current_user.full_name or "Kasir"
         now_dt = datetime.now()
 
@@ -3318,21 +3274,19 @@ async def mini_set_store_qris(req: StoreQrisRequest, current_user: AuthUser = De
 class StoreScheduleRequest(BaseModel):
     tenant_id: int | None = 1
     status: str  # "Buka" or "Tutup"
-    operating_hours: str | None = "24 Jam"
     reason: str | None = None
-    days_duration: int | None = 1
 
 
 @app.post("/api/mini/store-schedule")
 async def mini_set_store_schedule(req: StoreScheduleRequest, current_user: AuthUser = Depends(require_roles(["owner"]))):
-    """Atur status buka/tutup dan jam operasional toko (Khusus Owner)."""
+    """Buka atau tutup toko (khusus pemilik). Tutup berlaku sampai toko dibuka lagi."""
     if req.status not in ("Buka", "Tutup"):
         raise HTTPException(status_code=400, detail="Status toko harus 'Buka' atau 'Tutup'.")
     reason_in = (req.reason or "").strip()
     if req.status == "Tutup" and not reason_in:
         raise HTTPException(status_code=400, detail="Alasan tutup wajib diisi.")
     tid = req.tenant_id or current_user.tenant_id or 1
-    out = _apply_store_status(tid, req.status, reason_in, req.operating_hours, req.days_duration)
+    out = _apply_store_status(tid, req.status, reason_in)
     # Permintaan kasir yang menunggu dengan status yang sama dianggap sudah dijalankan owner.
     await _resolve_pending_store_requests(tid, req.status, current_user.telegram_id, reason_in)
     return {
@@ -3410,7 +3364,7 @@ async def mini_decide_store_request(request_id: int, req: StoreStatusDecision, c
         db.close()
 
     if req.approve:
-        _apply_store_status(tid, data["requested_status"], reason, days_duration=3)
+        _apply_store_status(tid, data["requested_status"], reason)
         await _resolve_pending_store_requests(tid, data["requested_status"], int(current_user.telegram_id or 0), reason)
     await _notify_store_request_decision(data, req.approve)
     return {"success": True, "request": data}
@@ -3428,7 +3382,7 @@ def _is_staff_of(request: Request, tenant_id: int | None) -> bool:
 
 @app.get("/api/mini/catalog")
 async def mini_catalog(request: Request, tenant_id: int | None = None, category: str | None = None, q: str | None = None, include_drafts: bool = False):
-    """Catalog products and category list with active promo calculation.
+    """Catalog products and category list.
 
     Harga beli, nama penitip, dan barang yang belum dilengkapi (include_drafts=1) hanya untuk staf toko itu.
     """
@@ -3460,7 +3414,6 @@ async def mini_catalog(request: Request, tenant_id: int | None = None, category:
     if not categories:
         categories = ["Sembako", "Makanan", "Minuman", "Kebersihan", "Obat & Mandi"]
 
-    # Products with sale counts for top-seller sorting
     prod_query = db.query(Product).filter(base_cond)
     if category and category != "Semua":
         prod_query = prod_query.filter(Product.category == category)
@@ -3477,48 +3430,8 @@ async def mini_catalog(request: Request, tenant_id: int | None = None, category:
         ensure_product_skus(db)
         products = prod_query.order_by(Product.category, Product.item_name).all()
 
-    # Count sales per product for popularity sorting
-    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    sales_count = db.query(
-        TransactionItem.product_id,
-        func.sum(TransactionItem.quantity).label("total_qty")
-    ).join(
-        Transaction, TransactionItem.transaction_id == Transaction.id
-    ).filter(
-        Transaction.tenant_id == tid,
-        Transaction.created_at >= today_start,
-        Transaction.status == "completed"
-    ).group_by(TransactionItem.product_id).all()
-
-    sales_map = {sc[0]: sc[1] or 0 for sc in sales_count}
-
-    # Active Promotions
-    today = datetime.now().date()
-    promos = db.query(Promotion).filter(
-        Promotion.is_active == True,
-        Promotion.start_date <= today,
-        Promotion.end_date >= today,
-        Promotion.tenant_id == tid
-    ).all()
-    promo_map = {p.product_id: p for p in promos}
-
     items = []
     for p in products:
-        promo = promo_map.get(p.id)
-        discount_amount = 0
-        discount_label = ""
-        discount_price = p.price
-        sales_today = sales_map.get(p.id, 0)
-
-        if promo:
-            if promo.discount_type == "percentage":
-                discount_amount = int(p.price * promo.discount_value / 100)
-                discount_label = f"-{promo.discount_value}%"
-            else:
-                discount_amount = min(p.price, promo.discount_value)
-                discount_label = f"-Rp{promo.discount_value:,}"
-            discount_price = max(0, p.price - discount_amount)
-
         items.append({
             "id": p.id,
             "sku": p.sku,
@@ -3533,10 +3446,6 @@ async def mini_catalog(request: Request, tenant_id: int | None = None, category:
             "image_url": p.image_url,
             "is_consignment": bool(p.is_consignment),
             "consignment_supplier": (p.consignment_supplier or "") if for_staff else "",
-            "has_promo": bool(promo),
-            "discount_label": discount_label,
-            "discount_price": discount_price if promo else p.price,
-            "sales_today": sales_today,  # NEW: untuk sorting top sellers
         })
 
     db.close()
@@ -3584,15 +3493,24 @@ def _resolve_sale_products(db, items, tenant_id, allow_drafts=False):
 
 
 @app.post("/api/mini/order")
-async def mini_create_order(req: CreateOrderRequest):
-    """Receive orders from the Telegram Mini App."""
+async def mini_create_order(req: CreateOrderRequest, request: Request):
+    """Receive orders from the Telegram Mini App. Stoknya langsung ditahan untuk pesanan ini."""
     if not req.items:
         raise HTTPException(status_code=400, detail="Keranjang belanja kosong.")
+
+    # Pemilik pesanan diambil dari tanda tangan Telegram, bukan dari isi permintaan
+    init_data = request.headers.get("X-Telegram-Init-Data") or ""
+    if not _is_local_dev_request(request, init_data):
+        req.telegram_user = validate_telegram_init_data(init_data) if init_data else None
+        if init_data and not (req.telegram_user or {}).get("id"):
+            raise HTTPException(status_code=401, detail="Sesi sudah habis. Tutup Mini App ini, lalu buka lagi dari bot.")
+        if req.payment_method.lower() != "qris":
+            raise HTTPException(status_code=400, detail="Pesanan online hanya bisa dibayar lewat QRIS.")
 
     db = SessionLocal()
     tenant_id = req.tenant_id or 1
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
-    store_name = tenant.store_name if tenant else "Toko Kelontong"
+    store_name = tenant.store_name if tenant else "Toko Ciamis"
     tenant_owner_id = tenant.owner_id if tenant else None
 
     sched = _current_store_schedule(db, tenant_id)
@@ -3627,18 +3545,17 @@ async def mini_create_order(req: CreateOrderRequest):
         user_id=user_id,
         tenant_id=tenant_id,
         payment_method=f"{payment_str} ({delivery_str})",
+        customer_name=(req.customer_name or "").strip()[:100] or None,
+        notes=(req.notes or "").strip()[:255] or None,
         subtotal=subtotal,
-        total_discount=0,
         grand_total=grand_total,
         status=initial_status,
         created_at=now
     )
-    db.add(new_trx)
-    db.commit()
-    db.refresh(new_trx)
-
     trx_no = generate_invoice_no(db, now)
     new_trx.invoice_no = trx_no
+    db.add(new_trx)
+    db.flush()
 
     for prod, qty in resolved:
         item_subtotal = prod.price * qty
@@ -3648,16 +3565,20 @@ async def mini_create_order(req: CreateOrderRequest):
             product_name=prod.item_name,
             unit_price=prod.price,
             quantity=qty,
-            discount_type=None,
-            discount_value=0,
-            discount_amount=0,
             subtotal=item_subtotal
         ))
 
+    # Stok ditahan sejak pesanan dibuat supaya barang yang sama tidak terjual dua kali.
+    # Dilepas lagi kalau dibatalkan atau tidak dibayar (lihat _release_unpaid_orders).
+    db.flush()
+    try:
+        apply_sale_stock(db, new_trx, notes=f"Pesanan online {trx_no}", created_by=user_id)
+    except InsufficientStockError as e:
+        db.rollback()
+        db.close()
+        raise HTTPException(status_code=400, detail=str(e))
     db.commit()
-
-    # Untuk pesanan pelanggan Mini App (Ambil Mandiri), stok baru dipotong setelah kasir konfirmasi diambil
-    # (Saat pembayaran QRIS / pembuatan pesanan status menjadi 'pending' / 'diproses', belum 'completed')
+    db.refresh(new_trx)
 
     # Integrasi KlikQRIS Sandbox jika metode bayar adalah QRIS
     qris_info = None
@@ -3760,12 +3681,13 @@ async def mini_create_order(req: CreateOrderRequest):
     return {
         "success": True,
         "invoice_no": trx_no,
+        "order_key": order_key(trx_no),
         "pickup_code": pickup_code,
         "grand_total": grand_total,
         "is_qris": is_qris,
         "qris": qris_info,
         "receipt_url": f"/api/receipt/{trx_no}",
-        "message": "Pesanan Anda berhasil dibuat dan siap diproses!"
+        "message": "Pesanan berhasil dibuat."
     }
 
 
@@ -3789,26 +3711,7 @@ async def get_receipt_image(invoice_no: str):
     ]
 
     tenant = db.query(Tenant).filter(Tenant.id == trx.tenant_id).first()
-    store_name = tenant.store_name if tenant else "TOKO KELONTONG"
-
-    # Get active promotion for recommendation section if available
-    today = datetime.now().date()
-    promo = db.query(Promotion).filter(
-        Promotion.is_active == True,
-        Promotion.start_date <= today,
-        Promotion.end_date >= today
-    ).first()
-
-    recommendations = []
-    if promo:
-        rec_prod = db.query(Product).filter(Product.id == promo.product_id).first()
-        if rec_prod:
-            disc_text = f"Diskon {promo.discount_value}%" if promo.discount_type == "percentage" else f"Diskon Rp{promo.discount_value:,}"
-            recommendations.append({
-                "product_name": rec_prod.item_name,
-                "discount_text": disc_text,
-                "end_date_str": promo.end_date.strftime("%d %B %Y")
-            })
+    store_name = tenant.store_name if tenant else "Toko Ciamis"
 
     date_str = trx.created_at.strftime("%d %B %Y %H:%M:%S") if trx.created_at else datetime.now().strftime("%d %B %Y %H:%M:%S")
 
@@ -3816,11 +3719,7 @@ async def get_receipt_image(invoice_no: str):
         trx_no=trx.invoice_no or invoice_no,
         date_str=date_str,
         cart_items=cart_items,
-        total=trx.subtotal or trx.grand_total or 0,
-        payment_method=trx.payment_method or "TUNAI",
-        total_discount=trx.total_discount or 0,
-        grand_total=trx.grand_total or trx.subtotal or 0,
-        recommendations=recommendations,
+        total=trx.grand_total or trx.subtotal or 0,
         telegram_username="tokociamis_bot",
         store_name=store_name
     )
@@ -3955,6 +3854,49 @@ async def _confirm_paid_with_klikqris(order_id: str, attempts: int = 1, delay: f
     return None
 
 
+async def _release_unpaid_orders() -> int:
+    """Batalkan pesanan online yang lewat batas bayar supaya stoknya bisa dibeli orang lain.
+
+    Sebelum dibatalkan, statusnya ditanyakan ke KlikQRIS: bisa saja uangnya sudah masuk.
+    """
+    db = SessionLocal()
+    try:
+        rows = (
+            db.query(QrisTransaction.order_id, QrisTransaction.expired_at, QrisTransaction.created_at, QrisTransaction.keterangan)
+            .join(Transaction, Transaction.invoice_no == QrisTransaction.invoice_no)
+            .filter(Transaction.status == "pending", customer_order_filter())
+            .order_by(QrisTransaction.id)
+            .all()
+        )
+    finally:
+        db.close()
+    limit, released = datetime.now() - timedelta(minutes=1), 0
+    late = [r for r in rows if (_parse_qris_expiry(r.expired_at) or (r.created_at or limit) + timedelta(hours=1)) < limit]
+    for order_id, _exp, _created, keterangan in late[:20]:
+        paid = None
+        if "Fallback" not in (keterangan or ""):
+            paid = await _confirm_paid_with_klikqris(order_id)
+        if paid:
+            await _notify_qris_paid(settle_qris_paid(order_id, paid.get("paid_at")))
+        else:
+            released += bool(mark_qris_terminal(order_id, "EXPIRED").get("ok"))
+    return released
+
+
+async def _unpaid_orders_loop() -> None:
+    while True:
+        try:
+            await _release_unpaid_orders()
+        except Exception as e:
+            logger.error(f"Failed to release unpaid orders: {e}")
+        await asyncio.sleep(60)
+
+
+@app.on_event("startup")
+async def _start_unpaid_orders_loop():
+    app.state.unpaid_orders_task = asyncio.create_task(_unpaid_orders_loop())
+
+
 @app.post("/api/qris/simulate-pay/{order_id}")
 async def simulate_qris_payment_endpoint(order_id: str):
     """
@@ -3963,7 +3905,7 @@ async def simulate_qris_payment_endpoint(order_id: str):
     Pesanan hanya ditandai lunas bila KlikQRIS sendiri menjawab transaksi SUCCESS.
     """
     if not qris_service.is_sandbox_mode():
-        raise HTTPException(status_code=403, detail="Simulasi pembayaran hanya tersedia pada mode Sandbox KlikQRIS.")
+        raise HTTPException(status_code=403, detail="Simulasi pembayaran hanya tersedia di mode uji coba.")
 
     db = SessionLocal()
     try:
@@ -3983,18 +3925,18 @@ async def simulate_qris_payment_endpoint(order_id: str):
     if "Fallback" in keterangan:
         raise HTTPException(
             status_code=400,
-            detail="Transaksi ini dibuat saat KlikQRIS tidak dapat dihubungi, sehingga tidak bisa disimulasikan.",
+            detail="QR ini dibuat saat layanan pembayaran bermasalah. Batalkan, lalu pesan lagi.",
         )
 
     sim = await qris_service.simulate_sandbox_payment(signature)
     if not sim.get("success"):
-        raise HTTPException(status_code=502, detail=f"KlikQRIS menolak simulasi: {sim.get('message')}")
+        raise HTTPException(status_code=502, detail=f"Simulasi pembayaran gagal: {sim.get('message')}")
 
     confirmed = await _confirm_paid_with_klikqris(order_id, attempts=4)
     if not confirmed:
         raise HTTPException(
             status_code=502,
-            detail="Simulasi terkirim, tetapi KlikQRIS belum mengonfirmasi status SUCCESS. Coba cek status lagi.",
+            detail="Pembayaran belum terkonfirmasi. Tunggu sebentar, lalu coba lagi.",
         )
 
     result = settle_qris_paid(order_id, confirmed.get("paid_at"))
@@ -4005,7 +3947,7 @@ async def simulate_qris_payment_endpoint(order_id: str):
         "status": "PAID",
         "paid_at": confirmed.get("paid_at"),
         "invoice_no": result.get("invoice_no"),
-        "message": "KlikQRIS mengonfirmasi pembayaran berhasil (SUCCESS).",
+        "message": "Pembayaran berhasil.",
     }
 
 
@@ -4165,7 +4107,6 @@ async def pos_direct_checkout(
     db = SessionLocal()
     tenant_id = req.tenant_id or current_user.tenant_id or 1
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
-    store_name = tenant.store_name if tenant else "Toko Ciamis"
     now = datetime.now()
 
     method_lower = req.payment_method.lower()
@@ -4177,8 +4118,7 @@ async def pos_direct_checkout(
     # ════════════════════════════════════════════════════════════════
     if not is_itemized:
         subtotal = quick_val
-        discount = req.discount or 0
-        grand_total = max(0, subtotal - discount)
+        grand_total = subtotal
 
         if is_qris:
             pay_label = "QRIS Sandbox (Cepat)"
@@ -4196,7 +4136,6 @@ async def pos_direct_checkout(
             payment_method=pay_label,
             total_amount=grand_total,
             subtotal=subtotal,
-            total_discount=discount,
             grand_total=grand_total,
             status=trx_status,
             is_itemized=False,
@@ -4276,8 +4215,7 @@ async def pos_direct_checkout(
         raise
 
     subtotal = sum(prod.price * qty for prod, qty in resolved)
-    discount = req.discount or 0
-    grand_total = max(0, subtotal - discount)
+    grand_total = subtotal
 
     if is_qris:
         pay_label = "QRIS Sandbox"
@@ -4295,7 +4233,6 @@ async def pos_direct_checkout(
         payment_method=pay_label,
         total_amount=grand_total,
         subtotal=subtotal,
-        total_discount=discount,
         grand_total=grand_total,
         status=trx_status,
         is_itemized=True,
@@ -4315,9 +4252,6 @@ async def pos_direct_checkout(
             product_name=prod.item_name,
             unit_price=prod.price,
             quantity=qty,
-            discount_type=None,
-            discount_value=0,
-            discount_amount=0,
             subtotal=prod.price * qty
         ))
 
@@ -4408,7 +4342,7 @@ async def pos_void_transaction(
     )
     trx.status = "voided"
     trx.voided_at = datetime.now()
-    trx.void_reason = f"Dibatalkan oleh owner ({current_user.full_name or current_user.telegram_id})"
+    trx.void_reason = f"Dibatalkan oleh pemilik ({current_user.full_name or current_user.telegram_id})"
     db.commit()
     db.close()
     return {
@@ -4433,11 +4367,16 @@ async def pos_restore_transaction(
         db.close()
         raise HTTPException(status_code=400, detail="Transaksi ini sedang aktif (tidak dalam status batal).")
 
-    apply_sale_stock(
-        db, trx,
-        notes="Pemulihan Transaksi Kasir (Stok Kembali Keambil)",
-        created_by=current_user.telegram_id,
-    )
+    try:
+        apply_sale_stock(
+            db, trx,
+            notes="Pemulihan Transaksi Kasir (Stok Kembali Keambil)",
+            created_by=current_user.telegram_id,
+        )
+    except InsufficientStockError as e:
+        db.rollback()
+        db.close()
+        raise HTTPException(status_code=400, detail=str(e))
     trx.status = "completed"
     trx.voided_at = None
     trx.void_reason = None
@@ -4567,7 +4506,8 @@ async def get_pos_online_orders(
                 "status": o.status or "completed",
                 "order_source": order_source,
                 "customer_tg_id": uid if order_source == "customer" and uid > 0 else None,
-                "customer_name": name_map.get(uid) if order_source == "customer" and uid > 0 else None,
+                "customer_name": (o.customer_name or name_map.get(uid)) if order_source == "customer" else None,
+                "notes": o.notes or "",
                 "created_at": o.created_at.strftime("%d/%m/%Y %H:%M") if o.created_at else "-",
                 "items": [{"name": it.product_name, "qty": it.quantity, "price": it.unit_price} for it in items]
             })
@@ -4631,7 +4571,13 @@ async def mini_customer_orders(
         except Exception:
             tg_uid = None
 
-    inv_list = [x.strip() for x in (invoices or "").split(",") if x.strip()][:30]
+    # Tanpa akun Telegram, pesanan hanya bisa dibuka dengan kuncinya: "NOMOR~KUNCI".
+    # Nomor pesanan berurutan, jadi nomornya saja tidak membuktikan apa pun.
+    inv_list = []
+    for part in (invoices or "").split(",")[:30]:
+        inv, _, key = part.strip().partition("~")
+        if inv and key and hmac.compare_digest(key.encode(), order_key(inv).encode()):
+            inv_list.append(inv)
     customer_cond = (
         Transaction.payment_method.ilike("%ambil mandiri%")
         | Transaction.payment_method.ilike("%delivery%")
@@ -4675,6 +4621,8 @@ async def mini_customer_orders(
             inv_no = o.invoice_no or f"INV-{o.id:06d}"
             qris_payment = None
             status_label = STATUS_LABELS.get(st, st)
+            if st == "cancelled" and o.void_reason == UNPAID_REASON:
+                status_label = "Pembayaran Kedaluwarsa"
             if st in ("completed",):
                 pickup_state = "sudah_diambil"
             elif st in ("cancelled", "void", "voided"):
@@ -4725,7 +4673,7 @@ async def mini_customer_orders(
 
 
 @app.post("/api/mini/customer/orders/{invoice_no}/cancel")
-async def mini_customer_cancel_order(invoice_no: str, request: Request, tenant_id: int | None = None):
+async def mini_customer_cancel_order(invoice_no: str, request: Request, tenant_id: int | None = None, key: str = ""):
     """
     Pelanggan membatalkan sendiri pesanan QRIS yang BELUM dibayar.
     Pesanan yang sudah lunas tidak bisa dibatalkan dari sini (perlu pengembalian dana lewat kasir).
@@ -4751,7 +4699,9 @@ async def mini_customer_cancel_order(invoice_no: str, request: Request, tenant_i
 
         owner_uid = int(trx.user_id or 0)
         if owner_uid > 0 and owner_uid != tg_uid:
-            raise HTTPException(status_code=403, detail="Anda tidak berhak membatalkan pesanan milik pengguna lain.")
+            raise HTTPException(status_code=403, detail="Pesanan ini milik pengguna lain.")
+        if owner_uid <= 0 and not hmac.compare_digest(key.encode(), order_key(trx.invoice_no).encode()):
+            raise HTTPException(status_code=403, detail="Pesanan ini milik pengguna lain.")
 
         cur_st = (trx.status or "").lower()
         if cur_st in ("cancelled", "void", "voided"):
@@ -4766,78 +4716,14 @@ async def mini_customer_cancel_order(invoice_no: str, request: Request, tenant_i
         if any((qt.status or "").upper() in QRIS_PAID_STATUSES for qt in qts):
             raise HTTPException(status_code=400, detail="Pembayaran pesanan ini sudah masuk. Hubungi kasir lewat Chat.")
 
+        restore_sale_stock(db, trx, notes="Dibatalkan pembeli", created_by=trx.user_id)
         trx.status = "cancelled"
         trx.voided_at = datetime.now()
         trx.void_reason = "Dibatalkan pelanggan sebelum pembayaran QRIS"
         for qt in qts:
-            qt.status = "CANCELLED"
-            qt.staff_notify_payload = None
+            qt.status = "CANCELLED"  # notif kasir tetap disimpan: dipakai kalau uangnya ternyata masuk
         db.commit()
         return {"success": True, "status": "cancelled", "status_label": "Dibatalkan", "message": "Pesanan berhasil dibatalkan."}
-    finally:
-        db.close()
-
-
-@app.post("/api/mini/customer/orders/{invoice_no}/confirm-pickup")
-async def mini_customer_confirm_pickup(invoice_no: str, request: Request, tenant_id: int | None = None):
-    """Pelanggan mengonfirmasi sendiri bahwa pesanan sudah diambil di toko (memotong stok 1x secara idempoten)."""
-    init_data = request.headers.get("X-Telegram-Init-Data") or request.query_params.get("init_data", "")
-    tg_uid = None
-    if init_data and "hash=" in init_data:
-        try:
-            tg_user = validate_telegram_init_data(init_data)
-            if tg_user and tg_user.get("id"):
-                tg_uid = int(tg_user["id"])
-        except Exception:
-            tg_uid = None
-
-    db = SessionLocal()
-    try:
-        q = db.query(Transaction).filter(Transaction.invoice_no == invoice_no.strip())
-        if tenant_id:
-            q = q.filter(Transaction.tenant_id == tenant_id)
-        trx = q.first()
-        if not trx:
-            raise HTTPException(status_code=404, detail="Pesanan tidak ditemukan.")
-
-        if not is_online_order(trx.payment_method):
-            raise HTTPException(status_code=403, detail="Transaksi ini bukan pesanan pelanggan.")
-
-        # Jika dibuka dari Telegram Mini App, pastikan pesanan milik user (atau pesanan lokal tanpa user_id)
-        if tg_uid and trx.user_id and int(trx.user_id) > 0 and int(trx.user_id) != tg_uid:
-            raise HTTPException(status_code=403, detail="Anda tidak berhak mengonfirmasi pesanan milik pengguna lain.")
-
-        cur_st = (trx.status or "").lower()
-        if cur_st in ("cancelled", "void", "voided"):
-            raise HTTPException(status_code=400, detail="Pesanan ini sudah dibatalkan.")
-        if cur_st == "pending" and "QRIS" in (trx.payment_method or "").upper():
-            raise HTTPException(status_code=400, detail="Pesanan ini belum dibayar. Selesaikan pembayaran QRIS terlebih dahulu.")
-
-        if cur_st == "completed":
-            return {
-                "success": True,
-                "already_completed": True,
-                "status": "completed",
-                "status_label": "Sudah Diambil",
-                "message": "Pesanan ini memang sudah berstatus Sudah Diambil.",
-            }
-
-        apply_sale_stock(
-            db,
-            trx,
-            notes=f"Konfirmasi Pengambilan oleh Pelanggan ({trx.invoice_no})",
-            created_by=tg_uid or 0,
-            strict=False,
-        )
-        trx.status = "completed"
-        db.commit()
-        return {
-            "success": True,
-            "already_completed": False,
-            "status": "completed",
-            "status_label": "Sudah Diambil",
-            "message": "Terima kasih! Pesanan dikonfirmasi sudah diambil.",
-        }
     finally:
         db.close()
 
@@ -4872,7 +4758,7 @@ async def update_pos_order_status(
         )
         logger.info(f"Pesanan #{trx_id} dibatalkan oleh {current_user.telegram_id} ({current_user.role}). Stok diretur: {restored}")
     elif new_status == "completed" and old_status != "completed":
-        # Pelanggan datang mengambil barang & dikonfirmasi kasir -> potong stok sekarang (idempoten)
+        # Stok sudah ditahan sejak pesanan dibuat; pesanan lama yang belum, dipotong sekarang (idempoten)
         stock_deducted = apply_sale_stock(
             db, trx,
             notes=f"Konfirmasi Pengambilan Pesanan #{trx.id} oleh {current_user.role}",
@@ -4880,10 +4766,10 @@ async def update_pos_order_status(
             strict=False,
         )
         logger.info(f"Pesanan #{trx_id} dikonfirmasi diambil oleh {current_user.telegram_id}. Stok dipotong: {stock_deducted}")
-    elif old_status == "cancelled" and new_status == "completed":
+    elif old_status == "cancelled" and new_status in ("diproses", "siap_diambil"):
         stock_deducted = apply_sale_stock(
             db, trx,
-            notes=f"Reaktivasi & Pengambilan Pesanan #{trx.id} oleh {current_user.role}",
+            notes=f"Pesanan #{trx.id} diaktifkan lagi oleh {current_user.role}",
             created_by=current_user.telegram_id,
             strict=False,
         )
@@ -4893,11 +4779,11 @@ async def update_pos_order_status(
 
     # Kirim notifikasi bot Telegram ke pembeli jika status berubah
     status_label = {
-        "siap_diambil": "🛍️ *PESANAN ANDA SUDAH SIAP DIAMBIL!*\n\nSilakan datang ke toko untuk mengambil pesanan Anda.",
-        "completed": "✅ *PESANAN SUDAH DIAMBIL!*\n\nTerima kasih telah berbelanja di Toko Ciamis.",
-        "diproses": "⏳ *PESANAN SEDANG DISIAPKAN* oleh kasir toko.",
-        "cancelled": "❌ *PESANAN DIBATALKAN* oleh pihak toko."
-    }.get(new_status, f"Status pesanan Anda kini: *{new_status}*")
+        "siap_diambil": "🛍️ *Pesananmu siap diambil!*\n\nDatang ke toko dan sebutkan kode ambilmu.",
+        "completed": "✅ *Pesanan sudah diambil*\n\nTerima kasih sudah berbelanja!",
+        "diproses": "⏳ *Pesananmu sedang disiapkan* kasir.",
+        "cancelled": "❌ *Pesananmu dibatalkan* oleh toko."
+    }.get(new_status, f"Status pesananmu sekarang: *{new_status}*")
 
     if BOT_TOKEN and trx.user_id:
         try:
@@ -4906,7 +4792,7 @@ async def update_pos_order_status(
                     f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
                     json={
                         "chat_id": trx.user_id,
-                        "text": f"📢 *UPDATE PESANAN `{trx.invoice_no}`*\n\n{status_label}",
+                        "text": f"{status_label}\n\n`{trx.invoice_no}`",
                         "parse_mode": "Markdown"
                     }
                 )
@@ -6091,7 +5977,7 @@ def _consignment_ledger(db, tid: int) -> dict[str, dict]:
 @app.get("/api/mini/consignment-report")
 async def mini_consignment_report(
     tenant_id: int | None = None,
-    current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
+    current_user: AuthUser = Depends(require_roles(["owner"]))
 ):
     """Ringkasan barang titipan: omzet, kewajiban setor, setoran, dan sisa utang per penitip."""
     tid = tenant_id or current_user.tenant_id or 1
@@ -6125,7 +6011,7 @@ async def mini_consignment_report(
 async def mini_consignment_supplier_detail(
     supplier_name: str,
     tenant_id: int | None = None,
-    current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
+    current_user: AuthUser = Depends(require_roles(["owner"]))
 ):
     """Rincian 1 penitip: produk, setoran, serta riwayat barang masuk/terjual."""
     tid = tenant_id or current_user.tenant_id or 1
@@ -6213,7 +6099,7 @@ class ConsignmentPaymentRequest(BaseModel):
 @app.post("/api/mini/consignment-payment")
 async def mini_consignment_payment(
     req: ConsignmentPaymentRequest,
-    current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
+    current_user: AuthUser = Depends(require_roles(["owner"]))
 ):
     """Catat uang yang sudah diserahkan ke penitip (boleh sebagian)."""
     tid = req.tenant_id or current_user.tenant_id or 1
@@ -6795,6 +6681,12 @@ def _old_page_redirect(tab: str):
 
 for _page, _tab in _OLD_STAFF_PAGES.items():
     app.add_api_route(f"/miniapp/{_page}.html", _old_page_redirect(_tab), methods=["GET"], include_in_schema=False)
+
+
+@app.get("/miniapp/pesanan_saya.html", include_in_schema=False)
+async def _old_my_orders_page():
+    return RedirectResponse(url="/miniapp/index.html?view=history")
+
 
 _miniapp_dir = os.path.join(_base_dir, "miniapp")
 if os.path.isdir(_miniapp_dir):

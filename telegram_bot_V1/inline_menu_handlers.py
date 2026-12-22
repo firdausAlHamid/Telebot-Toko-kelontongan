@@ -10,6 +10,7 @@ from __future__ import annotations
 import html
 import logging
 import time
+from urllib.parse import quote
 
 from sqlalchemy import desc
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update, WebAppInfo
@@ -23,7 +24,6 @@ from auth import (
     has_real_owner,
     is_kasir,
     is_owner,
-    register_customer,
 )
 from database import (
     ChatRelayMessage,
@@ -38,7 +38,6 @@ from database import (
 import daily_report
 from menu_helpers import (
     build_main_menu_keyboard,
-    build_onboarding_keyboard,
     get_miniapp_urls,
     resolve_tid,
     show_main_menu,
@@ -107,9 +106,11 @@ async def _show_tg_quick_orders(query, user_id: int):
                 item_str += f" (+{len(items) - 3} lainnya)"
             inv = o.invoice_no or f"INV-{o.id:06d}"
             code = compute_pickup_code(inv, o.tenant_id)
+            who = f"👤 {html.escape(o.customer_name)}\n" if o.customer_name else ""
+            note = f"\n📝 {html.escape(o.notes)}" if o.notes else ""
             cards.append(
-                f"<b>{html.escape(item_str or '-')}</b>\n"
-                f"{_rp(o.grand_total)} · Kode <code>{code}</code>\n"
+                f"<b>{html.escape(item_str or '-')}</b>\n{who}"
+                f"{_rp(o.grand_total)} · Kode <code>{code}</code>{note}\n"
                 f"<i>{html.escape(inv)}</i>"
             )
             row = [InlineKeyboardButton(f"✅ Sudah Diambil {code}", callback_data=f"tg_order_set_{o.id}_completed")]
@@ -163,7 +164,7 @@ async def _show_tg_quick_chats(query, user_id: int):
             db.query(ChatRelayMessage)
             .filter(ChatRelayMessage.tenant_id == tid)
             .order_by(desc(ChatRelayMessage.id))
-            .limit(80)
+            .limit(300)
             .all()
         )
         threads: dict[int, dict] = {}
@@ -179,7 +180,10 @@ async def _show_tg_quick_chats(query, user_id: int):
             if not threads[cid]["name"].strip() and m.customer_name:
                 threads[cid]["name"] = m.customer_name
             if m.sender_role == "customer" and not m.is_read:
-                threads[cid]["unread"] += 1
+                prev = threads[cid].get("seen")  # satu pesan tersimpan sekali per staf, hitung sekali saja
+                if not (prev and prev[0] == m.message_text and abs((prev[1] - m.created_at).total_seconds()) <= 5):
+                    threads[cid]["unread"] += 1
+                threads[cid]["seen"] = (m.message_text, m.created_at)
         thread_list = list(threads.values())[:5]
     finally:
         db.close()
@@ -272,9 +276,9 @@ async def _show_store_status(query, user_id: int):
             else InlineKeyboardButton("🔓 Buka Toko", callback_data="tg_store_open")
         ])
     elif pend:
-        text += f"\n\n⏳ Permintaan <b>{pend[1]}</b> toko sedang menunggu keputusan owner."
+        text += f"\n\n⏳ Permintaan <b>{pend[1]}</b> toko sedang menunggu keputusan pemilik."
     else:
-        text += "\n\nPerubahan perlu disetujui owner."
+        text += "\n\nPerubahan perlu disetujui pemilik."
         rows.append([
             InlineKeyboardButton("🔒 Minta Tutup Toko", callback_data="tg_store_req_Tutup") if is_open
             else InlineKeyboardButton("🔓 Minta Buka Toko", callback_data="tg_store_req_Buka")
@@ -285,7 +289,7 @@ async def _show_store_status(query, user_id: int):
 
 async def _change_store(user_id: int, status: str, reason: str) -> None:
     tid = resolve_tid(user_id)
-    apply_store_status(tid, status, reason[:255], "Buka" if status == "Buka" else "TUTUP SEMENTARA", 3)
+    apply_store_status(tid, status, reason[:255])
     await resolve_pending_store_requests(tid, status, user_id, reason[:255])
 
 
@@ -296,7 +300,7 @@ async def _handle_store_callback(query, context, user_id: int, data: str) -> Non
             await create_store_request(
                 resolve_tid(user_id), user_id, query.from_user.full_name, data[len("tg_store_req_"):],
             )
-            await query.answer("Permintaan dikirim ke owner")
+            await query.answer("Permintaan dikirim ke pemilik")
         except StoreStatusError as exc:
             await query.answer(str(exc), show_alert=True)
         await _show_store_status(query, user_id)
@@ -304,7 +308,7 @@ async def _handle_store_callback(query, context, user_id: int, data: str) -> Non
 
     if data in ("tg_store_open", "tg_store_close") or data.startswith("tg_store_reason_"):
         if not owner:
-            await query.answer("Hanya owner yang bisa membuka atau menutup toko.", show_alert=True)
+            await query.answer("Hanya pemilik yang bisa membuka atau menutup toko.", show_alert=True)
             return
         if data == "tg_store_open":
             await query.answer("Toko dibuka")
@@ -400,7 +404,7 @@ async def _show_report_settings(query, tid: int, new_message: bool = False):
 
 async def _handle_report_callback(query, user_id: int, data: str) -> None:
     if not is_owner(user_id):
-        await query.answer("Hanya owner yang bisa mengatur laporan otomatis.", show_alert=True)
+        await query.answer("Hanya pemilik yang bisa mengatur laporan otomatis.", show_alert=True)
         return
     tid = resolve_tid(user_id)
     action = data[len("tg_report_"):]
@@ -509,7 +513,7 @@ async def handle_inline_menu_callback(update: Update, context: ContextTypes.DEFA
     context.user_data.pop("awaiting_close_reason", None)
 
     if data.startswith("tg_") and not is_kasir(user_id):
-        await query.answer("Menu ini khusus kasir atau owner.", show_alert=True)
+        await query.answer("Menu ini khusus kasir atau pemilik toko.", show_alert=True)
         return
 
     if data in ("tg_quick_summary", "tg_miniweb_menu"):  # tombol dari pesan lama
@@ -533,98 +537,66 @@ async def handle_inline_menu_callback(update: Update, context: ContextTypes.DEFA
 
     if data == "tg_gen_kasir_token":
         if not is_owner(user_id):
-            await query.answer("Hanya Pemilik Toko (Owner) yang dapat membuat token kasir.", show_alert=True)
+            await query.answer("Hanya pemilik toko yang bisa mengundang kasir.", show_alert=True)
             return
         await query.answer()
         ok, token = generate_kasir_token(user_id)
+        rows = [[InlineKeyboardButton("🔄 Buat Undangan Lain", callback_data="tg_gen_kasir_token")]]
         if ok:
+            link = f"https://t.me/{context.bot.username}?start={token}"
+            invite = "Kamu diundang jadi kasir. Buka tautan ini di Telegram, lalu tekan Start:"
             text = (
                 "👥 <b>Undang Kasir</b>\n\n"
-                f"<code>{html.escape(token)}</code>\n\n"
-                "Ketuk kode untuk menyalin, lalu kirim ke calon kasir. "
-                "Kasir membuka bot ini dan mengirim kodenya di chat.\n\n"
-                "<i>Kode berlaku 48 jam dan hanya untuk satu orang.</i>"
+                f"{html.escape(link)}\n\n"
+                "Kirim tautan ini ke calon kasir. Setelah menekan Start, akunnya langsung aktif.\n"
+                f"Kode undangan: <code>{html.escape(token)}</code>\n\n"
+                "<i>Berlaku 48 jam dan hanya untuk satu orang.</i>"
             )
+            rows.insert(0, [InlineKeyboardButton(
+                "📤 Kirim ke Kasir", url=f"https://t.me/share/url?url={quote(link, safe='')}&text={quote(invite)}",
+            )])
         else:
             text = f"❌ {html.escape(token)}"
-        await _edit(query, text, [
-            [InlineKeyboardButton("🔄 Buat Kode Lain", callback_data="tg_gen_kasir_token")],
-            _back_row("👥 Kelola Kasir", get_miniapp_urls()["kasir"]),
-        ])
+        rows.append(_back_row("👥 Kelola Kasir", get_miniapp_urls()["kasir"]))
+        await _edit(query, text, rows)
         return
 
-    if data == "onboard_menu":
-        await query.answer()
+    # onboard_customer/onboard_menu/onboard_kasir/onboard_owner: tombol dari pesan lama
+    if data in ("onboard_customer", "onboard_menu"):
         context.user_data.pop("awaiting_new_store_name", None)
-        await query.edit_message_text(
-            f"👋 Halo, *{html.escape(update.effective_user.first_name or 'Pengguna')}*!\n\n"
-            f"Pilih peran Anda terlebih dahulu:",
-            parse_mode="Markdown",
-            reply_markup=build_onboarding_keyboard(),
-        )
-        return
-
-    if data == "onboard_customer":
-        await query.answer()
-        context.user_data.pop("awaiting_new_store_name", None)
-        tg_u = update.effective_user
-        register_customer(user_id, tg_u.username, tg_u.full_name)
         await show_main_menu(update, context)
         return
 
-    if data == "onboard_kasir":
-        await query.answer()
-        context.user_data.pop("awaiting_new_store_name", None)
-        await query.edit_message_text(
-            "🔑 *Aktivasi Akses Kasir / Staf*\n\n"
-            "Minta kode token (`POS-KASIR-XXXX` atau `POS-OWNER-XXXX`) dari Pemilik Toko (Owner), "
-            "lalu kirim/paste kode token tersebut langsung di chat ini.\n\n"
-            "⚠️ _Sebelum token valid dimasukkan, Anda tidak dapat membuka menu Kasir._",
-            parse_mode="Markdown",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Kembali Pilih Peran", callback_data="onboard_menu")]]),
-        )
-        return
-
-    if data == "onboard_owner":
+    if data in ("onboard_staff", "onboard_kasir", "onboard_owner"):
         await query.answer()
         context.user_data.pop("awaiting_new_store_name", None)
         rows = []
         if not has_real_owner():
-            rows.append([InlineKeyboardButton("👑 Aktifkan sebagai Owner Toko Ini", callback_data="onboard_claim_owner")])
-        rows.append([InlineKeyboardButton("🏪 Buat Toko Baru (Daftar Owner Baru)", callback_data="onboard_new_store")])
-        rows.append([InlineKeyboardButton("🔑 Saya Punya Token POS-OWNER", callback_data="onboard_kasir")])
-        rows.append([InlineKeyboardButton("⬅️ Kembali Pilih Peran", callback_data="onboard_menu")])
-
-        note = (
-            "Sistem belum memiliki Owner terdaftar — Anda dapat langsung mengaktifkan akun Anda sebagai Owner toko ini atau membuat toko baru."
-            if not has_real_owner()
-            else "Toko utama sudah memiliki Owner. Anda dapat membuat toko baru milik Anda sendiri atau memasukkan token `POS-OWNER-XXXX`."
-        )
-        await query.edit_message_text(
-            f"👑 *Pendaftaran Pemilik Toko (Owner)*\n\n{note}",
-            parse_mode="Markdown",
-            reply_markup=InlineKeyboardMarkup(rows),
-        )
+            rows.append([InlineKeyboardButton("👑 Jadi pemilik toko ini", callback_data="onboard_claim_owner")])
+        rows.append([InlineKeyboardButton("🏪 Daftarkan toko baru", callback_data="onboard_new_store")])
+        rows.append(_back_row())
+        await _edit(query, (
+            "🔑 <b>Kasir atau pemilik toko</b>\n\n"
+            "<b>Kasir</b>: buka tautan undangan dari pemilik toko, atau kirim kode undangannya di chat ini.\n\n"
+            "<b>Pemilik</b>: daftarkan tokomu, atau kirim kode yang kamu dapat dari halaman pendaftaran."
+        ), rows)
         return
 
     if data == "onboard_claim_owner":
         await query.answer()
         tg_u = update.effective_user
         ok, msg = claim_initial_owner(user_id, tg_u.username, tg_u.full_name)
-        kb = build_main_menu_keyboard(user_id) if ok else InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Kembali", callback_data="onboard_owner")]])
+        kb = build_main_menu_keyboard(user_id) if ok else InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Kembali", callback_data="onboard_staff")]])
         await query.edit_message_text(msg, parse_mode="Markdown", reply_markup=kb)
         return
 
     if data == "onboard_new_store":
         await query.answer()
         context.user_data["awaiting_new_store_name"] = True
-        await query.edit_message_text(
-            "🏪 *Buat Toko Baru (Daftar sebagai Owner)*\n\n"
-            "Ketik nama toko Anda sekarang di chat ini (contoh: `Toko Berkah`).\n"
-            "Kirim /cancel jika ingin membatalkan.",
-            parse_mode="Markdown",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Batal", callback_data="onboard_menu")]]),
-        )
+        await _edit(query, (
+            "🏪 <b>Daftarkan toko baru</b>\n\n"
+            "Ketik nama tokomu di chat ini, misalnya <i>Toko Berkah</i>."
+        ), [[InlineKeyboardButton("⬅️ Batal", callback_data="onboard_staff")]])
         return
 
     if data == "tg_toggle_store" or data.startswith("tg_store_"):

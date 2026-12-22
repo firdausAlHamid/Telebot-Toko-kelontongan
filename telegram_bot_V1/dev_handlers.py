@@ -16,7 +16,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, CommandHandler, CallbackQueryHandler
 
 from config import DEV_TELEGRAM_IDS
-from database import SessionLocal, BotUser, Tenant, Product, CartItem
+from database import SessionLocal, BotUser, Tenant, Product
 from menu_helpers import build_main_menu_keyboard
 
 logger = logging.getLogger(__name__)
@@ -109,7 +109,6 @@ async def devrole_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if data == "dev_reset":
         if user:
             user.is_active = False
-        db.query(CartItem).filter(CartItem.user_id == user_id).delete()
         db.commit()
         db.close()
         context.user_data.clear()
@@ -117,7 +116,7 @@ async def devrole_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(
             "🚪 Akun di-reset → sekarang kamu *user baru*.\n\n"
             "Buat ngetes:\n"
-            "• Ketik /start → muncul halaman pendaftaran\n"
+            "• Ketik /start → langsung masuk menu belanja\n"
             "• Paste token `POS-KASIR-...` / `POS-OWNER-...`\n"
             f"• Atau buka link customer: `t.me/{bot_username}?start=toko_1`\n\n"
             "Balik lagi kapan aja pakai /devrole",
@@ -147,8 +146,6 @@ async def devrole_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if role == "owner":
             tenant.owner_id = user_id
 
-        # Keranjang lama bisa berisi produk toko lain → buang
-        db.query(CartItem).filter(CartItem.user_id == user_id).delete()
         db.commit()
         store_name = tenant.store_name
         db.close()

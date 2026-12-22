@@ -15,8 +15,11 @@ Registration Flow:
 There is no in-bot registration. The bot only VALIDATES tokens.
 """
 
-import re
+import hashlib
+import hmac
 import logging
+import os
+import re
 import secrets
 from datetime import datetime, timedelta
 
@@ -75,16 +78,12 @@ PERMISSIONS = {
     "consign:manage": ["owner"],
     "product:manage": ["owner"],
     "product:view": ["owner", "kasir", "customer"],
-    "promo:manage": ["owner"],
-    "promo:view": ["owner", "kasir", "customer"],
     "schedule:manage": ["owner"],
     "schedule:view": ["owner", "kasir", "customer"],
     "trx:void": ["owner"],
     "report:view_tenant": ["owner"],
-    "report:view_shift": ["owner", "kasir"],
     "history:view_tenant": ["owner"],
     "history:view_self": ["owner", "kasir"],
-    "voice:manage": ["owner"],
     "panel:manage": ["owner"],
 }
 
@@ -105,7 +104,7 @@ def require(permission: str):
         async def wrapper(update: Update, context, *args, **kwargs):
             user_id = update.effective_user.id
             if not can(user_id, permission):
-                text = "⛔ Akses ditolak. Anda tidak memiliki izin."
+                text = "⛔ Menu ini bukan untuk akunmu."
                 if update.callback_query:
                     await update.callback_query.answer(text, show_alert=True)
                 elif update.message:
@@ -157,7 +156,7 @@ def register_customer(
     try:
         existing = db.query(BotUser).filter(BotUser.telegram_id == telegram_id).first()
         if existing and existing.is_active and existing.role in ("owner", "kasir"):
-            return True, f"Akun Anda aktif sebagai {existing.role}."
+            return True, f"Akunmu aktif sebagai {existing.role}."
         tid = tenant_id or _default_tenant_id(db)
         if existing:
             existing.role = "customer"
@@ -180,6 +179,19 @@ def register_customer(
         db.close()
 
 
+def ensure_customer(telegram_id: int, username: str | None = None, full_name: str | None = None) -> bool:
+    """Daftarkan pengguna baru sebagai pembeli. True bila akunnya baru dibuat.
+
+    Mantan staf dibiarkan apa adanya supaya pemilik masih bisa mengaktifkannya lagi.
+    """
+    db = SessionLocal()
+    known = db.query(BotUser.id).filter(BotUser.telegram_id == telegram_id).first() is not None
+    db.close()
+    if not known:
+        register_customer(telegram_id, username, full_name)
+    return not known
+
+
 def claim_initial_owner(
     telegram_id: int,
     username: str | None = None,
@@ -188,7 +200,7 @@ def claim_initial_owner(
 ) -> tuple[bool, str]:
     """Allow the very first real user to become Owner ONLY when no real Owner exists yet."""
     if has_real_owner():
-        return False, "❌ Sistem sudah memiliki Pemilik Toko (Owner) terdaftar. Gunakan token atau buat toko baru."
+        return False, "❌ Toko ini sudah punya pemilik. Pakai kode dari pemilik, atau daftarkan toko baru."
 
     db = SessionLocal()
     try:
@@ -197,7 +209,7 @@ def claim_initial_owner(
             t = db.query(Tenant).filter(Tenant.is_active == True, Tenant.id == 2).first() or db.query(Tenant).filter(Tenant.is_active == True).order_by(Tenant.id).first()  # noqa: E712
             tid = t.id if t else 2
         tenant = db.query(Tenant).filter(Tenant.id == tid).first()
-        store_name = tenant.store_name if tenant else "Toko Kelontong"
+        store_name = tenant.store_name if tenant else "Toko Ciamis"
         if tenant:
             tenant.owner_id = telegram_id
 
@@ -220,7 +232,7 @@ def claim_initial_owner(
                 token_validated_at=datetime.now(),
             ))
         db.commit()
-        return True, f"✅ Selamat! Anda sekarang terdaftar sebagai *Owner* untuk toko *{store_name}*."
+        return True, f"✅ Selamat! Kamu sekarang pemilik toko *{store_name}*."
     finally:
         db.close()
 
@@ -234,7 +246,7 @@ def register_new_store_owner(
     """Create a brand-new Tenant store and activate the Telegram user as its Owner."""
     clean_store = (store_name or "").strip()
     if len(clean_store) < 3:
-        return False, "❌ Nama toko minimal 3 huruf. Coba ketik ulang nama toko Anda.", None
+        return False, "❌ Nama toko minimal 3 huruf. Coba ketik ulang nama tokomu.", None
 
     db = SessionLocal()
     try:
@@ -244,7 +256,7 @@ def register_new_store_owner(
             BotUser.role.in_(["owner", "kasir"]),
         ).first()
         if existing_staff:
-            return False, "❌ Akun Anda sudah terdaftar sebagai Staf/Owner.", existing_staff.tenant_id
+            return False, "❌ Akunmu sudah terdaftar sebagai staf atau pemilik toko.", existing_staff.tenant_id
 
         dup = db.query(Tenant).filter(Tenant.store_name.ilike(clean_store)).first()
         if dup:
@@ -283,7 +295,7 @@ def register_new_store_owner(
                 token_validated_at=datetime.now(),
             ))
         db.commit()
-        return True, f"🎉 Toko *{clean_store}* berhasil dibuat! Anda sekarang terdaftar sebagai *Owner*.", new_t.id
+        return True, f"🎉 Toko *{clean_store}* berhasil dibuat! Kamu sekarang terdaftar sebagai *Pemilik Toko*.", new_t.id
     finally:
         db.close()
 
@@ -360,8 +372,8 @@ def validate_and_activate_token(
     if token_str.strip().lower().startswith("toko_"):
         if existing and existing.is_active and existing.role in ("owner", "kasir"):
             db.close()
-            role_label = "Pemilik Toko (Owner)" if existing.role == "owner" else "Kasir"
-            return False, f"Akun kamu sudah aktif sebagai *{role_label}*. Tidak perlu input token lagi."
+            role_label = "Pemilik Toko" if existing.role == "owner" else "Kasir"
+            return False, f"Akun kamu sudah aktif sebagai *{role_label}*. Tidak perlu kode undangan lagi."
         tenant_id_str = token_str.strip().lower().split("_")[1]
         try:
             tenant_id = int(tenant_id_str)
@@ -387,7 +399,7 @@ def validate_and_activate_token(
                 db.add(new_user)
             db.commit()
             db.close()
-            return True, f"✅ Berhasil masuk sebagai Customer di {tenant.store_name}!"
+            return True, f"✅ Selamat datang di {tenant.store_name}!"
         except ValueError:
             pass
 
@@ -398,25 +410,25 @@ def validate_and_activate_token(
 
     if not token:
         db.close()
-        return False, "❌ Token tidak ditemukan. Pastikan kamu menyalin token dengan benar."
+        return False, "❌ Kode tidak ditemukan. Pastikan kamu menyalinnya dengan benar."
 
     if token.is_used:
         db.close()
-        return False, "❌ Token ini sudah pernah digunakan sebelumnya."
+        return False, "❌ Undangan ini sudah dipakai."
 
     if datetime.now() > token.expires_at:
         db.close()
-        return False, "❌ Token sudah kadaluarsa. Minta token baru dari website atau owner kamu."
+        return False, "❌ Undangan sudah kedaluwarsa. Minta yang baru ke pemilik toko."
 
     # Guard against redundant token activation; allow active Kasir to promote via POS-OWNER token
     if existing and existing.is_active:
         if token.role == "kasir" and existing.role in ("owner", "kasir"):
             db.close()
-            role_label = "Pemilik Toko (Owner)" if existing.role == "owner" else "Kasir"
-            return False, f"Akun kamu sudah aktif sebagai *{role_label}*. Tidak perlu input token lagi."
+            role_label = "Pemilik Toko" if existing.role == "owner" else "Kasir"
+            return False, f"Akun kamu sudah aktif sebagai *{role_label}*. Tidak perlu kode undangan lagi."
         if token.role == "owner" and existing.role == "owner" and existing.tenant_id == token.tenant_id:
             db.close()
-            return False, "Akun kamu sudah aktif sebagai *Pemilik Toko (Owner)*."
+            return False, "Akun kamu sudah aktif sebagai *Pemilik Toko*."
 
     # For kasir tokens, verify the tenant still exists and is active
     if token.role == "kasir" and token.tenant_id:
@@ -426,7 +438,7 @@ def validate_and_activate_token(
         ).first()
         if not tenant:
             db.close()
-            return False, "❌ Toko yang terkait dengan token ini sudah tidak aktif."
+            return False, "❌ Toko dari undangan ini sudah tidak aktif."
 
     # Activate the user
     if existing:
@@ -474,7 +486,7 @@ def validate_and_activate_token(
 
     db.close()
 
-    role_label = "Pemilik Toko (Owner)" if token.role == "owner" else "Kasir"
+    role_label = "Pemilik Toko" if token.role == "owner" else "Kasir"
     # Simbol Markdown di nama toko bisa membuat pesannya gagal terkirim
     safe_name = re.sub(r"[_*`\[\]]", " ", store_name or "").strip()
     store_info = f" di toko *{safe_name}*" if safe_name else ""
@@ -517,7 +529,7 @@ def generate_kasir_token(owner_telegram_id: int) -> tuple[bool, str]:
             db.refresh(owner)
         else:
             db.close()
-            return False, "Akun owner atau tenant tidak ditemukan."
+            return False, "Akun pemilik toko tidak ditemukan."
 
     token_str = "POS-KASIR-" + secrets.token_hex(4).upper()
     expires = datetime.now() + timedelta(hours=48)
@@ -537,82 +549,22 @@ def generate_kasir_token(owner_telegram_id: int) -> tuple[bool, str]:
     return True, token_str
 
 
-# ==============================================================================
-# USER MANAGEMENT
-# ==============================================================================
-
-def deactivate_user(target_telegram_id: int, owner_telegram_id: int) -> tuple[bool, str]:
-    """Soft-deactivate a user (is_active = False), ensuring they belong to the owner's tenant."""
-    db = SessionLocal()
-    owner = db.query(BotUser).filter(BotUser.telegram_id == owner_telegram_id, BotUser.role == "owner").first()
-    if not owner:
-        db.close()
-        return False, "Anda bukan owner."
-
-    user = db.query(BotUser).filter(BotUser.telegram_id == target_telegram_id).first()
-
-    if not user:
-        db.close()
-        return False, "User tidak ditemukan."
-        
-    if user.tenant_id != owner.tenant_id:
-        db.close()
-        return False, "User ini bukan kasir di toko Anda."
-
-    if user.role == "owner":
-        db.close()
-        return False, "Owner tidak bisa dinonaktifkan melalui bot. Hubungi admin sistem."
-
-    user.is_active = False
-    db.commit()
-    db.close()
-
-    logger.info(f"User deactivated: telegram_id={target_telegram_id}")
-    return True, "User berhasil dinonaktifkan."
-
-
-def list_kasir_for_owner(owner_telegram_id: int) -> list[dict]:
-    """List all active kasir belonging to the same tenant as the owner."""
-    db = SessionLocal()
-    owner = db.query(BotUser).filter(BotUser.telegram_id == owner_telegram_id).first()
-
-    if not owner or not owner.tenant_id:
-        db.close()
-        return []
-
-    kasirs = (
-        db.query(BotUser)
-        .filter(
-            BotUser.tenant_id == owner.tenant_id,
-            BotUser.role == "kasir",
-            BotUser.is_active == True,
-        )
-        .all()
-    )
-    db.close()
-
-    return [
-        {
-            "telegram_id":       k.telegram_id,
-            "telegram_username": k.telegram_username,
-            "full_name":         k.full_name,
-            "created_at":        k.created_at,
-        }
-        for k in kasirs
-    ]
-
-
-def compute_pickup_code(invoice_no: str, tenant_id: int | None = None) -> str:
-    """Return a deterministic 6-digit pickup/payment proof code bound to invoice and tenant."""
-    import hashlib
-    import hmac
+def _order_hmac(message: str) -> str:
     try:
         from config import API_SECRET_KEY, BOT_TOKEN
     except ImportError:
         API_SECRET_KEY = os.getenv("API_SECRET_KEY", "")
         BOT_TOKEN = os.getenv("BOT_TOKEN", "")
     secret = (API_SECRET_KEY or BOT_TOKEN or "pos-kelontong-pickup-secret").encode("utf-8")
-    msg = f"{tenant_id or 0}:{(invoice_no or '').strip().upper()}".encode("utf-8")
-    digest = hmac.new(secret, msg, hashlib.sha256).hexdigest()
-    num = (int(digest[:8], 16) % 900000) + 100000
-    return str(num)
+    return hmac.new(secret, message.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def compute_pickup_code(invoice_no: str, tenant_id: int | None = None) -> str:
+    """Return a deterministic 6-digit pickup code bound to invoice and tenant."""
+    digest = _order_hmac(f"{tenant_id or 0}:{(invoice_no or '').strip().upper()}")
+    return str((int(digest[:8], 16) % 900000) + 100000)
+
+
+def order_key(invoice_no: str) -> str:
+    """Bukti kepemilikan pesanan untuk pembeli tanpa akun Telegram (disimpan di browsernya)."""
+    return _order_hmac(f"order-key:{(invoice_no or '').strip().upper()}")[:24]

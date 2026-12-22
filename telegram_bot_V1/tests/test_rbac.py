@@ -35,25 +35,19 @@ class TestRBAC(unittest.TestCase):
         # Owner should have everything in PERMISSIONS that includes "owner"
         self.assertTrue(can(1, "trx:create"))
         self.assertTrue(can(1, "product:manage"))
-        self.assertTrue(can(1, "promo:manage"))
         self.assertTrue(can(1, "report:view_tenant"))
 
     def test_kasir_permissions(self):
         self.assertTrue(can(2, "trx:create"))
         self.assertFalse(can(2, "product:manage"))
-        self.assertFalse(can(2, "promo:manage"))
-        self.assertTrue(can(2, "promo:view"))
 
     def test_customer_permissions(self):
         self.assertFalse(can(3, "trx:create"))
         self.assertFalse(can(3, "product:manage"))
-        self.assertFalse(can(3, "promo:manage"))
-        self.assertTrue(can(3, "promo:view"))
         self.assertTrue(can(3, "product:view"))
 
     def test_unknown_user(self):
         self.assertFalse(can(999, "trx:create"))
-        self.assertFalse(can(999, "promo:view"))
 
 if __name__ == '__main__':
     unittest.main()

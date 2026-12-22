@@ -156,7 +156,7 @@ class TenantGuard:
             raise Denied(401, "Sesi sudah habis. Tutup Mini App ini, lalu buka lagi dari bot.")
         tenant = await run_in_threadpool(_staff_tenant, int(tg_user["id"]), self.super_owner_id)
         if tenant is None:
-            raise Denied(401, "Akun Telegram Anda belum terdaftar sebagai Kasir atau Pemilik Toko.")
+            raise Denied(401, "Akun Telegram kamu belum terdaftar sebagai Kasir atau Pemilik Toko.")
         allowed = allowed_tenants(tenant)
         pinned = None if is_main_store(tenant) else tenant
         if pinned and path == "/api/mini/simulation":

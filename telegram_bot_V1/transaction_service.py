@@ -4,8 +4,8 @@ Separated from Telegram handlers following Single Responsibility Principle.
 """
 
 import logging
-from datetime import datetime, timedelta, date
-from sqlalchemy import func, desc, case, extract
+from datetime import datetime
+from sqlalchemy import func, desc
 from database import SessionLocal, Transaction, TransactionItem, Product, StockMovement, QrisTransaction, NO_SUPPLIER_NAME
 
 logger = logging.getLogger(__name__)
@@ -75,8 +75,7 @@ MAX_PRODUCT_STOCK = 99999
 # Batas wajar jumlah yang diinput dalam SATU kali input (OCR / batch / excel / barang masuk).
 # Angka di atas ini hampir pasti salah ketik / tertukar dengan harga.
 MAX_STOCK_PER_INPUT = 1000
-# Pesanan QRIS yang tidak dibayar lebih lama dari ini dianggap kedaluwarsa, stok dilepas lagi.
-QRIS_RESERVATION_MINUTES = 30
+UNPAID_REASON = "Tidak dibayar sampai batas waktu"
 
 
 class InsufficientStockError(Exception):
@@ -137,22 +136,6 @@ def format_stock_error(missing):
         else:
             lines.append(f"- {m['name']}: butuh {m['need']} pcs, sisa {m['stock']} pcs")
     return "\n".join(lines)
-
-
-def save_line_items(db, trx, calc_items):
-    """Persist cart calc items as TransactionItem rows."""
-    for item in calc_items:
-        db.add(TransactionItem(
-            transaction_id=trx.id,
-            product_id=item["product_id"],
-            product_name=item["item_name"],
-            unit_price=item["price"],
-            quantity=item["qty"],
-            discount_type=item.get("discount_type"),
-            discount_value=item.get("discount_value") or 0,
-            discount_amount=item.get("discount_amount") or 0,
-            subtotal=item.get("final_subtotal", item.get("subtotal", 0)),
-        ))
 
 
 def _has_open_stock_out(db, invoice_no):
@@ -302,7 +285,7 @@ def restore_sale_stock(db, trx, notes="Void", created_by=None):
 
 
 def is_customer_pickup_transaction(trx) -> bool:
-    """True for Mini App customer orders awaiting physical pickup (stock cut on cashier confirmation)."""
+    """True for Mini App customer orders awaiting physical pickup (stock held since the order was made)."""
     return is_online_order(getattr(trx, "payment_method", None))
 
 
@@ -310,7 +293,8 @@ def settle_qris_paid(order_id, paid_at=None):
     """
     Mark a QRIS order paid.
     Direct POS sales are completed and deduct stock immediately.
-    Customer online pickup orders move to 'diproses' without cutting stock until cashier confirms pickup.
+    Customer online orders already hold their stock since the order was made; they move to 'diproses'.
+    An order that was cancelled or expired but still got paid is reactivated, because the money is in.
     Idempotent. Returns a result dict.
     """
     db = SessionLocal()
@@ -326,10 +310,15 @@ def settle_qris_paid(order_id, paid_at=None):
         trx = None
         if qris_trx.invoice_no:
             trx = db.query(Transaction).filter(Transaction.invoice_no == qris_trx.invoice_no).first()
-            if trx and (trx.status or "") not in VOID_STATUSES:
+            paid_late = (
+                trx and not already and trx.status == "cancelled" and is_customer_pickup_transaction(trx)
+            )
+            if paid_late or (trx and (trx.status or "") not in VOID_STATUSES):
                 if is_customer_pickup_transaction(trx):
-                    if (trx.status or "").lower() == "pending":
+                    if paid_late or (trx.status or "").lower() == "pending":
+                        apply_sale_stock(db, trx, notes="Pesanan online dibayar", created_by=trx.user_id, strict=False)
                         trx.status = "diproses"
+                        trx.voided_at = trx.void_reason = None
                 else:
                     trx.status = "completed"
                     apply_sale_stock(db, trx, notes="Sale (QRIS paid)", created_by=trx.user_id, strict=False)
@@ -371,8 +360,10 @@ def mark_qris_terminal(order_id, status="EXPIRED"):
             trx = db.query(Transaction).filter(Transaction.invoice_no == qris_trx.invoice_no).first()
             if trx and (trx.status or "") not in VOID_STATUSES:
                 if (trx.status or "") == "pending":
-                    restore_sale_stock(db, trx, notes=f"QRIS {status}", created_by=trx.user_id)
+                    restore_sale_stock(db, trx, notes=f"Pesanan tidak dibayar ({status})", created_by=trx.user_id)
                     trx.status = "cancelled"
+                    trx.voided_at = datetime.now()
+                    trx.void_reason = UNPAID_REASON
         db.commit()
         return {
             "ok": True,
@@ -432,7 +423,6 @@ def get_transaction_history(user_id=None, limit=10, offset=0, status="completed"
             "user_id": trx.user_id,
             "payment_method": trx.payment_method,
             "subtotal": trx.subtotal or trx.total_amount or 0,
-            "total_discount": trx.total_discount or 0,
             "grand_total": trx.grand_total or trx.total_amount or 0,
             "cash_received": trx.cash_received,
             "cash_change": trx.cash_change,
@@ -467,7 +457,6 @@ def get_transaction_detail(transaction_id, tenant_ids):
         "user_id": trx.user_id,
         "payment_method": trx.payment_method,
         "subtotal": trx.subtotal or trx.total_amount or 0,
-        "total_discount": trx.total_discount or 0,
         "grand_total": trx.grand_total or trx.total_amount or 0,
         "cash_received": trx.cash_received,
         "cash_change": trx.cash_change,
@@ -490,9 +479,6 @@ def get_transaction_detail(transaction_id, tenant_ids):
             "product_name": item.product_name,
             "unit_price": item.unit_price,
             "quantity": item.quantity,
-            "discount_type": item.discount_type,
-            "discount_value": item.discount_value,
-            "discount_amount": item.discount_amount,
             "subtotal": item.subtotal,
         })
 
@@ -547,7 +533,7 @@ def void_transaction(transaction_id, reason="Dibatalkan oleh admin", tenant_id=N
 
 
 # =============================================================================
-# SALES REPORTS
+# ASAL PENJUALAN
 # =============================================================================
 
 def is_online_order(payment_method) -> bool:
@@ -560,181 +546,3 @@ def sale_source(payment_method) -> str:
     """Kasir tidak mencatat cara bayar, jadi laporan memakai asal penjualannya."""
     return "Online" if is_online_order(payment_method) else "Di toko"
 
-
-def get_daily_summary(target_date=None, tenant_id=None):
-    """
-    Get sales summary for a specific date.
-
-    Returns:
-        dict with: date, total_transactions, total_revenue, total_discount,
-                   avg_transaction, payment_breakdown, voided_count, voided_amount
-    """
-    if target_date is None:
-        target_date = date.today()
-
-    db = SessionLocal()
-
-    # Date range for query
-    start_dt = datetime.combine(target_date, datetime.min.time())
-    end_dt = start_dt + timedelta(days=1)
-
-    query = db.query(Transaction).filter(
-        Transaction.created_at >= start_dt,
-        Transaction.created_at < end_dt,
-        Transaction.status == "completed"
-    )
-    if tenant_id:
-        query = query.filter(Transaction.tenant_id == tenant_id)
-    completed = query.all()
-
-    total_transactions = len(completed)
-    total_revenue = sum(t.grand_total or t.total_amount or 0 for t in completed)
-    total_discount = sum(t.total_discount or 0 for t in completed)
-    avg_transaction = total_revenue // total_transactions if total_transactions > 0 else 0
-
-    # Asal penjualan: di toko / online
-    payment_breakdown = {}
-    for t in completed:
-        method = sale_source(t.payment_method)
-        if method not in payment_breakdown:
-            payment_breakdown[method] = {"count": 0, "amount": 0}
-        payment_breakdown[method]["count"] += 1
-        payment_breakdown[method]["amount"] += t.grand_total or t.total_amount or 0
-
-    # Voided transactions
-    v_query = db.query(Transaction).filter(
-        Transaction.created_at >= start_dt,
-        Transaction.created_at < end_dt,
-        Transaction.status.in_(VOID_STATUSES)
-    )
-    if tenant_id:
-        v_query = v_query.filter(Transaction.tenant_id == tenant_id)
-    voided = v_query.all()
-
-    voided_count = len(voided)
-    voided_amount = sum(t.grand_total or t.total_amount or 0 for t in voided)
-
-    db.close()
-
-    return {
-        "date": target_date,
-        "date_str": format_date_indo(target_date),
-        "total_transactions": total_transactions,
-        "total_revenue": total_revenue,
-        "total_discount": total_discount,
-        "avg_transaction": avg_transaction,
-        "payment_breakdown": payment_breakdown,
-        "voided_count": voided_count,
-        "voided_amount": voided_amount,
-    }
-
-
-def get_period_summary(start_date, end_date, tenant_id=None):
-    """
-    Get sales summary for a date range.
-    Useful for weekly/monthly reports.
-
-    Returns:
-        dict similar to daily_summary but for the period
-    """
-    db = SessionLocal()
-
-    start_dt = datetime.combine(start_date, datetime.min.time())
-    end_dt = datetime.combine(end_date, datetime.min.time()) + timedelta(days=1)
-
-    query = db.query(Transaction).filter(
-        Transaction.created_at >= start_dt,
-        Transaction.created_at < end_dt,
-        Transaction.status == "completed"
-    )
-    if tenant_id:
-        query = query.filter(Transaction.tenant_id == tenant_id)
-    completed = query.all()
-
-    total_transactions = len(completed)
-    total_revenue = sum(t.grand_total or t.total_amount or 0 for t in completed)
-    total_discount = sum(t.total_discount or 0 for t in completed)
-    avg_transaction = total_revenue // total_transactions if total_transactions > 0 else 0
-
-    payment_breakdown = {}
-    for t in completed:
-        method = sale_source(t.payment_method)
-        if method not in payment_breakdown:
-            payment_breakdown[method] = {"count": 0, "amount": 0}
-        payment_breakdown[method]["count"] += 1
-        payment_breakdown[method]["amount"] += t.grand_total or t.total_amount or 0
-
-    v_query = db.query(Transaction).filter(
-        Transaction.created_at >= start_dt,
-        Transaction.created_at < end_dt,
-        Transaction.status.in_(VOID_STATUSES)
-    )
-    if tenant_id:
-        v_query = v_query.filter(Transaction.tenant_id == tenant_id)
-    voided = v_query.all()
-
-    db.close()
-
-    return {
-        "start_date": start_date,
-        "end_date": end_date,
-        "start_date_str": format_date_indo(start_date),
-        "end_date_str": format_date_indo(end_date),
-        "total_transactions": total_transactions,
-        "total_revenue": total_revenue,
-        "total_discount": total_discount,
-        "avg_transaction": avg_transaction,
-        "payment_breakdown": payment_breakdown,
-        "voided_count": len(voided),
-        "voided_amount": sum(t.grand_total or t.total_amount or 0 for t in voided),
-    }
-
-
-def get_top_products(start_date=None, end_date=None, limit=10, tenant_id=None):
-    """
-    Get best-selling products by quantity for a period.
-
-    Returns:
-        list of dicts: product_name, total_qty, total_revenue
-    """
-    if start_date is None:
-        start_date = date.today()
-    if end_date is None:
-        end_date = start_date
-
-    start_dt = datetime.combine(start_date, datetime.min.time())
-    end_dt = datetime.combine(end_date, datetime.min.time()) + timedelta(days=1)
-
-    db = SessionLocal()
-
-    query = db.query(
-        TransactionItem.product_name,
-        func.sum(TransactionItem.quantity).label("total_qty"),
-        func.sum(TransactionItem.subtotal).label("total_revenue")
-    ).join(
-        Transaction, TransactionItem.transaction_id == Transaction.id
-    ).filter(
-        Transaction.created_at >= start_dt,
-        Transaction.created_at < end_dt,
-        Transaction.status == "completed"
-    )
-    
-    if tenant_id:
-        query = query.filter(Transaction.tenant_id == tenant_id)
-        
-    results = query.group_by(
-        TransactionItem.product_name
-    ).order_by(
-        desc("total_qty")
-    ).limit(limit).all()
-
-    db.close()
-
-    return [
-        {
-            "product_name": r.product_name,
-            "total_qty": r.total_qty,
-            "total_revenue": r.total_revenue,
-        }
-        for r in results
-    ]

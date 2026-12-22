@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import html
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import httpx
 from sqlalchemy import desc, func, or_
@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 STOCK_FLOOR_DEFAULT = 5
 DEFAULT_HOURS = "24 Jam"
+UNTIL_REOPENED = date(2099, 12, 31)  # tanggal selesai untuk "tutup sampai dibuka lagi"
 ACTIVE_ORDER_STATUSES = ("pending", "diproses", "siap_diambil")
 
 
@@ -84,33 +85,32 @@ def parse_qris_expiry(value) -> datetime | None:
     return None
 
 
-def apply_store_status(tid: int, status_: str, reason: str, operating_hours: str | None = None, days_duration: int | None = 1) -> dict:
-    """Ganti jadwal aktif tenant dengan status Buka/Tutup baru mulai hari ini."""
+def apply_store_status(tid: int, status_: str, reason: str) -> dict:
+    """Buka atau tutup toko sekarang juga.
+
+    Tutup berlaku sampai toko dibuka lagi. Membuka toko mengakhiri tutup yang berlaku hari ini,
+    sedangkan libur yang sudah dijadwalkan untuk hari lain tidak ikut berubah.
+    """
     db = SessionLocal()
-    today = datetime.now().date()
-    end = today + timedelta(days=max(1, days_duration or 1))
-
-    # Nonaktifkan jadwal lama yang aktif untuk tenant ini
-    db.query(StoreSchedule).filter(
-        StoreSchedule.tenant_id == tid,
-        StoreSchedule.is_active == True
-    ).update({"is_active": False})
-
-    new_sched = StoreSchedule(
-        tenant_id=tid,
-        start_date=today,
-        end_date=end,
-        status=status_,
-        operating_hours=operating_hours or ("24 Jam" if status_ == "Buka" else "TUTUP"),
-        reason=reason or ("Buka 24 Jam" if status_ == "Buka" else None),
-        is_active=True
-    )
-    db.add(new_sched)
-    db.commit()
-    db.refresh(new_sched)
-    out = {"operating_hours": new_sched.operating_hours, "reason": new_sched.reason}
-    db.close()
-    return out
+    try:
+        today = datetime.now().date()
+        db.query(StoreSchedule).filter(
+            StoreSchedule.tenant_id == tid,
+            StoreSchedule.is_active == True,
+            StoreSchedule.status == "Tutup",
+            StoreSchedule.start_date <= today,
+            StoreSchedule.end_date >= today,
+        ).update({"is_active": False}, synchronize_session=False)
+        if status_ == "Tutup":
+            db.add(StoreSchedule(
+                tenant_id=tid, start_date=today, end_date=UNTIL_REOPENED, status="Tutup",
+                operating_hours="TUTUP", reason=(reason or "")[:255] or None, is_active=True,
+            ))
+        db.commit()
+        sched = current_store_schedule(db, tid)
+        return {"operating_hours": store_hours(sched), "reason": (sched.reason if sched else None) or ""}
+    finally:
+        db.close()
 
 
 def store_owner_ids(db, tenant_id: int) -> list[int]:
@@ -158,11 +158,11 @@ def store_request_dict(r: StoreStatusRequest) -> dict:
 async def notify_store_request_decision(r: dict, approved: bool) -> None:
     verb = "tutup" if r["requested_status"] == "Tutup" else "buka"
     if approved:
-        text = f"✅ <b>Permintaan {verb} toko disetujui owner.</b>\nToko sekarang <b>{'TUTUP' if verb == 'tutup' else 'BUKA'}</b>."
+        text = f"✅ <b>Permintaan {verb} toko disetujui pemilik.</b>\nToko sekarang <b>{'TUTUP' if verb == 'tutup' else 'BUKA'}</b>."
         if verb == "tutup" and r.get("decision_reason"):
             text += f"\n📝 Alasan: {html.escape(r['decision_reason'])}"
     else:
-        text = f"❌ <b>Permintaan {verb} toko ditolak owner.</b>"
+        text = f"❌ <b>Permintaan {verb} toko ditolak pemilik.</b>"
     await _tg_send(r["requested_by"], text)
 
 
@@ -203,7 +203,7 @@ async def create_store_request(tid: int, user_id: int, full_name: str | None, st
             StoreStatusRequest.tenant_id == tid, StoreStatusRequest.state == "pending",
         ).first()
         if pending:
-            raise StoreStatusError(409, "Masih ada permintaan yang menunggu keputusan owner.")
+            raise StoreStatusError(409, "Masih ada permintaan yang menunggu keputusan pemilik.")
         r = StoreStatusRequest(
             tenant_id=tid, requested_by=int(user_id or 0),
             requester_name=(full_name or "Kasir")[:100],
@@ -226,8 +226,8 @@ async def create_store_request(tid: int, user_id: int, full_name: str | None, st
         f"👤 Dari kasir <b>{html.escape(data['requester_name'])}</b>\n"
         + (f"📝 <i>{html.escape(note)}</i>\n" if note else "")
         + f"━━━━━━━━━━━━━━━━\n"
-        + ("<i>Buka dashboard untuk menyetujui. Alasan tutup diisi oleh owner.</i>" if status_ == "Tutup"
-           else "<i>Buka dashboard untuk menyetujui atau menolak.</i>")
+        + ("<i>Buka aplikasi untuk menyetujui dan mengisi alasan tutup.</i>" if status_ == "Tutup"
+           else "<i>Buka aplikasi untuk menyetujui atau menolak.</i>")
     )
     kb = {"inline_keyboard": [[{"text": "📋 Tinjau Permintaan", "web_app": {"url": f"{dash}?store_req={data['id']}&data={data_mode(tid)}"}}]]} if dash.startswith("https://") else None
     for oid in owners:
