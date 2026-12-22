@@ -25,7 +25,6 @@ import math
 import re
 import secrets
 from datetime import datetime, timedelta, date
-from types import SimpleNamespace
 from typing import Optional, List, Dict, Any
 from urllib.parse import unquote, parse_qsl, urlencode
 
@@ -1791,8 +1790,8 @@ async def mini_product_analytics_detail(product_id: int, request: Request):
 
 # ── Seasonal Academic Cycles & Predictive Restock Analytics ───────────────
 class SeasonCreateRequest(BaseModel):
-    name: str = "Libur kampus"
-    phase_type: str = "short_break"  # "active", "short_break", "long_break"
+    name: str
+    phase_type: str = "custom"  # data lama: "active", "short_break", "long_break"
     start_date: str
     end_date: str
     target_daily_revenue: float = 0
@@ -1808,41 +1807,11 @@ class SeasonUpdateRequest(BaseModel):
     is_active: Optional[bool] = None
 
 
-def _check_break_overlap(db, tenant_id: int, start, end, skip_id: int | None = None) -> None:
-    """Dua libur tidak boleh bertumpuk, supaya hitung mundurnya jelas."""
-    clash = db.query(SeasonalPeriod).filter(
-        SeasonalPeriod.tenant_id == tenant_id,
-        SeasonalPeriod.phase_type.like("%break%"),
-        SeasonalPeriod.start_date <= end,
-        SeasonalPeriod.end_date >= start,
-        SeasonalPeriod.id != (skip_id or 0),
-    ).first()
-    if clash:
-        raise HTTPException(status_code=409, detail="Tanggalnya bertumpuk dengan libur lain yang sudah tersimpan.")
-
-
-def _campus_phase(periods, today):
-    """(periode sekarang, periode berikutnya). Yang diisi pemilik cukup liburnya; hari lain dianggap masa kuliah.
-
-    Masa kuliah berjalan dari akhir libur sebelumnya sampai libur berikutnya; tanggal yang belum diketahui = None.
-    """
-    if not periods:
-        return None, None
-    day = timedelta(days=1)
-    breaks = [p for p in periods if "break" in (p.phase_type or "")]
-    now_break = next((p for p in breaks if p.start_date <= today <= p.end_date), None)
-    if now_break:
-        study = SimpleNamespace(id=None, name="Masa kuliah", phase_type="active", start_date=now_break.end_date + day, end_date=None)
-        return now_break, study
-    upcoming = min((p for p in breaks if p.start_date > today), key=lambda p: p.start_date, default=None)
-    ends = [p.end_date + day for p in breaks if p.end_date < today]
-    # Data lama: periode kuliah yang dulu diisi manual hanya dipakai bila belum ada libur sebelumnya
-    starts = ends or [p.start_date for p in periods if p not in breaks and p.start_date <= today]
-    current = SimpleNamespace(
-        id=0, name="Masa kuliah", phase_type="active", notes="",
-        start_date=max(starts, default=None), end_date=upcoming.start_date - day if upcoming else None,
-    )
-    return current, upcoming
+def _clean_season_name(name: str) -> str:
+    name = " ".join((name or "").split())[:100]
+    if not name:
+        raise HTTPException(status_code=400, detail="Isi nama momennya dulu.")
+    return name
 
 
 @app.get("/api/mini/seasons")
@@ -1893,12 +1862,9 @@ async def create_season(
         if s_date > e_date:
             raise HTTPException(status_code=400, detail="Tanggal mulai tidak boleh lebih besar dari tanggal selesai")
 
-        if "break" in req.phase_type:
-            _check_break_overlap(db, tenant_id, s_date, e_date)
-
         season = SeasonalPeriod(
             tenant_id=tenant_id,
-            name=req.name,
+            name=_clean_season_name(req.name),
             phase_type=req.phase_type,
             start_date=s_date,
             end_date=e_date,
@@ -1945,7 +1911,7 @@ async def update_season(
             raise HTTPException(status_code=404, detail="Musim/periode tidak ditemukan")
 
         if req.name is not None:
-            season.name = req.name
+            season.name = _clean_season_name(req.name)
         if req.phase_type is not None:
             season.phase_type = req.phase_type
         if req.start_date is not None:
@@ -1954,9 +1920,6 @@ async def update_season(
             season.end_date = datetime.strptime(req.end_date, "%Y-%m-%d").date()
         if season.start_date > season.end_date:
             raise HTTPException(status_code=400, detail="Tanggal mulai tidak boleh lebih besar dari tanggal selesai")
-        if "break" in season.phase_type:
-            with db.no_autoflush:
-                _check_break_overlap(db, tenant_id, season.start_date, season.end_date, skip_id=season.id)
         if req.target_daily_revenue is not None:
             season.target_daily_revenue = req.target_daily_revenue
         if req.notes is not None:
@@ -2006,262 +1969,130 @@ async def delete_season(
         db.close()
 
 
+def _sales_between(db, tenant_id: int, start, end) -> dict | None:
+    """Penjualan selesai dari `start` sampai `end` (kedua tanggal ikut), beserta rata-rata per harinya.
+
+    Hari sebelum transaksi pertama toko tidak dihitung, karena tokonya belum memakai aplikasi.
+    None = belum ada hari yang bisa dihitung.
+    """
+    done = (Transaction.tenant_id == tenant_id, Transaction.status == "completed")
+    first = db.query(func.min(Transaction.created_at)).filter(*done).scalar()
+    if not first:
+        return None
+    start = max(start, first.date())
+    if start > end:
+        return None
+    window = done + (
+        Transaction.created_at >= datetime.combine(start, datetime.min.time()),
+        Transaction.created_at < datetime.combine(end + timedelta(days=1), datetime.min.time()),
+    )
+    amount = func.coalesce(Transaction.grand_total, Transaction.total_amount, 0)
+    revenue, trx = db.query(func.sum(amount), func.count(Transaction.id)).filter(*window).one()
+    days = (end - start).days + 1
+    items = (
+        db.query(TransactionItem.product_id, func.max(TransactionItem.product_name), func.sum(TransactionItem.quantity))
+        .join(Transaction, Transaction.id == TransactionItem.transaction_id)
+        .filter(*window, Transaction.is_itemized.isnot(False))
+        .group_by(TransactionItem.product_id).all()
+    )
+    return {
+        "start_date": start.isoformat(), "end_date": end.isoformat(), "days": days,
+        "revenue": int(revenue or 0), "trx": int(trx or 0),
+        "revenue_per_day": round(int(revenue or 0) / days), "trx_per_day": round(int(trx or 0) / days, 1),
+        "items": {pid: (name or "Barang", int(qty or 0)) for pid, name, qty in items},
+    }
+
+
+def _elapsed_end(season, today):
+    """Hari terakhir yang dihitung. Hari ini belum lengkap, jadi momen yang berjalan dihitung sampai kemarin."""
+    yesterday = today - timedelta(days=1)
+    return min(season.end_date, yesterday if season.start_date <= yesterday else today)
+
+
+@app.get("/api/mini/seasons/{season_id}/compare")
+async def compare_season(season_id: int, request: Request, other: int | None = None):
+    """Penjualan sebuah momen dibanding momen lain, atau masa sepanjang itu tepat sebelumnya."""
+    tenant_id = _analytics_tenant(request)
+    today = datetime.now().date()
+    db = SessionLocal()
+    try:
+        found = {
+            p.id: p for p in db.query(SeasonalPeriod).filter(
+                SeasonalPeriod.tenant_id == tenant_id, SeasonalPeriod.id.in_([season_id, other or 0]))
+        }
+        season = found.get(season_id)
+        if not season or (other and other not in found):
+            raise HTTPException(status_code=404, detail="Momen ini sudah dihapus.")
+        if season.start_date > today:
+            return {"started": False, "current": None, "other": None, "products": []}
+
+        end = _elapsed_end(season, today)
+        current = _sales_between(db, tenant_id, season.start_date, end)
+        if other:
+            versus = found[other]
+            base = _sales_between(db, tenant_id, versus.start_date, _elapsed_end(versus, today)) if versus.start_date <= today else None
+        else:
+            length = (end - season.start_date).days + 1
+            day = timedelta(days=1)
+            base = _sales_between(db, tenant_id, season.start_date - length * day, season.start_date - day)
+
+        now_items = current.pop("items") if current else {}
+        old_items = base.pop("items") if base else {}
+        products = []
+        for pid in now_items.keys() | old_items.keys():
+            qty = now_items.get(pid, ("", 0))[1]
+            old_qty = old_items.get(pid, ("", 0))[1]
+            products.append({
+                "id": pid, "name": (now_items.get(pid) or old_items.get(pid))[0],
+                "qty": qty, "per_day": round(qty / current["days"], 2) if current else 0,
+                "other_qty": old_qty, "other_per_day": round(old_qty / base["days"], 2) if base else None,
+            })
+        products.sort(key=lambda p: (-p["qty"], p["name"]))
+        return {"started": True, "current": current, "other": base, "products": products}
+    finally:
+        db.close()
+
+
 @app.get("/api/mini/seasonal-analytics")
 async def get_seasonal_analytics(request: Request):
-    """Intelligent seasonal forecast and restock recommendation engine."""
+    """Saran belanja stok dari rata-rata penjualan 60 hari terakhir."""
     tenant_id = _analytics_tenant(request)
     db = SessionLocal()
     try:
-        now = datetime.now()
-        today = now.date()
-
-        # Fetch configured seasons
-        periods = (
-            db.query(SeasonalPeriod)
-            .filter(SeasonalPeriod.tenant_id == tenant_id, SeasonalPeriod.is_active == True)
-            .order_by(SeasonalPeriod.start_date.asc())
-            .all()
-        )
-
-        current_period, next_period = _campus_phase(periods, today)
-
-        # Hitungan minggu hanya bisa dibuat bila tanggal awal dan akhirnya diketahui
-        if current_period and current_period.start_date and current_period.end_date:
-            total_days = max(1, (current_period.end_date - current_period.start_date).days + 1)
-            elapsed_days = max(1, min(total_days, (today - current_period.start_date).days + 1))
-            remaining_days = max(0, (current_period.end_date - today).days)
-            total_weeks = max(1, math.ceil(total_days / 7))
-            current_week = min(total_weeks, math.ceil(elapsed_days / 7))
-            progress_pct = round(min(100.0, (elapsed_days / total_days) * 100), 1)
-        else:
-            total_days = elapsed_days = remaining_days = current_week = total_weeks = 0
-            progress_pct = 0.0
-
-        # Today's actual achievement
-        today_rev_res = db.query(func.sum(Transaction.total_amount), func.count(Transaction.id)).filter(
-            Transaction.tenant_id == tenant_id,
-            Transaction.status == "completed",
-            func.date(Transaction.created_at) == today
-        ).first()
-        today_actual_rev = float(today_rev_res[0] or 0)
-        today_trx_count = int(today_rev_res[1] or 0)
-
-        # Days until next phase
-        days_until_next = (next_period.start_date - today).days if next_period else None
-
-        # Distinct days & sales by phase for tenant
-        active_start = today - timedelta(days=60)
-        if current_period and current_period.phase_type == "active" and current_period.start_date:
-            active_start = current_period.start_date
-            if not current_period.end_date:
-                active_start = max(active_start, today - timedelta(days=120))
-        # Rata-rata hanya dari hari yang sudah lewat: omzet hari ini belum lengkap dan menurunkan rata-rata.
-        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        act_distinct_days = db.query(func.count(func.distinct(func.date(Transaction.created_at)))).filter(
-            Transaction.tenant_id == tenant_id,
-            Transaction.status == "completed",
-            Transaction.created_at >= active_start,
-            Transaction.created_at < today_start,
-        ).scalar() or 1
-
-        total_act_rev = db.query(func.sum(Transaction.total_amount)).filter(
-            Transaction.tenant_id == tenant_id,
-            Transaction.status == "completed",
-            Transaction.created_at >= active_start,
-            Transaction.created_at < today_start,
-        ).scalar() or 0
-        avg_active_daily = round(float(total_act_rev) / max(1, act_distinct_days))
-
-        # Break sales
-        break_periods = [p for p in periods if "break" in p.phase_type and p.start_date <= today]
-        if break_periods:
-            bp = break_periods[-1]  # libur terakhir; libur yang belum mulai belum punya penjualan
-            brk_start, brk_end = bp.start_date, bp.end_date
-        else:
-            brk_start, brk_end = today - timedelta(days=150), today - timedelta(days=61)
-
-        brk_distinct_days = db.query(func.count(func.distinct(func.date(Transaction.created_at)))).filter(
-            Transaction.tenant_id == tenant_id,
-            Transaction.status == "completed",
-            func.date(Transaction.created_at) >= brk_start,
-            func.date(Transaction.created_at) <= brk_end
-        ).scalar() or 1
-
-        total_brk_rev = db.query(func.sum(Transaction.total_amount)).filter(
-            Transaction.tenant_id == tenant_id,
-            Transaction.status == "completed",
-            func.date(Transaction.created_at) >= brk_start,
-            func.date(Transaction.created_at) <= brk_end
-        ).scalar() or 0
-        avg_break_daily = round(float(total_brk_rev) / max(1, brk_distinct_days))
-        ratio_multiplier = round(avg_active_daily / max(1, avg_break_daily), 1)
-
-        # Patokan omzet harian = rata-rata penjualan nyata toko pada fase yang sedang berjalan
-        # (bukan angka target bawaan).
-        in_break = bool(current_period and "break" in (current_period.phase_type or ""))
-        baseline_rev = avg_break_daily if in_break else avg_active_daily
-        today_achievement_pct = round((today_actual_rev / baseline_rev) * 100, 1) if baseline_rev else 0
-
-        # Product level velocity
-        q_act = (
-            db.query(TransactionItem.product_id, func.sum(TransactionItem.quantity), func.sum(TransactionItem.subtotal))
+        today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        since = today_start - timedelta(days=60)
+        done = (Transaction.tenant_id == tenant_id, Transaction.status == "completed", Transaction.created_at >= since)
+        # Rata-rata dibagi hari yang ada penjualannya; hari ini belum lengkap jadi tidak ikut dihitung
+        selling_days = db.query(func.count(func.distinct(func.date(Transaction.created_at)))).filter(
+            *done, Transaction.created_at < today_start).scalar() or 1
+        sold = dict(
+            db.query(TransactionItem.product_id, func.sum(TransactionItem.quantity))
             .join(Transaction, Transaction.id == TransactionItem.transaction_id)
-            .filter(
-                Transaction.tenant_id == tenant_id,
-                Transaction.status == "completed",
-                Transaction.created_at >= active_start,
-                Transaction.is_itemized.isnot(False)
-            )
-            .group_by(TransactionItem.product_id)
-            .all()
+            .filter(*done, Transaction.is_itemized.isnot(False))
+            .group_by(TransactionItem.product_id).all()
         )
-        act_map = {p[0]: {"qty": int(p[1]), "rev": float(p[2])} for p in q_act}
 
-        q_brk = (
-            db.query(TransactionItem.product_id, func.sum(TransactionItem.quantity), func.sum(TransactionItem.subtotal))
-            .join(Transaction, Transaction.id == TransactionItem.transaction_id)
-            .filter(
-                Transaction.tenant_id == tenant_id,
-                Transaction.status == "completed",
-                func.date(Transaction.created_at) >= brk_start,
-                func.date(Transaction.created_at) <= brk_end,
-                Transaction.is_itemized.isnot(False)
-            )
-            .group_by(TransactionItem.product_id)
-            .all()
-        )
-        brk_map = {p[0]: {"qty": int(p[1]), "rev": float(p[2])} for p in q_brk}
-
-        products = db.query(Product).filter(Product.tenant_id == tenant_id, Product.is_draft.isnot(True)).all()
-
-        student_restock = []
-        hold_warnings = []
-        stable_staples = []
-        capital_saved_total = 0
-
-        for p in products:
-            a_data = act_map.get(p.id, {"qty": 0, "rev": 0.0})
-            b_data = brk_map.get(p.id, {"qty": 0, "rev": 0.0})
-            
-            v_act = round(a_data["qty"] / max(1, act_distinct_days), 2)
-            v_brk = round(b_data["qty"] / max(1, brk_distinct_days), 2)
-            
-            elasticity = round(v_act / max(v_brk, 0.05), 1)
+        staple_words = ("beras", "minyak", "gula", "telur", "tepung", "garam", "sunlight", "wipol", "sarden", "roma", "baygon")
+        restock, hold, staples = [], [], []
+        for p in db.query(Product).filter(Product.tenant_id == tenant_id, Product.is_draft.isnot(True)):
+            per_day = round(int(sold.get(p.id) or 0) / selling_days, 2)
             stock = p.stock or 0
-            days_cover = round(stock / max(v_act, 0.1), 1)
-            threshold_days = days_until_next if days_until_next else 45
-
-            is_staple = (
-                p.category == "Sembako" or
-                any(k in p.item_name.lower() for k in ["beras", "minyak", "gula", "telur", "tepung", "garam", "sunlight", "wipol", "sarden", "roma", "baygon"])
-            )
-
-            # 1. Kebutuhan Pokok Warga Lokal (Stabil)
-            if is_staple:
-                stab_score = round(max(60.0, min(98.0, 100.0 - abs(elasticity - 2.5) * 8)), 1)
-                stable_staples.append({
-                    "id": p.id,
-                    "name": p.item_name,
-                    "category": p.category or "Sembako",
-                    "stock": stock,
-                    "price": p.price,
-                    "daily_velocity_active": v_act,
-                    "daily_velocity_break": v_brk,
-                    "stability_score": stab_score,
-                    "days_cover": days_cover,
-                    "status": "Stok Stabil (Tahan Musim)",
-                    "image_url": p.image_url
-                })
-            else:
-                # 2. Produk Musiman Favorit Mahasiswa (Mie, Kopi, Air, Mandi, Snack)
-                needed_14d = math.ceil(v_act * 14)
-                suggested_order = max(0, needed_14d - stock)
-                
-                # Cek apakah stok berlebih menjelang libur
-                if stock >= 80 or days_cover >= 6.0:
-                    deadstock_risk = "Tinggi" if days_cover > 8.0 or stock >= 120 else "Sedang"
-                    savings = round(stock * p.price)
-                    capital_saved_total += savings
-                    hold_warnings.append({
-                        "id": p.id,
-                        "name": p.item_name,
-                        "category": p.category or "Lainnya",
-                        "stock": stock,
-                        "price": p.price,
-                        "daily_sales": v_act,
-                        "days_cover": days_cover,
-                        "days_until_holiday": threshold_days,
-                        "risk_level": deadstock_risk,
-                        "action": f"TAHAN BELI! Stok {stock} pcs cukup untuk {days_cover} hari ke depan.",
-                        "capital_tied_up": savings,
-                        "image_url": p.image_url
-                    })
-
-                priority = "Mendesak" if days_cover < 3.0 else ("Sedang" if days_cover < 6.0 else "Aman")
-                student_restock.append({
-                    "id": p.id,
-                    "name": p.item_name,
-                    "category": p.category or "Lainnya",
-                    "stock": stock,
-                    "price": p.price,
-                    "daily_velocity_active": v_act,
-                    "daily_velocity_break": v_brk,
-                    "elasticity_ratio": elasticity,
-                    "days_cover": days_cover,
-                    "suggested_order_qty": suggested_order,
-                    "priority": priority,
-                    "image_url": p.image_url
-                })
-
-        student_restock.sort(key=lambda x: (0 if x["priority"] == "Mendesak" else (1 if x["priority"] == "Sedang" else 2), -x["daily_velocity_active"]))
-        hold_warnings.sort(key=lambda x: (0 if x["risk_level"] == "Tinggi" else 1, -x["capital_tied_up"]))
-        stable_staples.sort(key=lambda x: -x["daily_velocity_active"])
-
-        return {
-            "configured": bool(periods),
-            "has_break_data": bool(break_periods),
-            "current_period": {
-                "id": current_period.id if current_period else 0,
-                "name": current_period.name if current_period else "",
-                "phase_type": current_period.phase_type if current_period else "none",
-                "start_date": current_period.start_date.isoformat() if current_period and current_period.start_date else None,
-                "end_date": current_period.end_date.isoformat() if current_period and current_period.end_date else None,
-                "total_days": total_days,
-                "elapsed_days": elapsed_days,
-                "remaining_days": remaining_days,
-                "current_week": current_week,
-                "total_weeks": total_weeks,
-                "progress_pct": progress_pct,
-                "baseline_daily_revenue": baseline_rev,
-                "target_daily_revenue": baseline_rev,  # kompatibilitas: kini = rata-rata nyata, bukan target bawaan
-                "today_actual_revenue": today_actual_rev,
-                "today_trx_count": today_trx_count,
-                "today_achievement_pct": today_achievement_pct,
-                "notes": current_period.notes if current_period else ""
-            },
-            "next_period": {
-                "id": next_period.id if next_period else None,
-                "name": next_period.name if next_period else "",
-                "phase_type": next_period.phase_type if next_period else None,
-                "start_date": next_period.start_date.isoformat() if next_period else None,
-                "days_until_next": days_until_next
-            },
-            "macro_comparison": {
-                "avg_active_daily_revenue": avg_active_daily,
-                "avg_break_daily_revenue": avg_break_daily,
-                "ratio_multiplier": ratio_multiplier,
-                "student_boost_pct": round(((avg_active_daily - avg_break_daily) / max(1, avg_break_daily)) * 100, 1)
-            },
-            "student_restock": student_restock[:20],
-            "hold_warnings": hold_warnings[:20],
-            "stable_staples": stable_staples[:20],
-            "counts": {
-                "student_items": len(student_restock),
-                "hold_warnings": len(hold_warnings),
-                "stable_staples": len(stable_staples),
-                "capital_saved_total": capital_saved_total
+            days_cover = round(stock / max(per_day, 0.1), 1)
+            row = {
+                "id": p.id, "name": p.item_name, "stock": stock,
+                "daily_sales": per_day, "days_cover": days_cover,
             }
-        }
+            if p.category == "Sembako" or any(k in p.item_name.lower() for k in staple_words):
+                staples.append(row)
+                continue
+            if stock >= 80 or days_cover >= 6:
+                hold.append({**row, "capital_tied_up": round(stock * p.price)})
+            restock.append({**row, "suggested_order_qty": max(0, math.ceil(per_day * 14) - stock)})
+
+        restock.sort(key=lambda x: (0 if x["days_cover"] < 3 else 1 if x["days_cover"] < 6 else 2, -x["daily_sales"]))
+        hold.sort(key=lambda x: (0 if x["days_cover"] > 8 or x["stock"] >= 120 else 1, -x["capital_tied_up"]))
+        staples.sort(key=lambda x: -x["daily_sales"])
+        return {"restock": restock[:20], "hold": hold[:20], "staples": staples[:20]}
     finally:
         db.close()
 

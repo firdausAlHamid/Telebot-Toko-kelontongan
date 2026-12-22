@@ -2411,12 +2411,10 @@
       }
     }
 
-    /* ── Libur kampus ── */
+    /* ── Momen ── */
     .season-now { display: flex; align-items: center; gap: 12px; }
     .season-now-sub { margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--text-sub); }
-    .season-bar { height: 4px; margin-top: 12px; border-radius: 4px; background: var(--surface2); overflow: hidden; }
-    .season-bar div { height: 100%; border-radius: 4px; background: var(--brand-green); }
-    #season-calendar-modal { align-items: flex-end; padding: 0; }
+    #moment-modal { align-items: flex-end; padding: 0; }
     .season-sheet {
       width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto; box-sizing: border-box;
       background: var(--surface-card); color: var(--text-white);
@@ -2429,10 +2427,19 @@
     .season-sheet-close { flex-shrink: 0; width: 34px; height: 34px; border: none; border-radius: 50%; display: grid; place-items: center; background: var(--surface2); color: var(--text-sub); cursor: pointer; }
     .season-form-note { font-size: 12.5px; line-height: 1.5; color: var(--text-sub); }
     .season-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 0; border: none; border-bottom: 1px solid var(--border-card); background: none; color: var(--text-white); font-family: var(--font-main); text-align: left; cursor: pointer; }
+    .season-row:last-child { border-bottom: none; }
+    .moment-select { position: relative; }
+    .moment-select select { padding-right: 34px; text-overflow: ellipsis; }
+    .moment-select::after { content: ""; position: absolute; right: 13px; top: 16px; width: 14px; height: 14px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat; }
+    .moment-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+    .moment-chips button { height: 34px; padding: 0 2px; border: none; border-radius: 9px; background: var(--surface2); color: var(--text-white); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .moment-verdict { margin: 16px 0 8px; font-size: 16px; font-weight: 800; }
+    .moment-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .moment-table th, .moment-table td { padding: 9px 0; border-bottom: 1px solid var(--border-card); text-align: right; font-weight: 700; }
+    .moment-table thead th, .moment-table tbody th { font-weight: 500; color: var(--text-sub); }
+    .moment-table tbody th { text-align: left; }
     .season-row b { display: block; font-size: 13.5px; font-weight: 700; }
     .season-row small { display: block; margin-top: 3px; font-size: 12px; color: var(--text-sub); overflow-wrap: anywhere; }
-    .season-row-edit { flex-shrink: 0; font-size: 12.5px; font-weight: 700; color: var(--brand-green); }
-    .season-past summary { padding: 13px 0; font-size: 12.5px; font-weight: 600; color: var(--text-sub); cursor: pointer; }
     .season-field-label { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 700; color: var(--text-white); }
     .season-date-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
     .season-input {
@@ -6073,7 +6080,7 @@
         <button type="button" class="report-subtab-btn" data-report-sub="sku" onclick="switchReportSubTab('sku')">Stok
           &amp; Laris</button>
         <button type="button" class="report-subtab-btn" data-report-sub="siklus"
-          onclick="switchReportSubTab('siklus')">Jadwal &amp; Restok</button>
+          onclick="switchReportSubTab('siklus')">Momen &amp; Restok</button>
       </div>
 
       <div class="report-sub-intro" id="report-sub-desc">
@@ -6225,7 +6232,8 @@
             Memuat grafik...
           </div>
         </details>
-        <div id="seasonal-analytics-container" style="margin-top:12px;"></div>
+        <div class="stk-card" id="moments-card" style="margin-top:12px;"></div>
+        <div id="seasonal-analytics-container"></div>
       </div>
     </div>
 
@@ -7445,39 +7453,43 @@
     </div>
   </div>
 
-  <!-- Libur kampus: pemilik cukup mengisi tanggal libur, hari lain otomatis masa kuliah -->
-  <div class="modal-overlay" id="season-calendar-modal" onclick="if (event.target === this) closeSeasonModal()">
-    <div class="season-sheet" role="dialog" aria-labelledby="season-sheet-title">
+  <!-- Momen: catatan waktu bebas (Ramadan, ujian, libur, promo) untuk dibandingkan penjualannya -->
+  <div class="modal-overlay" id="moment-modal" onclick="if (event.target === this) closeMomentModal()">
+    <div class="season-sheet" role="dialog" aria-labelledby="moment-title">
       <div class="season-sheet-head">
-        <div class="season-sheet-title" id="season-sheet-title">Libur kampus</div>
-        <button type="button" class="season-sheet-close" onclick="closeSeasonModal()" aria-label="Tutup">
+        <div class="season-sheet-title" id="moment-title"></div>
+        <button type="button" class="season-sheet-close" onclick="closeMomentModal()" aria-label="Tutup">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
 
-      <div id="season-list-view">
-        <div id="seasons-table-container"></div>
-        <button type="button" class="season-btn-primary" style="width:100%; margin-top:12px;" onclick="openSeasonForm()">Tambah libur</button>
-      </div>
+      <div id="moment-detail"></div>
 
-      <form id="season-form" onsubmit="saveNewSeason(event)" novalidate hidden>
-        <div class="season-form-note">Cukup isi tanggal liburnya. Hari lainnya dihitung sebagai masa kuliah.</div>
+      <form id="moment-form" onsubmit="saveMoment(event)" novalidate hidden>
+        <label class="season-field-label" for="moment-name" style="margin-top:0;">Nama</label>
+        <input type="text" id="moment-name" class="season-input" maxlength="100" autocomplete="off" placeholder="Misalnya Ramadan, ujian, atau promo" />
         <div class="season-date-grid">
           <div>
-            <label class="season-field-label" for="season-start">Mulai libur</label>
-            <input type="date" id="season-start" class="season-input" />
+            <label class="season-field-label" for="moment-start">Mulai</label>
+            <input type="date" id="moment-start" class="season-input" />
           </div>
           <div>
-            <label class="season-field-label" for="season-back">Masuk kuliah lagi</label>
-            <input type="date" id="season-back" class="season-input" />
+            <label class="season-field-label" for="moment-end">Sampai</label>
+            <input type="date" id="moment-end" class="season-input" />
           </div>
         </div>
-        <div class="season-date-hint" id="season-date-hint" role="status"></div>
-        <div class="season-form-actions">
-          <button type="button" class="season-btn-ghost" id="btn-season-back" onclick="showSeasonList()">Batal</button>
-          <button type="submit" id="btn-save-season" class="season-btn-primary">Simpan</button>
+        <div class="moment-chips" role="group" aria-label="Pilih lamanya">
+          <button type="button" onclick="setMomentLength(3)">3 hari</button>
+          <button type="button" onclick="setMomentLength(7)">1 minggu</button>
+          <button type="button" onclick="setMomentLength(14)">2 minggu</button>
+          <button type="button" onclick="setMomentLength(30)">30 hari</button>
         </div>
-        <button type="button" class="season-delete" id="btn-delete-season" onclick="deleteSeason()" hidden>Hapus libur ini</button>
+        <div class="season-date-hint" id="moment-hint" role="status"></div>
+        <div class="season-form-actions">
+          <button type="button" class="season-btn-ghost" onclick="cancelMomentForm()">Batal</button>
+          <button type="submit" id="btn-save-moment" class="season-btn-primary">Simpan</button>
+        </div>
+        <button type="button" class="season-delete" id="btn-delete-moment" onclick="deleteMoment()" hidden>Hapus momen ini</button>
       </form>
     </div>
   </div>
@@ -7775,7 +7787,7 @@
           loadProductAnalyticsList(),
           loadFinancialLedger(),
           loadSeasonalAnalytics(),
-          loadSeasonsList(),
+          loadMoments(),
           loadStoreScheduleData(),
           loadPeakHoursChart(),
           loadKasirChatThreads(),
@@ -8280,34 +8292,8 @@
       const container = document.getElementById('seasonal-analytics-container');
       if (!container || !data) return;
 
-      const curr = data.current_period || {};
-      const next = data.next_period || {};
-      const inBreak = String(curr.phase_type || '').includes('break');
-      const daysLeft = n => n <= 0 ? 'hari ini' : n === 1 ? 'besok' : `${n} hari lagi`;
-
-      let title = 'Kapan kampus libur?', sub = 'Isi tanggalnya supaya kamu ingat kapan pembeli mulai sepi.', action = 'Isi';
-      if (data.configured) {
-        title = inBreak ? 'Kampus sedang libur' : 'Masa kuliah';
-        sub = next.start_date
-          ? `${inBreak ? 'Masuk lagi' : 'Libur mulai'} ${_fmtSeasonDate(next.start_date)} · ${daysLeft(next.days_until_next)}`
-          : 'Libur berikutnya belum diisi';
-        action = next.start_date ? 'Ubah' : 'Isi';
-      }
-      const periodCardHtml = `
-          <div class="stk-card">
-            <div class="season-now">
-              <div style="flex:1; min-width:0;">
-                <div class="stk-card-title" style="margin:0;">${title}</div>
-                <div class="season-now-sub">${sub}</div>
-              </div>
-              <button type="button" class="sku-act-btn owner-act" onclick="openSeasonModal()">${action}</button>
-            </div>
-            ${curr.total_days ? `<div class="season-bar"><div style="width:${curr.progress_pct}%;"></div></div>` : ''}
-          </div>`;
-
       const tabs = [['restock', 'Restock'], ['hold', 'Tahan Beli'], ['staples', 'Laku Stabil']];
       container.innerHTML = `
-        ${periodCardHtml}
         <div class="stk-card" id="advice-card">
           <div class="stk-card-title" style="margin-bottom:0;">Saran Belanja Stok</div>
           <details class="restock-formula">
@@ -8317,7 +8303,7 @@
               <div class="rf-row"><span class="rf-key">Restock</span><span>stok habis kurang dari 6 hari lagi; merah kalau kurang dari 3 hari</span></div>
               <div class="rf-row"><span class="rf-key">Saran beli</span><span>jumlah supaya cukup untuk 14 hari</span></div>
               <div class="rf-row"><span class="rf-key">Tahan Beli</span><span>stok masih cukup 6 hari atau lebih</span></div>
-              <div class="rf-row"><span class="rf-key">Laku Stabil</span><span>kebutuhan harian, tetap laku saat libur</span></div>
+              <div class="rf-row"><span class="rf-key">Laku Stabil</span><span>kebutuhan harian seperti sembako</span></div>
             </div>
           </details>
           <div class="adv-tabs">
@@ -8329,9 +8315,9 @@
 
     // Satu barang hanya muncul di satu saran: habis < 6 hari = Restock, selebihnya Tahan Beli
     function adviceItems(data, tab) {
-      if (tab === 'staples') return data.stable_staples || [];
-      if (tab === 'hold') return (data.hold_warnings || []).filter(i => Number(i.days_cover) >= 6);
-      return (data.student_restock || []).filter(i => Number(i.suggested_order_qty) > 0 && Number(i.days_cover) < 6);
+      if (tab === 'staples') return data.staples || [];
+      if (tab === 'hold') return (data.hold || []).filter(i => Number(i.days_cover) >= 6);
+      return (data.restock || []).filter(i => Number(i.suggested_order_qty) > 0 && Number(i.days_cover) < 6);
     }
 
     let seasonalExpanded = false;
@@ -8359,7 +8345,7 @@
       const info = {
         restock: ['Tidak ada barang yang perlu dibeli sekarang.', 'Beli sejumlah ini supaya stok cukup untuk 14 hari.'],
         hold: ['Tidak ada barang yang perlu ditahan.', 'Stoknya masih cukup, jadi belum perlu dibeli lagi.'],
-        staples: ['Belum ada barang di kelompok ini.', 'Tetap laku saat kampus libur. Jaga stoknya jangan sampai kosong.']
+        staples: ['Belum ada barang di kelompok ini.', 'Kebutuhan harian yang selalu dicari. Jaga stoknya jangan sampai kosong.']
       }[tab];
       if (!items.length) return `<div class="tp-empty">${info[0]}</div>`;
 
@@ -8367,7 +8353,7 @@
       const rows = (seasonalExpanded ? items : items.slice(0, INV_PREVIEW)).map(i => {
         const stock = Number(i.stock || 0);
         const days = Number(i.days_cover || 0);
-        const perDay = Number((tab === 'hold' ? i.daily_sales : i.daily_velocity_active) || 0);
+        const perDay = Number(i.daily_sales || 0);
         const cls = days < 3 ? 'is-bad' : days < 6 ? 'is-due' : 'is-ok';
         const badge = stock <= 0 ? ['is-bad', 'Habis']
           : perDay <= 0 ? ['is-none', 'Belum laku'] : [cls, `Habis ± ${fmtDaysLeft(days)}`];
@@ -8379,7 +8365,7 @@
         return `<div class="inv-row">
           <button type="button" class="inv-main" onclick="openProductAnalytics(${i.id})">
             <div class="inv-name">${escHtml(i.name)}</div>
-            <div class="inv-sub"><span class="tp-badge ${badge[0]}">${badge[1]}</span><span>Stok ${num(stock)} · laku ${num(perDay)}/hari${tab === 'staples' && data.has_break_data ? ` · libur ${num(i.daily_velocity_break)}/hari` : ''}</span></div>
+            <div class="inv-sub"><span class="tp-badge ${badge[0]}">${badge[1]}</span><span>Stok ${num(stock)} · laku ${num(perDay)}/hari</span></div>
           </button>
           ${right}
         </div>`;
@@ -8510,11 +8496,16 @@
       }
     }
 
-    // ── Libur kampus ──
-    let seasonsCache = [];
-    let editingSeasonId = null;
+    // ── Momen: catatan waktu bebas yang penjualannya bisa dibandingkan ──
+    let moments = [];
+    let momentId = null;          // momen yang sedang dibuka
+    let momentOther = '';         // '' = masa tepat sebelumnya, selain itu id momen lain
+    let momentTab = 'top';
+    let momentResult = null;
+    let momentsExpanded = false;
+    let momentItemsExpanded = false;
 
-    const isBreak = sz => String(sz.phase_type || '').includes('break');
+    const mEl = id => document.getElementById(id);
 
     function _isoDate(d) {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -8529,140 +8520,253 @@
       return Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
     }
 
-    function _fmtSeasonDate(iso) {
-      if (!iso) return '-';
-      const [y, m, d] = iso.split('-').map(Number);
-      return new Date(y, m - 1, d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    // "18 Jan – 7 Feb 2027": tahun cukup sekali bila sama
+    function fmtDateRange(a, b) {
+      const fmt = (iso, year) => {
+        const [y, m, d] = iso.split('-').map(Number);
+        return new Date(y, m - 1, d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) });
+      };
+      return a === b ? fmt(a, true) : `${fmt(a, a.slice(0, 4) !== b.slice(0, 4))} – ${fmt(b, true)}`;
     }
 
-    async function openSeasonModal() {
-      document.getElementById('season-calendar-modal').classList.add('active');
-      showSeasonList();
-      const loaded = await loadSeasonsList();
-      // Belum ada libur mendatang: langsung ke formulir, tidak perlu menekan "Tambah" dulu
-      if (loaded && !seasonsCache.some(sz => isBreak(sz) && sz.end_date >= _isoDate(new Date()))) openSeasonForm();
+    function momentStatus(m) {
+      const today = _isoDate(new Date());
+      if (m.start_date > today) {
+        const n = _daysBetween(today, m.start_date);
+        return n === 1 ? 'Mulai besok' : `${n} hari lagi`;
+      }
+      return m.end_date >= today ? 'Sedang berjalan' : `${_daysBetween(m.start_date, m.end_date) + 1} hari`;
     }
 
-    function closeSeasonModal() {
-      document.getElementById('season-calendar-modal').classList.remove('active');
-    }
-
-    function showSeasonList() {
-      editingSeasonId = null;
-      document.getElementById('season-sheet-title').textContent = 'Libur kampus';
-      document.getElementById('season-list-view').hidden = false;
-      document.getElementById('season-form').hidden = true;
-    }
-
-    function openSeasonForm(id = null) {
-      const sz = seasonsCache.find(x => x.id === id);
-      editingSeasonId = sz ? sz.id : null;
-      document.getElementById('season-sheet-title').textContent = sz ? 'Ubah libur' : 'Kapan kampus libur?';
-      document.getElementById('season-start').value = sz ? sz.start_date : '';
-      document.getElementById('season-back').value = sz ? _addDays(sz.end_date, 1) : '';
-      document.getElementById('btn-delete-season').hidden = !sz;
-      document.getElementById('btn-season-back').hidden = !seasonsCache.some(isBreak);
-      document.getElementById('season-list-view').hidden = true;
-      document.getElementById('season-form').hidden = false;
-      updateSeasonDateHint();
-    }
-
-    function setSeasonHint(text, isError = false) {
-      const hint = document.getElementById('season-date-hint');
-      hint.textContent = text;
-      hint.classList.toggle('error', isError);
-    }
-
-    function updateSeasonDateHint() {
-      const start = document.getElementById('season-start').value;
-      const back = document.getElementById('season-back').value;
-      if (!start || !back) { setSeasonHint(''); return false; }
-      const days = _daysBetween(start, back);
-      if (days < 1) { setSeasonHint('Tanggal masuk harus setelah tanggal mulai libur.', true); return false; }
-      setSeasonHint(`Libur ${days} hari`);
-      return true;
-    }
-
-    function seasonRowHtml(sz, today) {
-      const status = sz.end_date < today ? 'Sudah lewat'
-        : sz.start_date <= today ? 'Sedang berlangsung' : `${_daysBetween(today, sz.start_date)} hari lagi`;
-      const custom = sz.name && !/^libur (kampus|semester|panjang.*)$/i.test(sz.name) ? `${escHtml(sz.name)} · ` : '';
-      return `<button type="button" class="season-row" onclick="openSeasonForm(${sz.id})">
-        <span style="flex:1; min-width:0;">
-          <b>${_fmtSeasonDate(sz.start_date)} – ${_fmtSeasonDate(sz.end_date)}</b>
-          <small>${custom}${status}</small>
-        </span>
-        <span class="season-row-edit">Ubah</span>
-      </button>`;
-    }
-
-    async function loadSeasonsList() {
-      const container = document.getElementById('seasons-table-container');
-      if (!container) return false;
+    async function loadMoments() {
+      const card = mEl('moments-card');
       try {
         const res = await fetch(`${API_BASE}/api/mini/seasons?tenant_id=${activeTenantId}`, { headers });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
-        seasonsCache = Array.isArray(data) ? data : [];
-
-        const today = _isoDate(new Date());
-        const breaks = seasonsCache.filter(isBreak).sort((a, b) => a.start_date.localeCompare(b.start_date));
-        const past = breaks.filter(sz => sz.end_date < today).reverse();
-        const ahead = breaks.filter(sz => sz.end_date >= today);
-        container.innerHTML = (ahead.map(sz => seasonRowHtml(sz, today)).join('') || '<div class="season-form-note">Belum ada libur berikutnya.</div>')
-          + (past.length ? `<details class="season-past"><summary>Libur yang sudah lewat (${past.length})</summary>${past.map(sz => seasonRowHtml(sz, today)).join('')}</details>` : '');
-        return true;
-      } catch (err) {
-        container.innerHTML = '<div class="season-form-note">Jadwal gagal dimuat. Tutup lalu buka lagi.</div>';
-        return false;
+        if (!res.ok) throw new Error();
+        moments = (await res.json()).sort((a, b) => b.start_date.localeCompare(a.start_date));
+        renderMoments();
+      } catch (_) {
+        card.innerHTML = '<div class="stk-card-title">Momen</div><div class="season-form-note">Gagal dimuat. Tutup lalu buka lagi.</div>';
       }
     }
 
+    function renderMoments() {
+      const rows = (momentsExpanded ? moments : moments.slice(0, INV_PREVIEW)).map(m => `
+        <button type="button" class="season-row" onclick="openMoment(${m.id})">
+          <span style="flex:1; min-width:0;">
+            <b>${escHtml(m.name)}</b>
+            <small>${fmtDateRange(m.start_date, m.end_date)} · ${momentStatus(m)}</small>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:var(--text-sub);"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>`).join('');
+      mEl('moments-card').innerHTML = `
+        <div class="season-now">
+          <div class="stk-card-title" style="flex:1; margin:0;">Momen</div>
+          <button type="button" class="sku-act-btn owner-act" onclick="openMomentForm()">Tambah</button>
+        </div>
+        ${rows ? `<div style="margin-top:4px;">${rows}</div>${invMoreButton(moments.length, momentsExpanded, 'toggleMoments()', 'momen')}`
+          : '<div class="season-now-sub">Catat waktu seperti Ramadan, ujian, atau libur, lalu lihat barang apa yang paling laku saat itu.</div>'}`;
+    }
+
+    function toggleMoments() {
+      momentsExpanded = !momentsExpanded;
+      renderMoments();
+    }
+
+    function closeMomentModal() {
+      mEl('moment-modal').classList.remove('active');
+    }
+
+    function showMomentView(title, form) {
+      mEl('moment-title').textContent = title;
+      mEl('moment-form').hidden = !form;
+      mEl('moment-detail').hidden = form;
+      mEl('moment-modal').classList.add('active');
+    }
+
+    // ── Hasil & perbandingan ──
+    async function openMoment(id) {
+      momentId = id;
+      momentOther = '';
+      momentTab = 'top';
+      momentItemsExpanded = false;
+      await loadMomentResult();
+    }
+
+    async function loadMomentResult() {
+      const m = moments.find(x => x.id === momentId);
+      if (!m) return closeMomentModal();
+      showMomentView(m.name, false);
+      if (!momentResult || momentResult.id !== m.id) mEl('moment-detail').innerHTML = '<div class="season-form-note">Memuat...</div>';
+      const asked = `${m.id}:${momentOther}`;
+      try {
+        const res = await fetch(`${API_BASE}/api/mini/seasons/${m.id}/compare?tenant_id=${activeTenantId}${momentOther ? `&other=${momentOther}` : ''}`, { headers });
+        const data = await res.json();
+        if (!res.ok) throw new Error();
+        if (asked !== `${momentId}:${momentOther}`) return; // sudah pindah pilihan
+        momentResult = { ...data, id: m.id };
+        renderMomentResult();
+      } catch (_) {
+        mEl('moment-detail').innerHTML = '<div class="season-form-note">Penjualannya gagal dimuat. Coba buka lagi.</div>';
+      }
+    }
+
+    // Persen perubahan; null bila pembandingnya nol
+    const changePct = (now, old) => old > 0 ? Math.round((now - old) / old * 100) : null;
+    const fmtNum = n => Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+
+    function momentProducts(tab) {
+      const list = momentResult.products;
+      if (tab === 'top') return list.filter(p => p.qty > 0);
+      const diff = p => p.per_day - p.other_per_day;
+      return tab === 'up' ? list.filter(p => diff(p) > 0).sort((a, b) => diff(b) - diff(a))
+        : list.filter(p => diff(p) < 0).sort((a, b) => diff(a) - diff(b));
+    }
+
+    function renderMomentResult() {
+      const m = moments.find(x => x.id === momentId);
+      const { started, current, other } = momentResult;
+      const ongoing = started && m.end_date >= _isoDate(new Date());
+      const head = `
+        <div class="season-now">
+          <div class="season-form-note" style="flex:1;">${fmtDateRange(m.start_date, m.end_date)} · ${momentStatus(m)}</div>
+          <button type="button" class="sku-act-btn owner-act" onclick="openMomentForm(${m.id})">Ubah</button>
+        </div>`;
+      if (!started || !current || !current.trx) {
+        mEl('moment-detail').innerHTML = `${head}<div class="tp-empty">${!started ? 'Belum mulai. Penjualannya muncul di sini setelah momen berjalan.' : 'Belum ada penjualan yang tercatat pada momen ini.'}</div>`;
+        return;
+      }
+
+      const today = _isoDate(new Date());
+      const options = [`<option value="">${_daysBetween(m.start_date, current.end_date) + 1} hari sebelumnya</option>`].concat(moments
+        .filter(x => x.id !== m.id && x.start_date <= today)
+        .map(x => `<option value="${x.id}" ${String(x.id) === momentOther ? 'selected' : ''}>${escHtml(x.name)} (${fmtDateRange(x.start_date, x.end_date)})</option>`)).join('');
+      const pct = other ? changePct(current.revenue_per_day, other.revenue_per_day) : null;
+      const verdict = !other ? 'Belum ada penjualan pembanding'
+        : pct === null ? 'Pembandingnya belum ada penjualan'
+        : pct === 0 ? 'Penjualan per hari sama' : `Penjualan per hari ${pct > 0 ? 'naik' : 'turun'} ${Math.abs(pct)}%`;
+      const row = (label, a, b) => `<tr><th scope="row">${label}</th><td>${a}</td><td>${other ? b : '–'}</td></tr>`;
+
+      const tabs = [['top', 'Terlaris'], ['up', 'Naik'], ['down', 'Turun']];
+      if (!other) momentTab = 'top';
+      mEl('moment-detail').innerHTML = `${head}
+        <label class="season-field-label" for="moment-other">Dibandingkan dengan</label>
+        <div class="moment-select"><select id="moment-other" class="season-input" onchange="momentOther = this.value; momentItemsExpanded = false; loadMomentResult();">${options}</select></div>
+        <div class="moment-verdict">${verdict}</div>
+        <table class="moment-table">
+          <thead><tr><td></td><th scope="col">Momen ini</th><th scope="col">Pembanding</th></tr></thead>
+          <tbody>
+            ${row('Penjualan per hari', fmtRp(current.revenue_per_day), fmtRp(other?.revenue_per_day))}
+            ${row('Transaksi per hari', fmtNum(current.trx_per_day), fmtNum(other?.trx_per_day))}
+            ${row('Lama dihitung', `${current.days} hari`, `${other?.days} hari`)}
+          </tbody>
+        </table>
+        ${ongoing && current.end_date < today ? '<div class="season-form-note" style="margin-top:8px;">Masih berjalan, jadi dihitung sampai kemarin.</div>' : ''}
+        ${other ? `<div class="adv-tabs">${tabs.map(([k, t]) => `<button type="button" class="${momentTab === k ? 'active' : ''}" onclick="momentTab = '${k}'; momentItemsExpanded = false; renderMomentResult();">${t}</button>`).join('')}</div>`
+          : '<div class="season-field-label">Barang terlaris</div>'}
+        ${renderMomentProducts(!!other)}`;
+    }
+
+    function renderMomentProducts(compared) {
+      const items = momentProducts(momentTab);
+      if (!items.length) {
+        return `<div class="tp-empty">${{ top: 'Rincian barangnya tidak tercatat.', up: 'Tidak ada barang yang naik.', down: 'Tidak ada barang yang turun.' }[momentTab]}</div>`;
+      }
+      const rows = (momentItemsExpanded ? items : items.slice(0, INV_PREVIEW)).map(p => {
+        let badge = '';
+        if (compared) {
+          const pct = changePct(p.per_day, p.other_per_day);
+          badge = pct === null ? '<span class="tp-badge is-ok">Baru laku</span>'
+            : p.qty === 0 ? '<span class="tp-badge is-bad">Tidak laku</span>'
+            : pct === 0 ? '<span class="tp-badge is-none">Sama</span>'
+            : `<span class="tp-badge ${pct > 0 ? 'is-ok' : 'is-bad'}">${pct > 0 ? '+' : '−'}${Math.abs(pct)}%</span>`;
+        }
+        return `<div class="inv-row">
+          <div class="inv-main">
+            <div class="inv-name">${escHtml(p.name)}</div>
+            <div class="inv-sub"><span>${fmtNum(p.qty)} terjual · ${fmtNum(p.per_day)}/hari${compared ? ` · pembanding ${fmtNum(p.other_per_day)}/hari` : ''}</span></div>
+          </div>
+          ${badge}
+        </div>`;
+      }).join('');
+      return `<div>${rows}</div>${invMoreButton(items.length, momentItemsExpanded, 'momentItemsExpanded = !momentItemsExpanded; renderMomentResult()', 'barang')}`;
+    }
+
+    // ── Tambah / ubah ──
+    function openMomentForm(id = null) {
+      const m = moments.find(x => x.id === id);
+      momentId = m ? m.id : null;
+      mEl('moment-name').value = m ? m.name : '';
+      mEl('moment-start').value = m ? m.start_date : _isoDate(new Date());
+      mEl('moment-end').value = m ? m.end_date : '';
+      mEl('btn-delete-moment').hidden = !m;
+      checkMomentDates();
+      showMomentView(m ? 'Ubah momen' : 'Momen baru', true);
+    }
+
+    function cancelMomentForm() {
+      if (momentId) loadMomentResult(); else closeMomentModal();
+    }
+
+    function setMomentHint(text, isError = false) {
+      mEl('moment-hint').textContent = text;
+      mEl('moment-hint').classList.toggle('error', isError);
+    }
+
+    function setMomentLength(days) {
+      const start = mEl('moment-start');
+      if (!start.value) start.value = _isoDate(new Date());
+      mEl('moment-end').value = _addDays(start.value, days - 1);
+      checkMomentDates();
+    }
+
+    function checkMomentDates() {
+      const a = mEl('moment-start').value, b = mEl('moment-end').value;
+      if (!a || !b) { setMomentHint(''); return false; }
+      if (b < a) { setMomentHint('Tanggal selesai harus setelah tanggal mulai.', true); return false; }
+      setMomentHint(`Lamanya ${_daysBetween(a, b) + 1} hari`);
+      return true;
+    }
+
     document.addEventListener('change', (e) => {
-      if (e.target?.id === 'season-start' || e.target?.id === 'season-back') updateSeasonDateHint();
+      if (e.target?.id === 'moment-start' || e.target?.id === 'moment-end') checkMomentDates();
     });
 
-    async function saveNewSeason(e) {
+    async function saveMoment(e) {
       e.preventDefault();
-      const start = document.getElementById('season-start').value;
-      const back = document.getElementById('season-back').value;
-      if (!start || !back) { setSeasonHint('Isi kedua tanggalnya dulu.', true); return; }
-      if (!updateSeasonDateHint()) return;
-      const btn = document.getElementById('btn-save-season');
+      const name = mEl('moment-name').value.trim();
+      if (!name) { setMomentHint('Isi nama momennya dulu.', true); return; }
+      if (!mEl('moment-start').value || !mEl('moment-end').value) { setMomentHint('Isi tanggal mulai dan selesainya.', true); return; }
+      if (!checkMomentDates()) return;
+      const btn = mEl('btn-save-moment');
       btn.disabled = true;
       try {
-        const id = editingSeasonId;
+        const id = momentId;
         const res = await fetch(`${API_BASE}/api/mini/seasons${id ? '/' + id : ''}`, {
           method: id ? 'PUT' : 'POST',
           headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            phase_type: _daysBetween(start, back) >= 45 ? 'long_break' : 'short_break',
-            start_date: start,
-            end_date: _addDays(back, -1),
-          })
+          body: JSON.stringify({ name, start_date: mEl('moment-start').value, end_date: mEl('moment-end').value })
         });
         const result = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Belum tersimpan. Coba lagi.');
-        closeSeasonModal();
-        showToast('Jadwal libur disimpan.');
-        await Promise.all([loadSeasonsList(), loadSeasonalAnalytics()]);
+        await loadMoments();
+        await openMoment(result.season.id);
       } catch (err) {
-        setSeasonHint(err.message, true);
+        setMomentHint(err.message, true);
       } finally {
         btn.disabled = false;
       }
     }
 
-    async function deleteSeason() {
-      const id = editingSeasonId;
-      if (!id || !await showConfirmModal('Hapus libur ini dari jadwal?')) return;
+    async function deleteMoment() {
+      if (!momentId || !await showConfirmModal('Hapus momen ini? Data penjualannya tetap ada.')) return;
       try {
-        const res = await fetch(`${API_BASE}/api/mini/seasons/${id}`, { method: 'DELETE', headers });
+        const res = await fetch(`${API_BASE}/api/mini/seasons/${momentId}`, { method: 'DELETE', headers });
         if (!res.ok) throw new Error();
-        await Promise.all([loadSeasonsList(), loadSeasonalAnalytics()]);
-        showSeasonList();
+        closeMomentModal();
+        await loadMoments();
       } catch (_) {
-        setSeasonHint('Belum terhapus. Coba lagi.', true);
+        setMomentHint('Belum terhapus. Coba lagi.', true);
       }
     }
 
@@ -8786,6 +8890,7 @@
         loadProductAnalyticsList(),
         loadFinancialLedger(),
         loadSeasonalAnalytics(),
+        loadMoments(),
         loadStoreScheduleData(),
         loadOnlineOrders(),
         loadRecentPosTransactions(),
@@ -8819,7 +8924,7 @@
       keuangan: 'Unduh laporan Excel dan cek ringkasan omzet serta perkiraan laba toko.',
       titipan: 'Barang milik orang lain yang dijual di toko. Setelah laku, uangnya disetor ke penitip sebesar Harga Beli.',
       sku: 'Penjualan 30 hari terakhir dan sisa stok tiap barang. Ketuk barang untuk melihat detail atau mengubah datanya.',
-      siklus: 'Lihat jam ramai, libur kampus, dan barang yang perlu dibeli.'
+      siklus: 'Bandingkan penjualan antar momen dan lihat barang yang perlu dibeli.'
     };
 
     function switchReportSubTab(subKey) {
