@@ -229,7 +229,7 @@ async def handle_add_product(update: Update, context: ContextTypes.DEFAULT_TYPE)
         product_id = int(data.split("_")[2])
 
         db = SessionLocal()
-        product = db.query(Product).filter(Product.id == product_id).first()
+        product = db.query(Product).filter(Product.id == product_id, Product.tenant_id == get_tenant_id(update.effective_user.id)).first()
         db.close()
 
         if not product:

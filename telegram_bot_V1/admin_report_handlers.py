@@ -14,6 +14,7 @@ from telegram.ext import (
 )
 
 from auth import require, get_tenant_id, can
+from store_mode import store_team
 from transaction_service import (
     get_daily_summary, get_period_summary, get_top_products,
     get_transaction_history, get_transaction_detail,
@@ -238,7 +239,7 @@ async def handle_void_select(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return VOID_LIST
 
     trx_id = int(data.split("_")[2])
-    trx, items = get_transaction_detail(trx_id)
+    trx, items = get_transaction_detail(trx_id, store_team(get_tenant_id(update.effective_user.id)))
 
     if not trx:
         await query.edit_message_text("❌ Transaksi tidak ditemukan.")
@@ -356,7 +357,7 @@ async def handle_trx_detail_callback(update: Update, context: ContextTypes.DEFAU
         return
 
     trx_id = int(query.data.split("_")[2])
-    trx, items = get_transaction_detail(trx_id)
+    trx, items = get_transaction_detail(trx_id, store_team(get_tenant_id(update.effective_user.id)))
 
     if not trx:
         await query.edit_message_text("❌ Transaksi tidak ditemukan.")

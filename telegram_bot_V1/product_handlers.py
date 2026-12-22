@@ -363,7 +363,7 @@ async def product_edit_product(update: Update, context: ContextTypes.DEFAULT_TYP
     context.user_data["edit_product_id"] = product_id
 
     db = SessionLocal()
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = db.query(Product).filter(Product.id == product_id, Product.tenant_id == get_tenant_id(update.effective_user.id)).first()
     db.close()
 
     await query.edit_message_text(
@@ -389,7 +389,8 @@ async def product_edit_price(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
     db = SessionLocal()
     product = db.query(Product).filter(
-        Product.id == context.user_data.get("edit_product_id")
+        Product.id == context.user_data.get("edit_product_id"),
+        Product.tenant_id == get_tenant_id(update.effective_user.id)
     ).first()
     if product:
         product.price = price
@@ -473,7 +474,7 @@ async def product_del_product(update: Update, context: ContextTypes.DEFAULT_TYPE
     product_id = int(data.split("_p_")[1])
     
     db = SessionLocal()
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = db.query(Product).filter(Product.id == product_id, Product.tenant_id == get_tenant_id(update.effective_user.id)).first()
     if product:
         try:
             db.delete(product)
@@ -562,7 +563,7 @@ async def product_view_product(update: Update, context: ContextTypes.DEFAULT_TYP
     # Product selected - show details
     product_id = int(data.split("_p_")[1])
     db = SessionLocal()
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = db.query(Product).filter(Product.id == product_id, Product.tenant_id == get_tenant_id(update.effective_user.id)).first()
     db.close()
 
     if product:

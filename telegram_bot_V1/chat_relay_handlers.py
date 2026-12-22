@@ -196,6 +196,8 @@ async def handle_chat_callback(update: Update, context: ContextTypes.DEFAULT_TYP
                 tid = int(parts[3])
             except ValueError:
                 return
+            if tid not in store_team(get_tenant_id(update.effective_user.id)):
+                return
             db = SessionLocal()
             try:
                 last_cust = (
@@ -208,7 +210,7 @@ async def handle_chat_callback(update: Update, context: ContextTypes.DEFAULT_TYP
                 cust_label = (
                     (last_cust.customer_name if last_cust and last_cust.customer_name else None)
                     or (bot_u.full_name if bot_u and bot_u.full_name else None)
-                    or (f"@{bot_u.username}" if bot_u and bot_u.username else None)
+                    or (f"@{bot_u.telegram_username}" if bot_u and bot_u.telegram_username else None)
                     or f"Pelanggan #{cust_id}"
                 )
             finally:

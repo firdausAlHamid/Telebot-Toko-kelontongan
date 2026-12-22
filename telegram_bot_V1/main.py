@@ -73,6 +73,7 @@ from auth import (
     is_owner as auth_is_owner, validate_and_activate_token, get_tenant_id, get_store_name,
     register_new_store_owner,
 )
+from store_mode import store_team
 from menu_helpers import (
     build_main_menu, show_main_menu, build_onboarding_keyboard,
     get_miniapp_urls, dashboard_label,
@@ -727,6 +728,14 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await update.message.reply_text(msg)
             else:
                 await update.message.reply_text(msg)
+        # Tautan dari halaman pendaftaran toko. Staf dikecualikan supaya tautan
+        # orang lain tidak bisa memindahkan mereka ke toko yang berbeda.
+        elif token.upper().startswith("POS-OWNER-"):
+            if auth_is_kasir(user_id):
+                msg = "Akun ini sudah terdaftar sebagai staf toko. Pakai akun Telegram lain untuk toko baru."
+            else:
+                _, msg = validate_and_activate_token(user_id, token, tg_user.username, tg_user.full_name)
+            await update.message.reply_text(msg, parse_mode="Markdown")
 
     try:
         from config import API_BASE_URL
@@ -1300,7 +1309,10 @@ async def button_click(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.answer("🧾 Membuat struk...")
         
         db = SessionLocal()
-        trx = db.query(Transaction).filter(Transaction.id == trx_id).first()
+        trx = db.query(Transaction).filter(
+            Transaction.id == trx_id,
+            Transaction.tenant_id.in_(store_team(get_tenant_id(update.effective_user.id))),
+        ).first()
         if not trx:
             await query.edit_message_text("❌ Transaksi tidak ditemukan.")
             db.close()

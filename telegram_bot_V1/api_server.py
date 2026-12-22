@@ -92,12 +92,22 @@ except ImportError:
     BOT_TOKEN = os.getenv("BOT_TOKEN", "")
     OWNER_TELEGRAM_ID = int(os.getenv("OWNER_TELEGRAM_ID", "0"))
 
+from tenant_guard import Denied, TenantGuard, allowed_tenants, is_main_store, own_tenant
+
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="POS Toko Bot API",
     description="Backend API for Telegram POS Bot V2",
     version="2.0.0",
+)
+
+# Staf hanya boleh membuka data tokonya sendiri (lihat tenant_guard.py)
+app.add_middleware(
+    TenantGuard,
+    identify=lambda init_data: validate_telegram_init_data(init_data),
+    is_local_dev=lambda request, init_data: _is_local_dev_request(request, init_data),
+    super_owner_id=OWNER_TELEGRAM_ID,
 )
 
 # GZip compression shrinks HTML & JSON payloads ~5-8x over ngrok/mobile
@@ -112,6 +122,11 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Content-Disposition"],
 )
+
+
+@app.exception_handler(Denied)
+async def tenant_denied_handler(request: Request, exc: Denied):
+    return JSONResponse({"detail": exc.detail}, status_code=exc.status)
 
 @app.middleware("http")
 async def disable_cache_for_miniapp(request: Request, call_next):
@@ -131,7 +146,7 @@ async def disable_cache_for_miniapp(request: Request, call_next):
         response.headers["ngrok-skip-browser-warning"] = "true"
     return response
 
-from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 
 @app.get("/")
 async def root_redirect():
@@ -145,7 +160,6 @@ async def root_redirect():
 
 class RegisterOwnerRequest(BaseModel):
     store_name: str
-    telegram_username: str   # @username without @, for display only
 
 
 class GenerateKasirTokenRequest(BaseModel):
@@ -382,28 +396,15 @@ def get_current_user(request: Request) -> AuthUser:
     """
     FastAPI dependency that extracts and validates caller identity & role:
     1. Cryptographic HMAC-SHA256 signature via Telegram Mini App initData (X-Telegram-Init-Data)
-    2. Server admin secret key via X-API-Secret or Authorization: Bearer
-    3. Explicit Dev Role header (X-Dev-Role) for local browser testing & automated tests
+    2. Explicit Dev Role header (X-Dev-Role) for local browser testing & automated tests
 
     Raises HTTPException(401) if no valid credentials provided.
     """
     init_data = request.headers.get("X-Telegram-Init-Data") or request.query_params.get("init_data", "")
-    api_secret = request.headers.get("X-API-Secret")
-    auth_header = request.headers.get("Authorization", "")
-    if auth_header.startswith("Bearer "):
-        bearer_token = auth_header[7:].strip()
-        if API_SECRET_KEY and bearer_token == API_SECRET_KEY:
-            api_secret = API_SECRET_KEY
-
-    # 1. API Secret / Admin Key Bypass
-    if API_SECRET_KEY and api_secret == API_SECRET_KEY:
-        req_tid = request.headers.get("X-Tenant-Id")
-        tenant_id = int(req_tid) if (req_tid and req_tid.isdigit()) else 2
-        return AuthUser(telegram_id=0, role="owner", tenant_id=tenant_id, full_name="Admin Server")
 
     db = SessionLocal()
     try:
-        # 2. Telegram WebApp cryptographic initData validation
+        # 1. Telegram WebApp cryptographic initData validation
         if init_data and ("hash=" in init_data or "user=" in init_data):
             tg_data = validate_telegram_init_data(init_data)
             if not tg_data:
@@ -449,7 +450,7 @@ def get_current_user(request: Request) -> AuthUser:
                 real_role=real_role,
             )
 
-        # 3. Development / Localhost browser testing ONLY (blocked over ngrok or Telegram sessions)
+        # 2. Development / Localhost browser testing ONLY (blocked over ngrok or Telegram sessions)
         if _is_local_dev_request(request, init_data):
             dev_role = request.headers.get("X-Dev-Role")
             if not dev_role and "role" in request.query_params:
@@ -516,31 +517,37 @@ def require_real_owner(current_user: AuthUser = Depends(get_current_user)) -> Au
 # WEB APP ENDPOINTS (called by the registration website)
 # ==============================================================================
 
+OWNER_TOKEN_HOURS = 48
+MAX_WEB_REGISTRATIONS_PER_HOUR = 20
+
+
 @app.post("/api/web/register-owner")
-async def register_owner(req: RegisterOwnerRequest, x_api_secret: str = Header(None)):
+async def register_owner(req: RegisterOwnerRequest):
     """
-    Register a new owner via the web app.
-    Creates a Tenant + RegistrationToken.
-    The owner then uses this token in the Telegram bot to activate their account.
+    Pendaftaran toko dari halaman /website/ (terbuka untuk umum, tanpa kunci).
+    Membuat Tenant + token owner yang diaktifkan lewat bot Telegram.
     """
-    if x_api_secret != API_SECRET_KEY:
-        raise HTTPException(status_code=403, detail="Invalid API secret.")
-
-    username = req.telegram_username.lstrip("@").strip()
-    store_name = req.store_name.strip()
-
-    if not store_name:
-        raise HTTPException(status_code=400, detail="store_name is required.")
-    if not username:
-        raise HTTPException(status_code=400, detail="telegram_username is required.")
+    store_name = " ".join(req.store_name.split())
+    if not 3 <= len(store_name) <= 60:
+        raise HTTPException(status_code=400, detail="Nama toko harus 3 sampai 60 huruf.")
 
     db = SessionLocal()
 
+    # Halaman ini terbuka untuk umum, jadi jumlah pendaftarannya dibatasi
+    recent = db.query(func.count(RegistrationToken.id)).filter(
+        RegistrationToken.role == "owner",
+        RegistrationToken.created_by.is_(None),
+        RegistrationToken.created_at >= datetime.now() - timedelta(hours=1),
+    ).scalar()
+    if recent >= MAX_WEB_REGISTRATIONS_PER_HOUR:
+        db.close()
+        raise HTTPException(status_code=429, detail="Pendaftaran sedang ramai. Coba lagi satu jam lagi.")
+
     # Check if tenant with same name already registered
-    existing = db.query(Tenant).filter(Tenant.store_name == store_name).first()
+    existing = db.query(Tenant).filter(func.lower(Tenant.store_name) == store_name.lower()).first()
     if existing:
         db.close()
-        raise HTTPException(status_code=409, detail=f"Toko '{store_name}' sudah terdaftar.")
+        raise HTTPException(status_code=409, detail="Nama toko ini sudah dipakai. Coba nama lain.")
 
     # Create tenant (owner_id will be filled when they activate the token)
     tenant = Tenant(store_name=store_name, owner_id=0, is_active=True)
@@ -548,7 +555,7 @@ async def register_owner(req: RegisterOwnerRequest, x_api_secret: str = Header(N
     db.flush()  # get tenant.id
 
     token_str = "POS-OWNER-" + secrets.token_hex(4).upper()
-    expires = datetime.now() + timedelta(hours=48)
+    expires = datetime.now() + timedelta(hours=OWNER_TOKEN_HOURS)
 
     new_token = RegistrationToken(
         token=token_str,
@@ -562,13 +569,14 @@ async def register_owner(req: RegisterOwnerRequest, x_api_secret: str = Header(N
     tenant_id = tenant.id
     db.close()
 
-    logger.info(f"Owner registration token created: store='{store_name}', token={token_str}")
+    logger.info(f"Owner registration token created: store='{store_name}', tenant_id={tenant_id}")
 
     return {
         "success": True,
         "token": token_str,
         "store_name": store_name,
         "expires_at": expires.isoformat(),
+        "valid_hours": OWNER_TOKEN_HOURS,
         "instructions": (
             f"Buka bot Telegram dan kirim pesan: /start\n"
             f"Kemudian masukkan token kamu: {token_str}"
@@ -591,6 +599,7 @@ async def mini_whoami(request: Request):
             "role": user.role,
             "real_role": user.real_role,
             "tenant_id": user.tenant_id,
+            "is_main_store": is_main_store(user.tenant_id),
             "full_name": user.full_name,
         }
     except HTTPException:
@@ -3533,11 +3542,21 @@ async def mini_decide_store_request(request_id: int, req: StoreStatusDecision, c
     return {"success": True, "request": data}
 
 
+def _is_staff_of(request: Request, tenant_id: int | None) -> bool:
+    try:
+        user = get_current_user(request)
+    except HTTPException:
+        return False
+    if user.real_role not in ("owner", "kasir") and user.role not in ("owner", "kasir"):
+        return False
+    return tenant_id is None or tenant_id in allowed_tenants(user.tenant_id) or tenant_id == user.tenant_id
+
+
 @app.get("/api/mini/catalog")
-async def mini_catalog(tenant_id: int | None = None, category: str | None = None, q: str | None = None, include_drafts: bool = False):
+async def mini_catalog(request: Request, tenant_id: int | None = None, category: str | None = None, q: str | None = None, include_drafts: bool = False):
     """Catalog products and category list with active promo calculation.
 
-    Barang yang belum dilengkapi hanya dikirim bila include_drafts=1 (dashboard kasir/owner).
+    Harga beli, nama penitip, dan barang yang belum dilengkapi (include_drafts=1) hanya untuk staf toko itu.
     """
     db = SessionLocal()
     if tenant_id is not None:
@@ -3545,6 +3564,8 @@ async def mini_catalog(tenant_id: int | None = None, category: str | None = None
     else:
         first_with_prod = db.query(Product.tenant_id).filter(Product.tenant_id != None).first()
         tid = first_with_prod[0] if first_with_prod else None
+    for_staff = _is_staff_of(request, tid)
+    include_drafts = include_drafts and for_staff
 
     # Base filter for tenant
     base_cond = (Product.tenant_id == tid) if tid is not None else (Product.tenant_id == None)
@@ -3631,13 +3652,13 @@ async def mini_catalog(tenant_id: int | None = None, category: str | None = None
             "category": p.category,
             "subcategory": p.subcategory,
             "price": p.price,
-            "cost_price": p.cost_price or 0,
+            "cost_price": (p.cost_price or 0) if for_staff else 0,
             "stock": p.stock,
             "min_stock": int(p.min_stock or 0),
             "is_draft": bool(p.is_draft),
             "image_url": p.image_url,
             "is_consignment": bool(p.is_consignment),
-            "consignment_supplier": p.consignment_supplier or "",
+            "consignment_supplier": (p.consignment_supplier or "") if for_staff else "",
             "has_promo": bool(promo),
             "discount_label": discount_label,
             "discount_price": discount_price if promo else p.price,
@@ -4645,7 +4666,7 @@ async def get_pos_online_orders(
         if user_ids:
             bot_users = db.query(BotUser).filter(BotUser.telegram_id.in_(list(user_ids))).all()
             for bu in bot_users:
-                name_map[int(bu.telegram_id)] = bu.full_name or (f"@{bu.username}" if bu.username else None)
+                name_map[int(bu.telegram_id)] = bu.full_name or (f"@{bu.telegram_username}" if bu.telegram_username else None)
             missing_ids = [uid for uid in user_ids if not name_map.get(uid)]
             if missing_ids:
                 relays = (
@@ -5727,6 +5748,16 @@ async def mini_upload_image(
     """
     if not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="File harus berupa gambar (JPEG, PNG, WEBP, dll).")
+    if product_id:
+        db = SessionLocal()
+        try:
+            owner_tid = db.query(Product.tenant_id).filter(Product.id == product_id).scalar()
+        finally:
+            db.close()
+        if owner_tid is not None:
+            own = allowed_tenants(current_user.tenant_id)
+            if owner_tid not in own:
+                raise Denied(403, "Akses ditolak: data ini milik toko lain.")
 
     # Generate unique filename
     ext = os.path.splitext(file.filename or "")[1].lower()
@@ -5752,8 +5783,11 @@ async def mini_upload_image(
         prod = db.query(Product).filter(Product.id == product_id).first()
         if prod:
             prod.image_url = image_rel_url
-            # Also sync to same product name across tenants so customer & cashier always see it
-            same_name_prods = db.query(Product).filter(Product.item_name == prod.item_name).all()
+            # Foto ikut dipasang di barang bernama sama pada Simulasi dan Toko Asli milik toko yang sama
+            same_name_prods = db.query(Product).filter(
+                Product.item_name == prod.item_name,
+                (Product.id == prod.id) | Product.tenant_id.in_(allowed_tenants(prod.tenant_id)),
+            ).all()
             for sp in same_name_prods:
                 sp.image_url = image_rel_url
             db.commit()
@@ -5809,6 +5843,7 @@ async def mini_stock_ocr_photo(
     current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
 ):
     """Membaca catatan stok / bon / tulisan tangan di kertas menggunakan AI Vision."""
+    tenant_id = own_tenant(current_user.tenant_id, tenant_id)
     ct = (file.content_type or "").lower()
     fname = (file.filename or "").lower()
     is_img_ext = fname.endswith((".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".bmp", ".gif"))
@@ -6519,6 +6554,7 @@ async def mini_stock_import_excel(
     current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
 ):
     """Import spreadsheet (.xlsx / .csv) dengan opsi Update / Tambah atau Timpa Keseluruhan."""
+    tenant_id = own_tenant(current_user.tenant_id, tenant_id)
     contents = await file.read()
     filename = file.filename or ""
     

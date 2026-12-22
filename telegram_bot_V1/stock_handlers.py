@@ -232,7 +232,7 @@ async def stock_in_product_select(update: Update, context: ContextTypes.DEFAULT_
     context.user_data["stk_product_id"] = product_id
 
     db = SessionLocal()
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = db.query(Product).filter(Product.id == product_id, Product.tenant_id == get_tenant_id(update.effective_user.id)).first()
     name = product.item_name if product else "?"
     current_stock = product.stock if product else 0
     db.close()
@@ -269,7 +269,7 @@ async def stock_in_qty(update: Update, context: ContextTypes.DEFAULT_TYPE):
     tenant_id = get_tenant_id(user_id)
 
     db = SessionLocal()
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = db.query(Product).filter(Product.id == product_id, Product.tenant_id == get_tenant_id(update.effective_user.id)).first()
     if product:
         product.stock += qty
         movement = StockMovement(
@@ -368,7 +368,7 @@ async def stock_out_product_select(update: Update, context: ContextTypes.DEFAULT
     context.user_data["stk_product_id"] = product_id
 
     db = SessionLocal()
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = db.query(Product).filter(Product.id == product_id, Product.tenant_id == get_tenant_id(update.effective_user.id)).first()
     name = product.item_name if product else "?"
     current_stock = product.stock if product else 0
     db.close()
@@ -403,7 +403,7 @@ async def stock_out_qty(update: Update, context: ContextTypes.DEFAULT_TYPE):
     tenant_id = get_tenant_id(user_id)
 
     db = SessionLocal()
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = db.query(Product).filter(Product.id == product_id, Product.tenant_id == get_tenant_id(update.effective_user.id)).first()
     if product:
         product.stock = max(0, product.stock - qty)
         movement = StockMovement(
@@ -514,7 +514,7 @@ async def stock_view_prod(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Product selected - show details
     product_id = int(data.split("_p_")[1])
     db = SessionLocal()
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = db.query(Product).filter(Product.id == product_id, Product.tenant_id == get_tenant_id(update.effective_user.id)).first()
     db.close()
 
     if product:
@@ -650,7 +650,7 @@ async def consign_product_select(update: Update, context: ContextTypes.DEFAULT_T
     context.user_data["stk_product_id"] = product_id
 
     db = SessionLocal()
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = db.query(Product).filter(Product.id == product_id, Product.tenant_id == get_tenant_id(update.effective_user.id)).first()
     db.close()
 
     if not product:
@@ -703,7 +703,7 @@ async def consign_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
     action = parts[3]
 
     db = SessionLocal()
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = db.query(Product).filter(Product.id == product_id, Product.tenant_id == get_tenant_id(update.effective_user.id)).first()
     if product:
         if action == "on":
             product.is_consignment = True
@@ -728,7 +728,7 @@ async def consign_supplier_input(update: Update, context: ContextTypes.DEFAULT_T
     product_id = context.user_data.get("stk_product_id")
 
     db = SessionLocal()
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = db.query(Product).filter(Product.id == product_id, Product.tenant_id == get_tenant_id(update.effective_user.id)).first()
     if product:
         product.consignment_supplier = supplier_name
         product.is_consignment = True
