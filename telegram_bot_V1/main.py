@@ -635,6 +635,30 @@ OWNER_COMMANDS = [
 ]
 
 
+# Muncul di chat yang masih kosong, sebelum pengguna menekan Start (maks. 512 huruf)
+BOT_DESCRIPTION = (
+    "Belanja di Toko Ciamis langsung dari Telegram 🛒\n\n"
+    "🔎 Cek harga dan stok barang\n"
+    "📱 Pesan dan bayar pakai QRIS\n"
+    "💬 Tanya langsung ke kasir\n\n"
+    "📍 Jalan Sukabirus, depan Gate 4 Telkom University\n\n"
+    "Tekan Start untuk mulai 👇"
+)
+# Muncul di profil bot dan saat tautannya dibagikan (maks. 120 huruf)
+BOT_SHORT_DESCRIPTION = "Cek stok, pesan, dan bayar belanjaan Toko Ciamis dari Telegram. Ambil di Jalan Sukabirus."
+
+
+async def sync_bot_profile(bot):
+    """Pasang teks perkenalan bot. Hanya dikirim kalau berubah, karena Telegram membatasi perubahannya."""
+    try:
+        if (await bot.get_my_description()).description != BOT_DESCRIPTION:
+            await bot.set_my_description(BOT_DESCRIPTION)
+        if (await bot.get_my_short_description()).short_description != BOT_SHORT_DESCRIPTION:
+            await bot.set_my_short_description(BOT_SHORT_DESCRIPTION)
+    except Exception as e:
+        logger.warning("Failed to set bot description (non-fatal): %s", e)
+
+
 async def refresh_chat_menu_button(bot, chat_id: int, user_id: int):
     """Samakan tombol kiri bawah dan daftar perintah "/" di chat ini dengan peran pengguna.
 
@@ -1440,6 +1464,7 @@ async def handler_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def post_init(application):
     """Register bot commands on startup."""
     await application.bot.set_my_commands(CUSTOMER_COMMANDS)
+    await sync_bot_profile(application.bot)
 
     # Staf yang sudah terdaftar langsung mendapat perintah sesuai perannya
     db = SessionLocal()
