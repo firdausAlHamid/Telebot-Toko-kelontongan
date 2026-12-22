@@ -2854,8 +2854,15 @@
     .bulk-link { min-width: 0; flex: 1; padding: 0; border: none; background: none; color: var(--text-white); font-family: var(--font-main); font-size: 13.5px; font-weight: 800; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 
     /* ── Contoh catatan & spreadsheet ── */
-    .ex-paper { padding: 0 12px 28px 34px; border-radius: 10px; color: #1e293b; background: linear-gradient(90deg, transparent 24px, #fca5a5 24px, #fca5a5 25px, transparent 25px), repeating-linear-gradient(#fffdf5 0 27px, #cbd5e1 27px 28px); font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; font-size: 12px; line-height: 28px; }
-    .ex-paper div { padding-left: 14px; text-indent: -14px; }
+    .ex-paper { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 722; border-radius: 10px; background: #fffdf5; }
+    .ex-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .ex-pick { min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--border-card); border-radius: 10px; background: var(--surface2); color: var(--text-sub); font-family: var(--font-main); font-size: 11.5px; font-weight: 700; cursor: pointer; }
+    .ex-pick img { display: block; width: 100%; height: 44px; object-fit: cover; object-position: left top; }
+    .ex-pick span { display: block; padding: 8px 4px; }
+    .ex-pick.active { border-color: #16a34a; box-shadow: 0 0 0 1px #16a34a; color: var(--text-white); }
+    .ex-use { width: 100%; height: 40px; margin-top: 8px; border: 1px solid #16a34a; border-radius: 10px; background: transparent; color: var(--brand-green); font-family: var(--font-main); font-size: 12.5px; font-weight: 800; cursor: pointer; }
+    .ex-use:disabled { border-color: var(--border-card); color: var(--text-sub); cursor: default; }
+    body.light-mode .ex-use:not(:disabled) { color: #15803d; }
     .ex-sheet { overflow-x: auto; border-radius: 10px; border: 1px solid #cbd5e1; background: #ffffff; }
     .ex-sheet table { border-collapse: collapse; font-size: 11px; color: #1e293b; white-space: nowrap; }
     .ex-sheet th, .ex-sheet td { padding: 6px 9px; border: 1px solid #e2e8f0; text-align: left; }
@@ -7326,12 +7333,9 @@
       <div id="ocr-example-container" style="margin-bottom:12px;">
         <div class="tp-sub" style="font-size:12px; margin:0 0 10px;">Untuk tiap barang, tulis <b>nama, harga beli, harga jual, stok</b>. Pastikan tulisannya jelas dan kertas tidak terpotong.</div>
         <div class="tp-label" style="margin-bottom:6px;">Contoh catatan</div>
-        <div class="ex-paper">
-          <div>Beras Ramos 5kg, beli 70.000, jual 79.000, stok 20</div>
-          <div>Minyak Filma 2L, beli 33.000, jual 36.800, stok 15</div>
-          <div>Gula Pasir 1kg, beli 15.500, jual 17.500, stok 30</div>
-          <div>Risoles, beli 2.000, jual 3.000, stok 15, titipan Bu Sari</div>
-        </div>
+        <img class="ex-paper" id="ocr-sample-img" alt="Contoh catatan barang tulisan tangan" />
+        <div class="ex-picks" id="ocr-sample-picks"></div>
+        <button type="button" class="ex-use" id="ocr-sample-use" onclick="useSample('ocr')"></button>
       </div>
 
       <!-- Hidden File & Camera Inputs -->
@@ -7554,13 +7558,10 @@
 
       <div id="excel-example-container" style="margin-bottom:12px;">
         <div class="tp-sub" style="font-size:12px; margin:0 0 10px;">Baris pertama berisi judul kolom seperti contoh. Yang wajib hanya <b>Nama Produk</b>. Harga dan stok ditulis angka saja.</div>
-        <div class="tp-label" style="margin-bottom:6px;">Contoh isi file (geser ke samping)</div>
-        <div class="ex-sheet"><table>
-            <tr><th>Nama Produk</th><th>Kategori</th><th>Harga Beli</th><th>Harga Jual</th><th>Stok</th><th>Konsinyasi</th><th>Supplier</th></tr>
-            <tr><td>Beras Ramos 5kg</td><td>Sembako</td><td class="n">70000</td><td class="n">79000</td><td class="n">20</td><td>Tidak</td><td></td></tr>
-            <tr><td>Indomie Goreng</td><td>Makanan</td><td class="n">2700</td><td class="n">3100</td><td class="n">116</td><td>Tidak</td><td></td></tr>
-            <tr><td>Risoles</td><td>Makanan</td><td class="n">2000</td><td class="n">3000</td><td class="n">15</td><td>Ya</td><td>Bu Sari</td></tr>
-        </table></div>
+        <div class="tp-label" style="margin-bottom:6px;">Contoh isi file (geser tabel ke samping)</div>
+        <div class="ex-sheet"><table id="excel-sample-table"></table></div>
+        <div class="ex-picks" id="excel-sample-picks"></div>
+        <button type="button" class="ex-use" id="excel-sample-use" onclick="useSample('excel')"></button>
         <div class="tp-sub" style="margin-top:8px;">Untuk barang yang sudah ada, angka Stok <b>menggantikan</b> stok lama. Sel yang kosong tidak mengubah apa pun.</div>
       </div>
 
@@ -13784,7 +13785,92 @@
     // ════════════════════════════════════════════════════════════════
     let currentOcrItems = [];
 
+    // Contoh siap pakai: gambar dan file aslinya ada di miniapp/samples/.
+    // Isi "rows" harus sama dengan isi file barang-<id>.xlsx.
+    const STOCK_SAMPLES = [
+      { id: 'sembako', label: 'Sembako', rows: [
+        ['Beras Ramos 5kg', 'Sembako', 70000, 79000, 20, 'Tidak', ''],
+        ['Minyak Filma 2L', 'Sembako', 33000, 36800, 15, 'Tidak', ''],
+        ['Gula Pasir 1kg', 'Sembako', 15500, 17500, 30, 'Tidak', ''],
+        ['Indomie Goreng', 'Makanan', 2700, 3100, 40, 'Tidak', '']] },
+      { id: 'jajanan', label: 'Jajanan', rows: [
+        ['Risoles', 'Makanan', 2000, 3000, 15, 'Ya', 'Bu Sari'],
+        ['Donat Gula', 'Makanan', 2500, 3500, 20, 'Ya', 'Bu Sari'],
+        ['Keripik Singkong', 'Makanan', 7000, 9000, 10, 'Ya', 'Pak Dedi'],
+        ['Teh Pucuk 350ml', 'Minuman', 3000, 4000, 24, 'Tidak', '']] },
+      { id: 'kebutuhan-kos', label: 'Kebutuhan kos', rows: [
+        ['Sabun Lifebuoy', 'Obat & Mandi', 3500, 4500, 24, 'Tidak', ''],
+        ['Pepsodent 190g', 'Obat & Mandi', 13000, 15500, 12, 'Tidak', ''],
+        ['Rinso 770g', 'Kebersihan', 20000, 23500, 10, 'Tidak', ''],
+        ['Tisu Nice 200s', 'Kebersihan', 8000, 10500, 18, 'Tidak', '']] }
+    ];
+    const SAMPLE_COLUMNS = ['Nama Produk', 'Kategori', 'Harga Beli', 'Harga Jual', 'Stok', 'Konsinyasi', 'Supplier'];
+    const pickedSample = { ocr: 'sembako', excel: 'sembako' };
+
+    function renderSamples(kind) {
+      const picked = STOCK_SAMPLES.find(x => x.id === pickedSample[kind]);
+      if (kind === 'ocr') {
+        document.getElementById('ocr-sample-img').src = `samples/catatan-${picked.id}.jpg`;
+      } else {
+        document.getElementById('excel-sample-table').innerHTML =
+          `<tr>${SAMPLE_COLUMNS.map(c => `<th>${c}</th>`).join('')}</tr>`
+          + picked.rows.map(r => `<tr>${r.map(v => `<td${typeof v === 'number' ? ' class="n"' : ''}>${escHtml(String(v))}</td>`).join('')}</tr>`).join('');
+      }
+      document.getElementById(`${kind}-sample-picks`).innerHTML = STOCK_SAMPLES.map(x =>
+        `<button type="button" class="ex-pick${x.id === picked.id ? ' active' : ''}" aria-pressed="${x.id === picked.id}" onclick="pickSample('${kind}', '${x.id}')">`
+        + (kind === 'ocr' ? `<img src="samples/catatan-${x.id}.jpg" alt="" />` : '')
+        + `<span>${x.label}</span></button>`).join('');
+      // Barang contoh tidak boleh masuk ke stok toko sungguhan
+      const useBtn = document.getElementById(`${kind}-sample-use`);
+      const canTry = currentDataMode === 'simulasi';
+      useBtn.disabled = !canTry;
+      useBtn.textContent = canTry ? 'Coba contoh ini' : 'Contoh bisa dicoba di mode Simulasi';
+    }
+
+    function pickSample(kind, id) {
+      pickedSample[kind] = id;
+      renderSamples(kind);
+    }
+
+    async function useSample(kind) {
+      if (currentDataMode !== 'simulasi') return;
+      const name = kind === 'ocr' ? `catatan-${pickedSample.ocr}.jpg` : `barang-${pickedSample.excel}.xlsx`;
+      const useBtn = document.getElementById(`${kind}-sample-use`);
+      useBtn.disabled = true;
+      useBtn.textContent = 'Memuat contoh...';
+      try {
+        const res = await fetch(`samples/${name}`);
+        if (!res.ok) throw new Error('gagal');
+        const blob = await res.blob();
+        const file = new File([blob], name, {
+          type: kind === 'ocr' ? 'image/jpeg' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        });
+        if (kind === 'ocr') await processOcrFile(file);
+        else {
+          setExcelFile(file);
+          document.getElementById('btn-submit-excel').scrollIntoView({ block: 'center' });
+        }
+      } catch (_) {
+        alert('Contoh gagal dimuat. Coba lagi.');
+      } finally {
+        renderSamples(kind);
+      }
+    }
+
+    // Hasil baca hanya berlaku untuk mode data tempat fotonya dibaca
+    let ocrItemsTenantId = null;
+
+    function clearOcrResult() {
+      currentOcrItems = [];
+      ocrItemsTenantId = null;
+      document.getElementById('ocr-result-container').style.display = 'none';
+      document.getElementById('btn-save-ocr-batch').style.display = 'none';
+      document.getElementById('ocr-filename-hint').textContent = 'Belum ada foto dipilih';
+    }
+
     function openOcrPhotoModal() {
+      if (ocrItemsTenantId !== activeTenantId) clearOcrResult();
+      renderSamples('ocr');
       document.getElementById('ocr-photo-modal').classList.add('active');
     }
 
@@ -13822,14 +13908,22 @@
       const inputEl = e.target;
       const file = inputEl.files && inputEl.files[0];
       if (!file) return;
+      await processOcrFile(file);
+      try { inputEl.value = ''; } catch (_) {}
+    }
 
+    async function processOcrFile(file) {
+      const readForTenantId = activeTenantId;
       const hint = document.getElementById('ocr-filename-hint');
       const loading = document.getElementById('ocr-loading');
       const resultBox = document.getElementById('ocr-result-container');
       const saveBtn = document.getElementById('btn-save-ocr-batch');
 
       if (hint) hint.textContent = `File: ${file.name} (Mengompres & memproses...)`;
-      if (loading) loading.style.display = 'block';
+      if (loading) {
+        loading.style.display = 'block';
+        loading.scrollIntoView({ block: 'center' });
+      }
       if (resultBox) resultBox.style.display = 'none';
       if (saveBtn) saveBtn.style.display = 'none';
 
@@ -13848,8 +13942,11 @@
         try { data = JSON.parse(rawText); } catch (_) {}
         if (res.ok && data.success) {
           currentOcrItems = data.items || [];
+          ocrItemsTenantId = readForTenantId;
           renderOcrItems();
           if (hint) hint.textContent = `Berhasil membaca: ${file.name}`;
+          if (loading) loading.style.display = 'none';
+          if (resultBox) resultBox.scrollIntoView({ block: 'center' });
         } else {
           alert(data.detail || data.message || `Gagal membaca gambar catatan (HTTP ${res.status}).`);
           if (hint) hint.textContent = `Gagal memproses gambar (HTTP ${res.status}).`;
@@ -13859,7 +13956,6 @@
         if (hint) hint.textContent = 'Koneksi error.';
       } finally {
         if (loading) loading.style.display = 'none';
-        try { inputEl.value = ''; } catch (_) {}
       }
     }
 
@@ -14155,6 +14251,7 @@
         if (res.ok && data.success) {
           alert(data.message);
           closeOcrPhotoModal();
+          clearOcrResult();
           await loadPosCatalog();
           await loadDashboardData();
         } else {
@@ -14176,6 +14273,7 @@
     let selectedExcelFile = null;
 
     function openSpreadsheetModal() {
+      renderSamples('excel');
       document.getElementById('spreadsheet-modal').classList.add('active');
     }
 
@@ -14210,15 +14308,20 @@
 
     function closeSpreadsheetModal() {
       document.getElementById('spreadsheet-modal').classList.remove('active');
-      selectedExcelFile = null;
+      setExcelFile(null);
     }
 
     function handleExcelFileSelected(e) {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
+      setExcelFile(file);
+      e.target.value = '';
+    }
+
+    function setExcelFile(file) {
       selectedExcelFile = file;
       const hint = document.getElementById('excel-filename-hint');
-      if (hint) hint.textContent = `File siap diunggah: ${file.name}`;
+      if (hint) hint.textContent = file ? `File siap diunggah: ${file.name}` : 'Belum ada file dipilih';
     }
 
     async function uploadExcelImport() {
