@@ -8,6 +8,7 @@ from telegram.error import BadRequest
 from telegram.ext import ContextTypes, ConversationHandler
 from auth import is_registered, get_store_name, get_tenant_id, is_kasir, is_owner
 from database import SessionLocal, Tenant
+from store_mode import real_store_id
 from store_service import store_snapshot
 
 try:
@@ -28,15 +29,15 @@ def get_miniapp_urls():
         "cust_history": f"{base}/miniapp/pesanan_saya.html",
         "cust_chat": f"{base}/miniapp/index.html?view=chat&focused=1",
         "dashboard": f"{base}/miniapp/dashboard.html",
-        "stok": f"{base}/miniapp/dashboard.html?tab=stok",
-        "stok_foto": f"{base}/miniapp/dashboard.html?tab=stok&action=ocr",
-        "stok_excel": f"{base}/miniapp/dashboard.html?tab=stok&action=excel",
-        "laporan": f"{base}/miniapp/dashboard.html?tab=ringkasan",
-        "pesanan": f"{base}/miniapp/dashboard.html?tab=pesanan",
-        "chat": f"{base}/miniapp/dashboard.html?tab=chat",
-        "jadwal": f"{base}/miniapp/dashboard.html?tab=ringkasan&sub=siklus",
-        "transaksi": f"{base}/miniapp/dashboard.html?tab=pesanan",
-        "kasir": f"{base}/miniapp/dashboard.html?tab=kasir",
+        "stok": f"{base}/miniapp/dashboard.html?tab=stok&data=asli",
+        "stok_foto": f"{base}/miniapp/dashboard.html?tab=stok&action=ocr&data=asli",
+        "stok_excel": f"{base}/miniapp/dashboard.html?tab=stok&action=excel&data=asli",
+        "laporan": f"{base}/miniapp/dashboard.html?tab=ringkasan&data=asli",
+        "pesanan": f"{base}/miniapp/dashboard.html?tab=pesanan&data=asli",
+        "chat": f"{base}/miniapp/dashboard.html?tab=chat&data=asli",
+        "jadwal": f"{base}/miniapp/dashboard.html?tab=ringkasan&sub=siklus&data=asli",
+        "transaksi": f"{base}/miniapp/dashboard.html?tab=pesanan&data=asli",
+        "kasir": f"{base}/miniapp/dashboard.html?tab=kasir&data=asli",
         "pos": f"{base}/miniapp/dashboard.html",
     }
 
@@ -48,7 +49,7 @@ def resolve_tid(user_id: int) -> int:
     db = SessionLocal()
     try:
         t = db.query(Tenant).filter(Tenant.is_active == True).order_by(Tenant.id).first()  # noqa: E712
-        return int(t.id) if t else 2
+        return int(real_store_id(t.id)) if t else 2
     finally:
         db.close()
 

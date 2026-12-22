@@ -7909,7 +7909,10 @@
       document.body.appendChild(el);
     }
 
-    let currentDataMode = localStorage.getItem('pos_data_mode') || 'simulasi';
+    // Tautan dari bot membawa ?data= supaya terbuka di set data yang sesuai
+    const linkedDataMode = new URLSearchParams(window.location.search).get('data');
+    if (linkedDataMode === 'asli' || linkedDataMode === 'simulasi') localStorage.setItem('pos_data_mode', linkedDataMode);
+    let currentDataMode = localStorage.getItem('pos_data_mode') || 'asli';
     let activeTenantId = (currentDataMode === 'asli') ? 3 : 2;
 
     headers['X-Tenant-Id'] = String(activeTenantId);
