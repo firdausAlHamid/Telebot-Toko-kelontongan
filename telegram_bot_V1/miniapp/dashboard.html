@@ -3975,266 +3975,20 @@
       color: #b45309;
     }
 
-    /* ── Panduan Alur Setup Toko Asli (Non-Neon Matte Quest Checklist) ── */
-    .asli-guide-card {
-      background: var(--surface-card);
-      border: 1px solid var(--border-card);
-      border-radius: 14px;
-      padding: 13px 14px;
-      margin-bottom: 4px;
-    }
-
-    .asli-guide-mini-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: var(--surface-card);
-      border: 1px solid var(--border-card);
-      border-radius: 12px;
-      padding: 9px 12px;
-      margin-bottom: 4px;
-    }
-
-    .asli-guide-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .asli-guide-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
-
-    .asli-guide-title {
-      font-size: 13px;
-      font-weight: 800;
-      color: var(--text-white);
-      letter-spacing: -0.01em;
-    }
-
-    .asli-guide-pill {
-      font-size: 10.5px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 9999px;
-      background: var(--surface2);
-      color: var(--text-sub);
-      border: 1px solid var(--border-card);
-      white-space: nowrap;
-    }
-
-    .asli-guide-pill.is-done {
-      background: rgba(34, 197, 94, 0.14);
-      color: #4ade80;
-      border-color: rgba(34, 197, 94, 0.25);
-    }
-
-    .asli-guide-head-actions {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      flex-shrink: 0;
-    }
-
-    .asli-guide-text-btn {
-      background: transparent;
-      border: none;
-      color: var(--text-sub);
-      font-family: var(--font-main);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 7px;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-
-    .asli-guide-text-btn:hover {
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text-white);
-    }
-
-    .asli-guide-progress-track {
-      height: 3px;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.07);
-      margin-top: 10px;
-      overflow: hidden;
-    }
-
-    .asli-guide-progress-fill {
-      height: 100%;
-      background: #16a34a;
-      border-radius: 9999px;
-      transition: width 0.25s ease;
-    }
-
-    .asli-guide-steps {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      margin-top: 11px;
-    }
-
-    .asli-guide-step {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 9px 10px;
-      border-radius: 10px;
-      border: 1px solid transparent;
-      background: rgba(255, 255, 255, 0.015);
-      transition: background 0.15s ease, border-color 0.15s ease;
-    }
-
-    .asli-guide-step.is-current {
-      background: rgba(255, 255, 255, 0.04);
-      border-color: rgba(255, 255, 255, 0.13);
-    }
-
-    .asli-guide-step.is-done {
-      opacity: 0.68;
-    }
-
-    .asli-guide-num {
-      width: 22px;
-      height: 22px;
-      border-radius: 9999px;
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
-      font-weight: 800;
-      background: var(--surface2);
-      color: var(--text-sub);
-      border: 1px solid var(--border-card);
-    }
-
-    .asli-guide-step.is-current .asli-guide-num {
-      background: var(--brand-green);
-      color: #052e16;
-      border-color: transparent;
-    }
-
-    .asli-guide-step.is-done .asli-guide-num {
-      background: rgba(34, 197, 94, 0.15);
-      color: #4ade80;
-      border-color: rgba(34, 197, 94, 0.28);
-    }
-
-    .asli-guide-step-body {
-      min-width: 0;
-      flex: 1;
-    }
-
-    .asli-guide-step-title {
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--text-white);
-      line-height: 1.3;
-    }
-
-    .asli-guide-step.is-done .asli-guide-step-title {
-      text-decoration: line-through;
-      color: var(--text-sub);
-    }
-
-    .asli-guide-step-desc {
-      font-size: 11px;
-      color: var(--text-sub);
-      margin-top: 1px;
-      line-height: 1.35;
-    }
-
-    .asli-guide-step-btn {
-      height: 29px;
-      padding: 0 11px;
-      border-radius: 8px;
-      font-family: var(--font-main);
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: var(--surface2);
-      color: var(--text-white);
-    }
-
-    .asli-guide-step-btn.is-primary-step,
-    .asli-guide-step.is-current .asli-guide-step-btn:first-child {
-      background: var(--brand-green);
-      color: #052e16;
-      border-color: transparent;
-      font-weight: 800;
-    }
-
-    .asli-guide-multi-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
-    }
-
-    body.light-mode .asli-guide-card,
-    body.light-mode .asli-guide-mini-bar {
-      background: #ffffff;
-      border-color: #e2e8f0;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-    }
-
-    body.light-mode .asli-guide-pill {
-      background: #f1f5f9;
-      color: #475569;
-      border-color: #e2e8f0;
-    }
-
-    body.light-mode .asli-guide-pill.is-done {
-      background: #dcfce7;
-      color: #15803d;
-      border-color: #86efac;
-    }
-
-    body.light-mode .asli-guide-text-btn:hover {
-      background: #f1f5f9;
-      color: #0f172a;
-    }
-
-    body.light-mode .asli-guide-progress-track {
-      background: #e2e8f0;
-    }
-
-    body.light-mode .asli-guide-step {
-      background: #f8fafc;
-    }
-
-    body.light-mode .asli-guide-step.is-current {
-      background: #f8fafc;
-      border-color: #cbd5e1;
-    }
-
-    body.light-mode .asli-guide-step.is-current .asli-guide-num,
-    body.light-mode .asli-guide-step.is-current .asli-guide-step-btn:first-child {
-      background: #16a34a;
-      color: #ffffff;
-    }
-
-    body.light-mode .asli-guide-step.is-done .asli-guide-num {
-      background: #dcfce7;
-      color: #15803d;
-      border-color: #86efac;
-    }
-
-    body.light-mode .asli-guide-step-btn {
-      background: #ffffff;
-      color: #0f172a;
-      border-color: #cbd5e1;
-    }
+    /* ── Kartu atas Kasir POS: langkah persiapan (Toko Asli) & latihan (Simulasi) ── */
+    .setup-card { background: var(--surface-card); border: 1px solid var(--border-card); border-radius: 14px; padding: 12px 14px; margin-bottom: 4px; }
+    .setup-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--text-white); }
+    .setup-head small { flex: 1; font-size: 11.5px; font-weight: 500; color: var(--text-sub); }
+    .setup-x { width: 28px; height: 28px; margin: -4px -6px -4px 0; border: none; background: none; color: var(--text-sub); font-size: 14px; cursor: pointer; }
+    .setup-step { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
+    .setup-step + .setup-step { margin-top: 12px; border-top: 1px solid var(--border-card); }
+    .setup-main { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--text-white); }
+    .setup-main small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; color: var(--text-sub); }
+    .setup-btn { flex-shrink: 0; height: 34px; padding: 0 14px; border: none; border-radius: 9px; background: var(--surface2); color: var(--text-white); font-family: var(--font-main); font-size: 12px; font-weight: 700; cursor: pointer; }
+    .setup-btn.is-main { background: #16a34a; color: #fff; }
+    body.light-mode .setup-btn:not(.is-main) { background: #f1f5f9; color: #0f172a; }
+    .sim-reset { width: 100%; margin-top: 12px; }
+    .sim-reset:disabled { opacity: .5; cursor: default; }
 
     /* ── Modern QRIS Management Card ── */
     .qris-panel-card {
@@ -6307,8 +6061,8 @@
     <!-- ════ TAB 1: KASIR POS LANGSUNG ════ -->
     <div class="tab-content active" id="tab-pos">
       <div class="pos-layout">
-        <!-- Panduan Alur Setup Khusus Mode Toko Asli -->
-        <div id="asli-setup-guide" style="display:none;"></div>
+        <!-- Toko Asli: langkah persiapan yang tersisa · Simulasi: pintu ke latihan -->
+        <div id="setup-card" style="display:none;"></div>
 
         <div class="pos-search-wrap">
           <span class="pos-search-icon">
@@ -7710,6 +7464,31 @@
   </div>
 
   <!-- ── MODAL TAMBAH BANYAK BARANG ── -->
+  <div class="modal-overlay" id="sim-menu">
+    <div class="modal-card" style="text-align:left; max-width:400px; padding:18px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <h3 style="font-size:16px; font-weight:800; color:var(--text-white); margin:0;">Coba Simulasi</h3>
+        <button type="button" class="btn-close-x" onclick="toggleSimMenu(false)" aria-label="Tutup">✕</button>
+      </div>
+      <p style="font-size:12px; color:var(--text-sub); margin:0 0 12px;">Pilih kejadian, lalu tangani seperti di toko sungguhan.</p>
+      <div class="stk-add-grid">
+        <button type="button" class="stk-add" onclick="runSimulation('order', this)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"></path></svg>
+          <b>Pesanan Masuk</b><small>Pelanggan sudah bayar, tinggal diambil</small></button>
+        <button type="button" class="stk-add" onclick="runSimulation('chat', this)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+          <b>Chat Pelanggan</b><small>Balas, lalu pelanggan menjawab</small></button>
+        <button type="button" class="stk-add" onclick="runSimulation('sales', this)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 6-6"></path></svg>
+          <b>Toko Ramai</b><small>10 penjualan untuk mengisi laporan</small></button>
+        <button type="button" class="stk-add" onclick="runSimulation('low_stock', this)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
+          <b>Stok Menipis</b><small>Satu barang tinggal sedikit</small></button>
+      </div>
+      <button type="button" class="setup-btn sim-reset" id="sim-reset-btn" onclick="resetSimulation()">Hapus hasil simulasi</button>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="stock-add-menu">
     <div class="modal-card" style="text-align:left; max-width:400px; padding:18px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
@@ -8153,8 +7932,8 @@
       // Reset cart & active selections
       posCart = {};
       allCatalogProducts = [];
-      window._recentPosTxCount = 0;
-      window._kasirActiveCount = 0;
+      window._recentPosTxCount = null;
+      window._catalogReady = false;
       renderPosCart();
 
       updateDataModeUI();
@@ -8170,9 +7949,7 @@
         btnAsli.classList.toggle('active', currentDataMode === 'asli');
       }
 
-      if (typeof renderAsliSetupGuide === 'function') {
-        renderAsliSetupGuide();
-      }
+      renderSetupCard();
     }
 
     async function reloadAllData() {
@@ -8198,149 +7975,111 @@
       }
     }
     let allCatalogProducts = [];
-    let isAsliGuideCollapsed = localStorage.getItem('pos_asli_guide_collapsed') === '1';
-    let isAsliGuideDismissed = localStorage.getItem('pos_asli_guide_dismissed') === '1';
-    window._recentPosTxCount = 0;
-    window._kasirActiveCount = 0;
+    window._catalogReady = false;
+    window._recentPosTxCount = null;   // null = belum dimuat
 
-    function toggleAsliGuideCollapsed() {
-      isAsliGuideCollapsed = !isAsliGuideCollapsed;
-      localStorage.setItem('pos_asli_guide_collapsed', isAsliGuideCollapsed ? '1' : '0');
-      renderAsliSetupGuide();
+    // ── Toko Asli: hanya langkah persiapan yang belum selesai; kartunya hilang bila semua beres ──
+    const SETUP_KEY = 'pos_setup_done';
+    const setupDone = new Set(JSON.parse(localStorage.getItem(SETUP_KEY) || '[]'));
+
+    function markSetupDone(id) {
+      setupDone.add(id);
+      localStorage.setItem(SETUP_KEY, JSON.stringify([...setupDone]));
+      renderSetupCard();
     }
 
-    function setAsliGuideDismissed(dismissed) {
-      isAsliGuideDismissed = !!dismissed;
-      localStorage.setItem('pos_asli_guide_dismissed', isAsliGuideDismissed ? '1' : '0');
-      renderAsliSetupGuide();
-    }
-
-    function runAsliGuideAction(actionKey) {
-      if (actionKey === 'add_manual') {
-        openAddProductModal();
-      } else if (actionKey === 'add_excel') {
-        openSpreadsheetModal();
-      } else if (actionKey === 'add_ocr') {
-        openOcrPhotoModal();
-      } else if (actionKey === 'open_kasir') {
+    function runSetupStep(id) {
+      if (id === 'catalog') toggleStockAddMenu(true);
+      if (id === 'kasir') {
+        markSetupDone('kasir'); // cukup sekali ditekan; satu akun hanya bisa jadi staf di satu toko
         document.querySelector('.tab-btn[data-tab="kasir"]')?.click();
-      } else if (actionKey === 'focus_catalog') {
-        document.getElementById('pos-prod-grid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
+      if (id === 'tx') document.getElementById('pos-prod-grid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    function renderAsliSetupGuide() {
-      const el = document.getElementById('asli-setup-guide');
+    function renderSetupCard() {
+      const el = document.getElementById('setup-card');
       if (!el) return;
       if (currentDataMode !== 'asli') {
-        el.style.display = 'none';
-        el.innerHTML = '';
+        el.style.display = 'block';
+        el.innerHTML = `
+          <div class="setup-card"><div class="setup-step" style="padding-top:0;">
+            <div class="setup-main">Mode latihan<small>Data di sini terpisah dari Toko Asli.</small></div>
+            <button type="button" class="setup-btn is-main" onclick="toggleSimMenu(true)">Coba Simulasi</button>
+          </div></div>`;
         return;
       }
+      el.style.display = 'none';
+      if (setupDone.has('hidden') || !window._catalogReady || window._recentPosTxCount === null) return;
 
-      const kasirTabBtn = document.querySelector('.tab-btn[data-tab="kasir"]');
-      const showKasirStep = Boolean(kasirTabBtn && kasirTabBtn.style.display !== 'none');
-
+      const kasirTab = document.querySelector('.tab-btn[data-tab="kasir"]');
       const steps = [
-        {
-          id: 'catalog',
-          title: 'Tambah Produk ke Katalog',
-          desc: 'Pilih cara input barang jualan yang paling praktis:',
-          done: allCatalogProducts.length > 0,
-          choices: [
-            { label: '+ Manual', action: 'add_manual', primary: true },
-            { label: 'Import Excel', action: 'add_excel' },
-            { label: 'Scan Foto AI', action: 'add_ocr' }
-          ]
-        },
-        ...(showKasirStep ? [{
-          id: 'kasir',
-          title: 'Undang Kasir Toko',
-          desc: 'Buat token undangan 48 jam agar staf bisa login di bot.',
-          done: Number(window._kasirActiveCount || 0) > 0,
-          btnLabel: 'Undang',
-          action: 'open_kasir'
-        }] : []),
-        {
-          id: 'tx',
-          title: 'Catat Transaksi Perdana',
-          desc: 'Pilih produk di bawah lalu tekan Konfirmasi untuk tes kasir.',
-          done: Number(window._recentPosTxCount || 0) > 0,
-          btnLabel: 'Mulai',
-          action: 'focus_catalog'
-        }
-      ];
-
-      const doneCount = steps.filter(s => s.done).length;
-      const totalCount = steps.length;
-      const allDone = doneCount === totalCount;
-      const pct = Math.round((doneCount / totalCount) * 100);
-      const firstPendingIdx = steps.findIndex(s => !s.done);
+        { id: 'catalog', done: allCatalogProducts.length > 0, title: 'Tambah barang jualan', desc: 'Ketik, foto catatan, atau unggah Excel.', btn: 'Tambah' },
+        { id: 'kasir', done: !kasirTab || kasirTab.style.display === 'none', title: 'Undang kasir', desc: 'Lewati kalau kamu jaga toko sendiri.', btn: 'Undang' },
+        { id: 'tx', done: window._recentPosTxCount > 0, title: 'Catat transaksi pertama', desc: 'Pilih barang di bawah, lalu konfirmasi.', btn: 'Mulai' }
+      ].filter(s => !s.done && !setupDone.has(s.id));
+      if (!steps.length) return;
 
       el.style.display = 'block';
-
-      if (isAsliGuideDismissed) {
-        el.innerHTML = `
-          <div class="asli-guide-mini-bar">
-            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-              <span class="asli-guide-title" style="font-size:12px; white-space:nowrap;">Panduan Toko Asli</span>
-              <span class="asli-guide-pill ${allDone ? 'is-done' : ''}">${doneCount}/${totalCount}</span>
-            </div>
-            <button type="button" class="asli-guide-step-btn" onclick="setAsliGuideDismissed(false)">Buka</button>
-          </div>
-        `;
-        return;
-      }
-
-      const checkSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
-
-      const stepsHtml = isAsliGuideCollapsed ? '' : `
-        <div class="asli-guide-steps">
-          ${steps.map((st, idx) => {
-            const isCurrent = idx === firstPendingIdx;
-            const cls = st.done ? 'is-done' : (isCurrent ? 'is-current' : '');
-            const hasChoices = Array.isArray(st.choices) && st.choices.length > 0;
-            const choicesHtml = (!st.done && hasChoices) ? `
-              <div class="asli-guide-multi-actions">
-                ${st.choices.map(ch => `<button type="button" class="asli-guide-step-btn ${ch.primary ? 'is-primary-step' : ''}" onclick="runAsliGuideAction('${ch.action}')">${ch.label}</button>`).join('')}
-              </div>
-            ` : '';
-            const rightBtnHtml = (!st.done && !hasChoices)
-              ? `<button type="button" class="asli-guide-step-btn ${isCurrent ? 'is-primary-step' : ''}" onclick="runAsliGuideAction('${st.action}')">${st.btnLabel}</button>`
-              : '';
-            return `
-              <div class="asli-guide-step ${cls}" style="${hasChoices && !st.done ? 'align-items:flex-start;' : ''}">
-                <div class="asli-guide-num" style="${hasChoices && !st.done ? 'margin-top:2px;' : ''}">${st.done ? checkSvg : (idx + 1)}</div>
-                <div class="asli-guide-step-body">
-                  <div class="asli-guide-step-title">${st.title}</div>
-                  ${st.done ? '' : `<div class="asli-guide-step-desc">${st.desc}</div>`}
-                  ${choicesHtml}
-                </div>
-                ${rightBtnHtml}
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
-
       el.innerHTML = `
-        <div class="asli-guide-card">
-          <div class="asli-guide-head">
-            <div class="asli-guide-title-wrap">
-              <span class="asli-guide-title" style="white-space:nowrap;">Panduan Toko Asli</span>
-              <span class="asli-guide-pill ${allDone ? 'is-done' : ''}">${allDone ? 'Siap Pakai' : `${doneCount}/${totalCount}`}</span>
-            </div>
-            <div class="asli-guide-head-actions">
-              <button type="button" class="asli-guide-text-btn" onclick="toggleAsliGuideCollapsed()">${isAsliGuideCollapsed ? 'Buka' : 'Lipat'}</button>
-              <button type="button" class="asli-guide-text-btn" onclick="setAsliGuideDismissed(true)">Tutup</button>
-            </div>
-          </div>
-          <div class="asli-guide-progress-track">
-            <div class="asli-guide-progress-fill" style="width:${pct}%;"></div>
-          </div>
-          ${stepsHtml}
-        </div>
-      `;
+        <div class="setup-card">
+          <div class="setup-head">Siapkan toko<small>${steps.length} langkah lagi</small>
+            <button type="button" class="setup-x" onclick="markSetupDone('hidden')" aria-label="Sembunyikan panduan">✕</button></div>
+          ${steps.map((s, i) => `
+            <div class="setup-step">
+              <div class="setup-main">${s.title}<small>${s.desc}</small></div>
+              <button type="button" class="setup-btn ${i === 0 ? 'is-main' : ''}" onclick="runSetupStep('${s.id}')">${s.btn}</button>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    // ── Simulasi: memunculkan kejadian contoh di toko Simulasi ──
+    function setSimCount(n) {
+      const btn = document.getElementById('sim-reset-btn');
+      btn.disabled = !n;
+      btn.textContent = n ? `Hapus hasil simulasi (${n})` : 'Belum ada hasil simulasi';
+    }
+
+    async function simRequest(method, body) {
+      const res = await fetch(`${API_BASE}/api/mini/simulation`, { method, headers, body: body && JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Simulasi gagal dijalankan.');
+      return data;
+    }
+
+    async function toggleSimMenu(open) {
+      document.getElementById('sim-menu').classList.toggle('active', open);
+      if (!open) return;
+      setSimCount(0);
+      try { setSimCount((await simRequest('GET')).count); } catch (e) { alert(e.message); }
+    }
+
+    async function runSimulation(action, btn) {
+      const all = document.querySelectorAll('#sim-menu .stk-add');
+      all.forEach(b => { b.disabled = true; });
+      try {
+        const data = await simRequest('POST', { action });
+        toggleSimMenu(false);
+        const tab = document.querySelector(`.tab-btn[data-tab="${data.tab}"]`);
+        if (tab && tab.style.display !== 'none') tab.click();
+        alert(data.message);
+        reloadAllData();
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        all.forEach(b => { b.disabled = false; });
+      }
+    }
+
+    async function resetSimulation() {
+      toggleSimMenu(false);
+      const ok = await showConfirmModal('Hapus semua hasil simulasi? Stoknya dikembalikan. Data lain tidak ikut terhapus.');
+      if (!ok) return;
+      try {
+        const data = await simRequest('DELETE');
+        alert(`${data.deleted} data simulasi dihapus dan stok dikembalikan.`);
+        reloadAllData();
+      } catch (e) { alert(e.message); }
     }
     let posCart = {}; // { id: { prod, qty } }
     let posPayMode = 'cash';
@@ -9657,6 +9396,8 @@
         const res = await fetch(`${API_BASE}/api/mini/catalog?tenant_id=${activeTenantId}&include_drafts=1`);
         const data = await res.json();
         allCatalogProducts = data.products || [];
+        window._catalogReady = res.ok;
+        renderSetupCard();
 
         renderDraftStrip();
         renderCategoryChips();
@@ -9711,9 +9452,7 @@
       if (countEl) {
         countEl.textContent = filtered.length ? `• ${filtered.length} item` : '';
       }
-      if (typeof renderAsliSetupGuide === 'function') {
-        renderAsliSetupGuide();
-      }
+      renderSetupCard();
 
       if (!filtered.length) {
         if (!allCatalogProducts.length) {
@@ -10426,7 +10165,7 @@
         const data = await res.json();
         const trxs = data.transactions || [];
         window._recentPosTxCount = trxs.length;
-        if (typeof renderAsliSetupGuide === 'function') renderAsliSetupGuide();
+        renderSetupCard();
         if (!trxs.length) {
           container.innerHTML = `<div style="text-align:center; color:var(--text-dim); padding:10px; font-size:12px;">Belum ada riwayat transaksi.</div>`;
           return;
@@ -10643,8 +10382,12 @@
       if (!inv) return '-';
       const raw = String(inv).trim();
 
+      // 0. SIM-YYMMDD-XXXX -> SIM-XXXX (data contoh)
+      let m = raw.match(/^SIM-\d{6}-(\d+)$/i);
+      if (m) return `SIM-${m[1]}`;
+
       // 1. TRX-YYYYMMDD-XXXX -> #DDMM-XXXX
-      let m = raw.match(/^TRX-(\d{4})(\d{2})(\d{2})-(\d+)$/i);
+      m = raw.match(/^TRX-(\d{4})(\d{2})(\d{2})-(\d+)$/i);
       if (m) {
         return `#${m[3]}${m[2]}-${m[4]}`;
       }
@@ -10990,7 +10733,7 @@
           document.querySelectorAll('.owner-only').forEach(el => el.style.display = 'none');
           document.querySelectorAll('.kasir-only').forEach(el => el.style.display = '');
         }
-        if (typeof renderAsliSetupGuide === 'function') renderAsliSetupGuide();
+        renderSetupCard();
         const emptyQrisTxt = document.getElementById('qris-empty-text');
         if (emptyQrisTxt) {
           emptyQrisTxt.textContent = (data.role === 'owner')

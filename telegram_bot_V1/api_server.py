@@ -67,6 +67,7 @@ from store_service import (
     resolve_pending_store_requests as _resolve_pending_store_requests,
     store_request_dict as _store_request_dict,
 )
+import simulation_service
 from transaction_service import (
     apply_sale_stock,
     restore_sale_stock,
@@ -2249,6 +2250,46 @@ def _resolve_tenant_id(request: Request, fallback_tid: int | None) -> int | None
     return fallback_tid
 
 
+# ── Mode Simulasi: kejadian contoh (selalu di toko Simulasi, apa pun toko yang sedang dibuka) ──
+
+class SimulationRequest(BaseModel):
+    action: str
+
+
+@app.get("/api/mini/simulation")
+async def mini_simulation_status(current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))):
+    db = SessionLocal()
+    try:
+        return {"count": simulation_service.count_simulated(db)}
+    finally:
+        db.close()
+
+
+@app.post("/api/mini/simulation")
+async def mini_run_simulation(req: SimulationRequest, current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))):
+    run = simulation_service.ACTIONS.get(req.action)
+    if not run:
+        raise HTTPException(status_code=400, detail="Simulasi tidak dikenal.")
+    db = SessionLocal()
+    try:
+        out = run(db, int(current_user.telegram_id or 0))
+        return {"success": True, **out, "count": simulation_service.count_simulated(db)}
+    except simulation_service.SimulationError as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
+    finally:
+        db.close()
+
+
+@app.delete("/api/mini/simulation")
+async def mini_reset_simulation(current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))):
+    db = SessionLocal()
+    try:
+        return {"success": True, "deleted": simulation_service.reset_simulation(db), "count": 0}
+    finally:
+        db.close()
+
+
 @app.get("/api/mini/kasir-list")
 async def mini_kasir_list(request: Request, current_user: AuthUser = Depends(require_roles(["owner"]))):
     """Return cashiers (active/inactive), sales stats, and active invitation tokens for the owner's tenant."""
@@ -3305,6 +3346,7 @@ async def mini_kasir_chat_reply(
         db.commit()
         db.refresh(row)
         saved_row_id = row.id
+        simulation_service.answer_staff(db, tid, cust_id)
 
         if cust_id > 0 and BOT_TOKEN:
             esc_store = html.escape(str(store_name))
