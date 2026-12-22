@@ -255,14 +255,14 @@ def run_seed():
             start_date=today,
             end_date=today.replace(year=today.year + 2),
             status="Buka",
-            operating_hours="08:00 - 21:00",
+            operating_hours="24 Jam",
             reason="Buka Setiap Hari",
             is_active=True
         )
         db.add(sched)
     else:
         sched.status = "Buka"
-        sched.operating_hours = "08:00 - 21:00"
+        sched.operating_hours = "24 Jam"
         sched.is_active = True
     db.commit()
 
