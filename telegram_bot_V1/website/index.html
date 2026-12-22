@@ -58,7 +58,7 @@
       <div class="more">
         <h2>Setelah mendaftar</h2>
         <ol>
-          <li>Kamu mendapat token pemilik.</li>
+          <li>Kamu mendapat kode pemilik.</li>
           <li>Buka bot lewat tombol yang muncul, lalu tekan Start.</li>
           <li>Isi barang dan undang kasirmu.</li>
         </ol>
@@ -72,11 +72,11 @@
       <div class="token" id="token"></div>
       <p class="small" id="expiry"></p>
       <a class="btn" id="open-bot" target="_blank" rel="noopener">Buka di Telegram</a>
-      <button class="btn plain" type="button" id="copy-btn">Salin token</button>
+      <button class="btn plain" type="button" id="copy-btn">Salin kode</button>
       <div class="more">
         <h2>Tombolnya tidak terbuka?</h2>
-        <p style="margin-top:0;">Cari <b>@tokociamis_bot</b> di Telegram, lalu kirim token di atas ke sana.</p>
-        <p>Token ini memberi akses pemilik, jadi jangan dibagikan. Simpan dulu sebelum menutup halaman ini.</p>
+        <p style="margin-top:0;">Cari <b>@tokociamis_bot</b> di Telegram, lalu kirim kode di atas ke sana.</p>
+        <p>Kode ini memberi akses pemilik, jadi jangan dibagikan. Simpan dulu sebelum menutup halaman ini.</p>
       </div>
     </section>
   </main>
@@ -136,12 +136,12 @@
       const btn = $('copy-btn');
       try {
         await navigator.clipboard.writeText($('token').textContent);
-        btn.textContent = 'Token disalin';
+        btn.textContent = 'Kode disalin';
       } catch (_) {
         getSelection().selectAllChildren($('token'));
-        btn.textContent = 'Token sudah dipilih, salin manual';
+        btn.textContent = 'Kode sudah dipilih, salin manual';
       }
-      setTimeout(() => { btn.textContent = 'Salin token'; }, 2500);
+      setTimeout(() => { btn.textContent = 'Salin kode'; }, 2500);
     });
   </script>
 </body>

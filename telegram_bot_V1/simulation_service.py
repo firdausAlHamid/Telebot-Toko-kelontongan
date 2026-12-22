@@ -70,7 +70,7 @@ def _sale(db, products: list, status: str, method: str, at: datetime, code: str 
     total = sum(int(p.price) * q for p, q in picks)
     trx = Transaction(
         invoice_no=code or _next_code(db, Transaction.invoice_no, SIM_PREFIX), user_id=0, tenant_id=SIM_TENANT_ID,
-        payment_method=method, is_itemized=True, total_amount=total, subtotal=total, total_discount=0,
+        payment_method=method, is_itemized=True, total_amount=total, subtotal=total,
         grand_total=total, status=status, created_at=at,
     )
     db.add(trx)
@@ -86,6 +86,7 @@ def _sale(db, products: list, status: str, method: str, at: datetime, code: str 
 
 def simulate_order(db, user_id: int) -> dict:
     trx = _sale(db, _products(db, 3), "diproses", "QRIS (Ambil Mandiri)", datetime.now())
+    apply_sale_stock(db, trx, notes="Pesanan simulasi", created_by=user_id, strict=False)
     db.commit()
     return {"message": "Pesanan baru masuk. Coba tandai sudah diambil.", "tab": "pesanan", "invoice_no": trx.invoice_no}
 

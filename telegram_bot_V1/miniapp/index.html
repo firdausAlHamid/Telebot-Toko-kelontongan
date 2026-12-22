@@ -905,6 +905,8 @@
       align-items: center; justify-content: center; gap: 8px;
     }
 
+    .btn-submit-order:disabled { opacity: 0.45; cursor: default; }
+
     /* ─── MODAL POPUP QRIS (KLIKQRIS SANDBOX) ─── */
     .qris-modal-screen {
       position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88);
@@ -1801,7 +1803,7 @@
       <!-- Switcher Role Seragam di paling kiri (sama seperti di Dashboard Kasir/Owner) -->
       <div class="role-picker-wrap" id="cust-role-picker-wrap" style="display:none;">
         <button type="button" class="btn-role-picker" id="btn-cust-role-picker" onclick="toggleCustRolePopover(event)"
-          title="Ganti tampilan Pembeli, Kasir, atau Owner">
+          title="Ganti tampilan Pembeli, Kasir, atau Pemilik">
           <span class="role-dot"></span>
           <span>Pembeli</span>
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -1816,7 +1818,7 @@
           <button type="button" class="role-pop-item" onclick="switchStaffViewFromCustomer('kasir')">
             <div>
               <div class="role-pop-title">Kasir</div>
-              <div class="role-pop-sub">POS, Pesanan, Chat &amp; Stok</div>
+              <div class="role-pop-sub">Transaksi, pesanan, chat, dan stok</div>
             </div>
             <span class="role-pop-check">✓</span>
           </button>
@@ -1824,10 +1826,10 @@
           <button type="button" class="role-pop-item" onclick="switchStaffViewFromCustomer('owner')">
             <div>
               <div class="role-pop-title">
-                <span>Owner</span>
+                <span>Pemilik</span>
                 <span class="role-pop-badge" id="cust-role-owner-preview-tag" style="display:none;">Uji coba</span>
               </div>
-              <div class="role-pop-sub">Laporan, Kelola Kasir &amp; Pengaturan</div>
+              <div class="role-pop-sub">Ditambah laporan dan akun kasir</div>
             </div>
             <span class="role-pop-check">✓</span>
           </button>
@@ -1837,7 +1839,7 @@
           <button type="button" class="role-pop-item active" onclick="closeCustRolePopover()">
             <div>
               <div class="role-pop-title">Pembeli</div>
-              <div class="role-pop-sub">Etalase toko pelanggan</div>
+              <div class="role-pop-sub">Lihat toko seperti pembeli</div>
             </div>
             <span class="role-pop-check">✓</span>
           </button>
@@ -1859,7 +1861,7 @@
           <path d="M12 8v4l3 3"></path>
           <circle cx="12" cy="12" r="9"></circle>
         </svg>
-        <span>Riwayat</span>
+        <span>Pesanan Saya</span>
       </button>
 
       <!-- Status Buka / Tutup Toko -->
@@ -1903,12 +1905,6 @@
       <button class="search-clear-btn" id="search-clear-btn" onclick="clearSearchQuery()">✕</button>
     </div>
   </header>
-
-  <!-- ─── FOCUSED MODE BANNER (?focused=1) ─── -->
-  <div id="cust-focused-bar" style="display:none; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; background:var(--surface-elevated); border-bottom:1px solid var(--border-card);">
-    <span id="cust-focused-title" style="font-size:12.5px; font-weight:800; color:var(--text-white);">Riwayat Pesanan</span>
-    <button type="button" onclick="window.location.href='index.html'" style="padding:6px 12px; border-radius:9999px; border:1px solid rgba(34,197,94,0.35); background:rgba(34,197,94,0.14); color:#4ade80; font-family:var(--font-main); font-size:11.5px; font-weight:800; cursor:pointer;">Buka Toko Utuh ↗</button>
-  </div>
 
   <!-- ─── HORIZONTAL CATEGORY SLIDER (MODERN CHIPS) ─── -->
   <section class="category-section">
@@ -1979,59 +1975,34 @@
       <!-- Item Belanjaan -->
       <div class="sheet-cart-items" id="sheet-cart-items-container"></div>
 
-      <!-- Metode Pengambilan: Hanya Pickup / Ambil Sendiri -->
       <div class="pickup-info-box">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--brand-green); flex-shrink:0;">
           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
           <polyline points="9 22 9 12 15 12 15 22"></polyline>
         </svg>
         <div>
-          <h5>Ambil Mandiri di Toko (Pickup)</h5>
-          <p>Pesanan disiapkan oleh toko & diambil langsung oleh pembeli.</p>
+          <h5>Bayar QRIS, ambil di toko</h5>
+          <p>Kode QR muncul setelah kamu menekan tombol Pesan.</p>
         </div>
       </div>
 
       <!-- Form Data Pemesan -->
       <div class="form-group-field">
-        <label class="form-field-label">Nama Pemesan</label>
-        <input type="text" class="form-field-input" id="cust-name-input" placeholder="Masukkan nama Anda" />
+        <label class="form-field-label">Nama pemesan</label>
+        <input type="text" class="form-field-input" id="cust-name-input" placeholder="Nama yang disebut saat mengambil" maxlength="100" />
       </div>
 
       <div class="form-group-field">
-        <label class="form-field-label">Catatan untuk Toko (Opsional)</label>
-        <input type="text" class="form-field-input" id="cust-notes-input" placeholder="Contoh: Tolong disiapkan sebelum jam 12" />
+        <label class="form-field-label">Catatan untuk kasir (opsional)</label>
+        <input type="text" class="form-field-input" id="cust-notes-input" maxlength="255" placeholder="Contoh: diambil jam 12" />
       </div>
 
-      <!-- Metode Pembayaran: Khusus QRIS untuk Pembelian Mandiri Online -->
-      <label class="form-field-label">Metode Pembayaran</label>
-      <div style="background: var(--surface-card, #172333); border: 1px solid var(--border-card); border-radius: var(--radius-md); padding: 14px; margin-bottom: 14px;">
-        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-sub); flex-shrink: 0;">
-            <rect x="3" y="3" width="7" height="7"></rect>
-            <rect x="14" y="3" width="7" height="7"></rect>
-            <rect x="14" y="14" width="7" height="7"></rect>
-            <rect x="3" y="14" width="7" height="7"></rect>
-          </svg>
-          <div style="font-size: 14px; font-weight: 800; color: var(--text-white);">QRIS</div>
-        </div>
-        <div style="font-size: 12px; color: var(--text-sub); line-height: 1.45;">
-          Kode QR pembayaran akan muncul setelah Anda menekan <b>Konfirmasi Pesanan</b>.
-        </div>
-      </div>
-
-      <!-- Price Breakdown -->
-      <div class="price-summary-box">
-        <div class="summary-row total-row">
-          <span>Total Bayar</span>
-          <span class="val-highlight" id="breakdown-total-text">Rp0</span>
-        </div>
-      </div>
     </div>
 
     <!-- Sheet Footer -->
     <div class="sheet-footer-box">
       <button class="btn-submit-order" id="btn-submit-order-act" onclick="submitFinalOrder()">
-        <span>Konfirmasi Pesanan</span>
+        <span>Pesan</span>
       </button>
     </div>
   </div>
@@ -2050,9 +2021,9 @@
       </div>
 
       <div class="qris-amount-badge">
-        <div style="font-size:11px; color:var(--text-sub); text-transform:uppercase; font-weight:700;">Total yang Wajib Dibayar:</div>
+        <div style="font-size:11px; color:var(--text-sub); text-transform:uppercase; font-weight:700;">Bayar tepat</div>
         <div class="qris-amount-val" id="qris-total-amount-display">Rp0</div>
-        <div style="font-size:10.5px; color:var(--text-dim); margin-top:2px;" id="qris-uniq-hint">Termasuk kode verifikasi unik</div>
+        <div style="font-size:10.5px; color:var(--text-dim); margin-top:2px;" id="qris-uniq-hint">Sudah termasuk kode unik supaya pembayaranmu dikenali</div>
       </div>
 
       <div class="qris-timer-text" id="qris-timer-display">Batas waktu pembayaran: 59:59</div>
@@ -2091,13 +2062,13 @@
       </div>
 
       <div id="receipt-pickup-code-box" style="display:none; width:100%; margin-bottom:10px; padding:9px 12px; border-radius:10px; background:rgba(148,163,184,0.08); border:1px solid var(--border-card); text-align:center;">
-        <div style="font-size:10.5px; color:var(--text-sub); font-weight:600;">Kode Bukti Bayar / Ambil Barang</div>
+        <div style="font-size:10.5px; color:var(--text-sub); font-weight:600;">Kode Ambil</div>
         <div id="receipt-pickup-code-val" style="font-size:20px; font-weight:800; letter-spacing:3px; color:var(--text-white); font-family:monospace; margin-top:2px;">-</div>
         <div style="font-size:10px; color:var(--text-dim); margin-top:2px;">Sebutkan kode ini ke kasir saat mengambil pesanan di toko.</div>
       </div>
 
       <div class="receipt-img-scroll">
-        <img id="receipt-preview-img" class="receipt-preview-img" src="" alt="Struk Toko Kelontong" />
+        <img id="receipt-preview-img" class="receipt-preview-img" src="" alt="Struk" />
       </div>
 
       <div class="receipt-actions-row">
@@ -2117,7 +2088,7 @@
       <div class="chat-store-badge">
         <div style="min-width:0;">
           <div id="chat-sheet-store-name" style="font-size:14.5px; font-weight:800; color:var(--text-white); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Chat Kasir Toko</div>
-          <div style="font-size:11px; color:var(--text-sub); margin-top:1px;">Tanya stok atau pesanan Anda</div>
+          <div style="font-size:11px; color:var(--text-sub); margin-top:1px;">Tanya stok atau pesananmu</div>
         </div>
       </div>
 
@@ -2170,7 +2141,7 @@
           <circle cx="12" cy="12" r="10"></circle>
           <polyline points="12 6 12 12 16 14"></polyline>
         </svg>
-        <span>Riwayat Pesanan</span>
+        <span>Pesanan Saya</span>
       </div>
       <button class="btn-close-sheet" onclick="closeOrderHistoryModal()">✕</button>
     </div>
@@ -2179,7 +2150,7 @@
       <div id="customer-order-history-list">
         <div style="text-align:center; padding:30px; color:var(--text-sub);">
           <div class="custom-spinner" style="margin:0 auto 10px;"></div>
-          <p>Memuat riwayat transaksi...</p>
+          <p>Memuat pesanan...</p>
         </div>
       </div>
     </div>
@@ -2229,7 +2200,6 @@
     let searchQuery = '';
     let isCustImageMode = localStorage.getItem('cust_image_mode') === 'true';
     let cart = {}; // { productId: { item, qty } }
-    let selectedPayment = 'qris';
     // Pelanggan selalu di Toko Asli; Simulasi hanya untuk kasir/owner yang melihat tampilan pembeli
     let currentDataMode = 'asli';
     let activeTenantId = 3;
@@ -2294,11 +2264,6 @@
       } else {
         imgEl.src = url;
       }
-    }
-
-    // Default placeholder adalah kotak kardus 📦 untuk semua barang yang belum berfoto
-    function getProductEmoji(name) {
-      return '📦';
     }
 
     function formatRupiah(num) {
@@ -2366,7 +2331,7 @@
 
       // Check role: if staff (kasir / owner), auto-redirect to dashboard POS unless explicitly in customer mode
       try {
-        const isCustomerModeRequested = urlParams.get('mode') === 'customer' || urlParams.get('view') === 'customer';
+        const isCustomerModeRequested = urlParams.get('mode') === 'customer' || urlParams.has('view');
         const roleRes = await fetch(`${API_BASE}/api/mini/user-role`, {
           headers: {
             'Content-Type': 'application/json',
@@ -2452,26 +2417,6 @@
 
       const custUrlParams = new URLSearchParams(window.location.search);
       const custViewParam = custUrlParams.get('view');
-      const custFocused = custUrlParams.get('focused') === '1' && Boolean(custViewParam);
-
-      if (custFocused) {
-        document.querySelector('.search-container')?.style.setProperty('display', 'none');
-        document.querySelector('.category-section')?.style.setProperty('display', 'none');
-        document.querySelector('.catalog-main')?.style.setProperty('display', 'none');
-        const focusedBar = document.getElementById('cust-focused-bar');
-        const focusedTitle = document.getElementById('cust-focused-title');
-        if (focusedBar) focusedBar.style.display = 'flex';
-        await fetchStoreDetails();
-        if (custViewParam === 'chat') {
-          if (focusedTitle) focusedTitle.textContent = 'Chat Kasir';
-          openChatKasirModal();
-        } else {
-          if (focusedTitle) focusedTitle.textContent = 'Riwayat Pesanan Saya';
-          openOrderHistoryModal();
-        }
-        return;
-      }
-
       await Promise.allSettled([
         fetchStoreDetails(),
         fetchCatalog(),
@@ -2479,8 +2424,10 @@
         checkCustomerStaffLinkVisibility(),
         refreshPendingPaymentBanner()
       ]);
+      if (custViewParam === 'chat') openChatKasirModal();
+      if (custViewParam === 'history') openOrderHistoryModal();
 
-      // Dari halaman Pesanan Saya: ?pay=INV-xxx langsung buka layar pembayaran
+      // Tombol bot: ?pay=TRX-xxx langsung buka layar pembayaran
       const payInvParam = new URLSearchParams(window.location.search).get('pay');
       if (payInvParam) reopenQrisPayment(payInvParam);
       setInterval(() => {
@@ -2490,27 +2437,6 @@
         }
       }, 8000);
 
-      // Jika datang dari halaman pesanan_saya.html membawa parameter ?chat_order=...
-      try {
-        const chatOrdInv = new URLSearchParams(window.location.search).get('chat_order');
-        if (chatOrdInv) {
-          const res = await fetch(`${API_BASE}/api/mini/customer/orders?tenant_id=${activeTenantId}&invoices=${encodeURIComponent(chatOrdInv)}&limit=10`, {
-            headers: { 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
-          });
-          if (res.ok) {
-            const d = await res.json();
-            const found = (d.orders || []).find(x => x.invoice_no === chatOrdInv);
-            if (found) {
-              const itemsSum = (found.items || []).map(it => `${it.name} x${it.qty}`).join(', ');
-              openChatKasirModal({
-                code: found.invoice_no,
-                itemsSummary: itemsSum || '-',
-                totalText: formatRupiah(found.grand_total)
-              });
-            }
-          }
-        }
-      } catch (e) {}
     });
 
     let custRealStaffRole = null;
@@ -2547,11 +2473,11 @@
       if (sepEl) sepEl.style.display = 'inline';
       if (metaRoleEl) {
         metaRoleEl.style.display = 'inline';
-        metaRoleEl.textContent = (rr === 'owner') ? 'Owner (Pembeli)' : 'Kasir (Pembeli)';
+        metaRoleEl.textContent = (rr === 'owner') ? 'Pemilik (Pembeli)' : 'Kasir (Pembeli)';
       }
       const noteEl = document.getElementById('cust-role-popover-account-note');
       if (noteEl) {
-        noteEl.textContent = (rr === 'owner') ? 'Akun terdaftar: Owner' : 'Akun terdaftar: Kasir';
+        noteEl.textContent = (rr === 'owner') ? 'Akun terdaftar: Pemilik' : 'Akun terdaftar: Kasir';
       }
       const tagEl = document.getElementById('cust-role-owner-preview-tag');
       if (tagEl) tagEl.style.display = (rr !== 'owner') ? 'inline-block' : 'none';
@@ -2875,7 +2801,8 @@
         stickyBar.classList.remove('visible');
       }
 
-      document.getElementById('breakdown-total-text').textContent = formatRupiah(totalPrice);
+      cartTotal = totalPrice;
+      updateOrderButton();
       renderSheetCartItems();
     }
 
@@ -2916,26 +2843,25 @@
       }).join('');
     }
 
+    let cartTotal = 0;
+
+    function updateOrderButton() {
+      const btn = document.getElementById('btn-submit-order-act');
+      btn.disabled = !cartTotal;
+      btn.innerHTML = cartTotal ? `<span>Pesan · ${formatRupiah(cartTotal)}</span>` : '<span>Keranjang kosong</span>';
+    }
+
     function openCheckoutModal() {
       document.getElementById('checkout-modal-overlay').classList.add('active');
       document.getElementById('checkout-bottom-sheet').classList.add('active');
       renderSheetCartItems();
+      updateOrderButton();
       fetchStoreDetails();
     }
 
     function closeCheckoutModal() {
       document.getElementById('checkout-modal-overlay').classList.remove('active');
       document.getElementById('checkout-bottom-sheet').classList.remove('active');
-    }
-
-    function selectPaymentMethod(method) {
-      selectedPayment = method;
-      document.getElementById('pay-opt-cod').classList.toggle('active', method === 'cod');
-      document.getElementById('pay-opt-transfer').classList.toggle('active', method === 'transfer');
-      document.getElementById('pay-opt-qris').classList.toggle('active', method === 'qris');
-      if (method === 'qris') {
-        fetchStoreDetails();
-      }
     }
 
     async function submitFinalOrder() {
@@ -2953,7 +2879,7 @@
       const name = document.getElementById('cust-name-input').value.trim();
       const notes = document.getElementById('cust-notes-input').value.trim();
 
-      if (!name) return alert('Mohon isi nama lengkap Anda.');
+      if (!name) return alert('Isi nama pemesan dulu.');
 
       const items = entries.map(({ item, qty }) => ({
         id: item.id,
@@ -2967,20 +2893,19 @@
         items: items,
         delivery_type: 'pickup',
         customer_name: name,
-        customer_phone: null,
-        payment_method: selectedPayment,
+        payment_method: 'qris',
         notes: notes || null,
         telegram_user: tg?.initDataUnsafe?.user || null
       };
 
       const btn = document.getElementById('btn-submit-order-act');
       btn.disabled = true;
-      btn.innerHTML = `<span>⏳ Menghubungkan KlikQRIS...</span>`;
+      btn.innerHTML = `<span>Menyiapkan pembayaran...</span>`;
 
       try {
         const res = await fetch(`${API_BASE}/api/mini/order`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': tg?.initData || '' },
           body: JSON.stringify(payload)
         });
 
@@ -2990,11 +2915,12 @@
           currentPickupCode = data.pickup_code || '';
           const orderTotal = entries.reduce((acc, it) => acc + (it.item.price * it.qty), 0);
           const orderSummary = entries.map(it => `${it.item.item_name} (${it.qty})`).join(', ');
-          saveCustomerOrderToHistory(data.invoice_no, orderTotal, orderSummary, currentPickupCode);
+          saveCustomerOrderToHistory(data.invoice_no, orderTotal, orderSummary, currentPickupCode, data.order_key);
 
           cart = {};
           updateCartUI();
           closeCheckoutModal();
+          fetchCatalog(); // stoknya sudah ditahan untuk pesanan ini
 
           if (data.is_qris && data.qris) {
             // Tampilkan Modal QR Dinamis KlikQRIS Sandbox
@@ -3007,13 +2933,13 @@
           if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
         } else {
           alert(data.detail || data.message || 'Gagal membuat pesanan.');
+          if (res.status === 400) fetchCatalog();
         }
       } catch (err) {
         console.error('Order error:', err);
         alert('Terjadi kesalahan saat memproses pesanan.');
       } finally {
-        btn.disabled = false;
-        btn.innerHTML = `<span>Konfirmasi Pesanan</span>`;
+        updateOrderButton();
       }
     }
 
@@ -3117,7 +3043,8 @@
       const oldText = btnEl ? btnEl.textContent : '';
       if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Membatalkan...'; }
       try {
-        const res = await fetch(`${API_BASE}/api/mini/customer/orders/${encodeURIComponent(invoiceNo)}/cancel?tenant_id=${activeTenantId}`, {
+        const saved = JSON.parse(localStorage.getItem(`cust_orders_${activeTenantId}`) || '[]').find(o => o.invoice_no === invoiceNo);
+        const res = await fetch(`${API_BASE}/api/mini/customer/orders/${encodeURIComponent(invoiceNo)}/cancel?tenant_id=${activeTenantId}&key=${encodeURIComponent(saved?.key || '')}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
         });
@@ -3126,6 +3053,7 @@
           if (document.getElementById('qris-modal-screen')?.classList.contains('active')) closeQrisModal();
           else refreshPendingPaymentBanner();
           alert('Pesanan dibatalkan.');
+          fetchCatalog();
           if (document.getElementById('history-bottom-sheet')?.classList.contains('active')) openOrderHistoryModal();
         } else {
           alert(data.detail || data.message || 'Gagal membatalkan pesanan.');
@@ -3164,7 +3092,7 @@
     async function fetchCustomerOrdersData() {
       const localKey = `cust_orders_${activeTenantId}`;
       const localOrders = JSON.parse(localStorage.getItem(localKey) || '[]');
-      const invoicesParam = localOrders.map(o => o.invoice_no).filter(Boolean).join(',');
+      const invoicesParam = localOrders.filter(o => o.invoice_no && o.key).map(o => `${o.invoice_no}~${o.key}`).join(',');
       if (!invoicesParam && !tg?.initData) return null;
       const res = await fetch(`${API_BASE}/api/mini/customer/orders?tenant_id=${activeTenantId}&invoices=${encodeURIComponent(invoicesParam)}&limit=30`, {
         headers: { 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
@@ -3227,7 +3155,7 @@
         if (data.success && data.is_paid) {
           if (qrisPollingInterval) clearInterval(qrisPollingInterval);
           closeQrisModal();
-          alert('Pembayaran QRIS Sukses Terverifikasi.');
+          alert('Pembayaran berhasil.');
           showReceiptModal(currentInvoiceNo, currentPickupCode);
         }
       } catch (e) {
@@ -3239,7 +3167,7 @@
       if (!currentQrisOrderId) return;
       const btn = document.getElementById('btn-sim-pay');
       btn.disabled = true;
-      btn.textContent = '⏳ Memproses simulasi...';
+      btn.textContent = 'Memproses...';
 
       try {
         // Server menembak simulator Sandbox KlikQRIS, lalu memverifikasi status ke API KlikQRIS.
@@ -3252,10 +3180,10 @@
         if (res.ok && data.success) {
           if (qrisPollingInterval) clearInterval(qrisPollingInterval);
           closeQrisModal();
-          alert('✅ Pembayaran QRIS dikonfirmasi KlikQRIS (SUCCESS). Pesanan LUNAS.');
+          alert('Pembayaran berhasil.');
           showReceiptModal(currentInvoiceNo, currentPickupCode);
         } else {
-          alert(data.detail || data.message || 'KlikQRIS belum mengonfirmasi pembayaran.');
+          alert(data.detail || data.message || 'Pembayaran belum masuk. Coba lagi.');
         }
       } catch (err) {
         alert('Gagal mengeksekusi simulasi pembayaran.');
@@ -3272,50 +3200,20 @@
     // ─── RIWAYAT / HISTORI PESANAN PELANGGAN & LIHAT STRUK ───
     let currentPickupCode = '';
 
-    function saveCustomerOrderToHistory(inv, total, itemsSummary, pickupCode) {
+    function saveCustomerOrderToHistory(inv, total, itemsSummary, pickupCode, key = '') {
       try {
-        const key = `cust_orders_${activeTenantId}`;
-        const existing = JSON.parse(localStorage.getItem(key) || '[]');
+        const storeKey = `cust_orders_${activeTenantId}`;
+        const existing = JSON.parse(localStorage.getItem(storeKey) || '[]');
         existing.unshift({
           invoice_no: inv,
+          key,
           pickup_code: pickupCode || '',
           grand_total: total,
           items: itemsSummary || '',
           date: new Date().toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
         });
-        localStorage.setItem(key, JSON.stringify(existing.slice(0, 30)));
+        localStorage.setItem(storeKey, JSON.stringify(existing.slice(0, 30)));
       } catch (e) {}
-    }
-
-    async function confirmCustomerPickup(invoiceNo, btnEl) {
-      if (!invoiceNo) return;
-      const okPickup = await askConfirm({ title: 'Pesanan sudah diambil?', message: `Pastikan barang pesanan ${invoiceNo} sudah kamu terima di toko.`, okText: 'Sudah Diambil', cancelText: 'Belum' });
-      if (!okPickup) return;
-      if (btnEl) {
-        btnEl.disabled = true;
-        btnEl.textContent = 'Memproses...';
-      }
-      try {
-        const res = await fetch(`${API_BASE}/api/mini/customer/orders/${encodeURIComponent(invoiceNo)}/confirm-pickup?tenant_id=${activeTenantId}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Telegram-Init-Data': tg?.initData || '',
-            'ngrok-skip-browser-warning': 'true'
-          }
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.success) {
-          if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-          await openOrderHistoryModal();
-        } else {
-          alert(data.detail || 'Gagal mengonfirmasi pengambilan pesanan.');
-          if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Sudah Diambil'; }
-        }
-      } catch (e) {
-        alert('Koneksi bermasalah. Coba lagi.');
-        if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Sudah Diambil'; }
-      }
     }
 
     async function openOrderHistoryModal() {
@@ -3328,14 +3226,14 @@
       container.innerHTML = `
         <div style="text-align:center; padding:30px; color:var(--text-sub);">
           <div class="custom-spinner" style="margin:0 auto 10px;"></div>
-          <p>Memuat riwayat transaksi...</p>
+          <p>Memuat pesanan...</p>
         </div>
       `;
 
       try {
         const localKey = `cust_orders_${activeTenantId}`;
         const localOrders = JSON.parse(localStorage.getItem(localKey) || '[]');
-        const invoicesParam = localOrders.map(o => o.invoice_no).filter(Boolean).join(',');
+        const invoicesParam = localOrders.filter(o => o.invoice_no && o.key).map(o => `${o.invoice_no}~${o.key}`).join(',');
 
         const res = await fetch(`${API_BASE}/api/mini/customer/orders?tenant_id=${activeTenantId}&invoices=${encodeURIComponent(invoicesParam)}&limit=30`, {
           headers: { 'X-Telegram-Init-Data': tg?.initData || '', 'ngrok-skip-browser-warning': 'true' }
@@ -3359,8 +3257,8 @@
           container.innerHTML = `
             <div style="text-align:center; padding:36px 16px; color:var(--text-sub);">
               <div style="font-size:28px; opacity:0.4; margin-bottom:8px;">∅</div>
-              <p style="font-weight:700;">Belum ada barang yang dibeli.</p>
-              <p style="font-size:11.5px; color:var(--text-dim); margin-top:4px;">Barang yang sudah Anda pesan akan tercatat di sini agar mudah dicek mana yang belum diambil dan sudah diambil ke toko.</p>
+              <p style="font-weight:700;">Belum ada pesanan.</p>
+              <p style="font-size:11.5px; color:var(--text-dim); margin-top:4px;">Pesananmu dan kode ambilnya akan muncul di sini.</p>
             </div>
           `;
           return;
@@ -3398,7 +3296,7 @@
         if (!window._custHistoryFilter) window._custHistoryFilter = 'all';
         renderCustomerHistoryView();
       } catch (err) {
-        container.innerHTML = `<div style="text-align:center; color:#f87171; padding:20px;">Gagal memuat riwayat transaksi.</div>`;
+        container.innerHTML = `<div style="text-align:center; color:#f87171; padding:20px;">Gagal memuat pesanan.</div>`;
       }
     }
 
@@ -3436,7 +3334,7 @@
           ? 'Tidak ada pesanan yang menunggu pembayaran.'
           : (mode === 'belum')
           ? 'Tidak ada pesanan yang belum diambil.'
-          : (mode === 'sudah' ? 'Belum ada pesanan yang sudah diambil.' : 'Belum ada riwayat pesanan.');
+          : (mode === 'sudah' ? 'Belum ada pesanan yang sudah diambil.' : 'Belum ada pesanan.');
         container.innerHTML = filterBar + `<div style="text-align:center; padding:32px 16px; color:var(--text-sub); font-size:12.5px; border:1px dashed var(--border-card); border-radius:12px;">${emptyTxt}</div>`;
         return;
       }
@@ -3463,7 +3361,7 @@
             </div>
             ${t.pickup_code && isBelum ? `
               <div style="margin-top:9px; padding:6px 10px; border-radius:8px; background:rgba(148,163,184,0.08); border:1px solid var(--border-card); display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <span style="font-size:11px; color:var(--text-sub);">Kode Bukti Bayar / Ambil</span>
+                <span style="font-size:11px; color:var(--text-sub);">Kode Ambil · sebutkan ke kasir</span>
                 <strong style="font-size:13.5px; letter-spacing:1.5px; color:var(--text-white); font-family:monospace; font-weight:800;">${t.pickup_code}</strong>
               </div>
             ` : ''}
@@ -3481,16 +3379,11 @@
                     Batal
                   </button>
                 ` : ''}
-                ${isBelum ? `
-                  <button type="button" style="flex:1; height:34px; background:#15803d; border:1px solid #15803d; color:#ffffff; border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="confirmCustomerPickup('${t.invoice_no}', this)">
-                    Sudah Diambil
-                  </button>
-                ` : ''}
                 <button type="button" style="height:34px; background:rgba(148,163,184,0.1); border:1px solid var(--border-card); color:var(--text-white); border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="openCustomerChatFromOrder('${t.invoice_no}')">
                   Chat
                 </button>
                 ${isBayar ? '' : `
-                <button type="button" style="${isBelum ? '' : 'flex:1;'} height:34px; background:rgba(148,163,184,0.1); border:1px solid var(--border-card); color:var(--text-white); border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="closeOrderHistoryModal(); showReceiptModal('${t.invoice_no}', '${t.pickup_code || ''}')">
+                <button type="button" style="flex:1; height:34px; background:rgba(148,163,184,0.1); border:1px solid var(--border-card); color:var(--text-white); border-radius:9px; padding:0 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="closeOrderHistoryModal(); showReceiptModal('${t.invoice_no}', '${t.pickup_code || ''}')">
                   Lihat Struk
                 </button>
                 `}
@@ -3634,7 +3527,7 @@
       if (!messages || !messages.length) {
         box.innerHTML = `<div class="chat-empty-box">
           Belum ada pesan di toko ini.<br>
-          Ketuk pertanyaan cepat di bawah atau ketik pesan Anda — notifikasi langsung masuk ke Telegram kasir.
+          Ketuk pertanyaan cepat di bawah atau ketik pesanmu. Kasir langsung mendapat notifikasi.
         </div>`;
         return;
       }

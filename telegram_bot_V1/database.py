@@ -73,16 +73,6 @@ class RegistrationToken(Base):
     created_at = Column(DateTime, default=datetime.now)
 
 
-class CartItem(Base):
-    __tablename__ = "cart_items"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, index=True)
-    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
-    product_id = Column(Integer)
-    quantity = Column(Integer, default=1)
-
-
 class Category(Base):
     """
     Kategori produk toko per tenant.
@@ -153,13 +143,15 @@ class Transaction(Base):
     user_id = Column(BigInteger)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True)  # NEW: store context
     payment_method = Column(String(50))
+    customer_name = Column(String(100), nullable=True)     # nama yang diketik pembeli (pesanan online)
+    notes = Column(String(255), nullable=True)             # catatan pembeli untuk kasir
     is_itemized = Column(Boolean, default=True)            # False for Quick Sales (unitemized)
 
     # --- Amount breakdown ---
     total_amount = Column(Integer, nullable=True)          # LEGACY — kept for old data
-    subtotal = Column(Integer, nullable=True)              # before discount
-    total_discount = Column(Integer, default=0)            # total discount applied
-    grand_total = Column(Integer, nullable=True)           # after discount (final)
+    subtotal = Column(Integer, nullable=True)              # jumlah harga barang
+    total_discount = Column(Integer, default=0)            # data lama, tidak dipakai lagi
+    grand_total = Column(Integer, nullable=True)           # yang dibayar
 
     # --- Cash payment details ---
     cash_received = Column(Integer, nullable=True)         # money given by customer
@@ -183,10 +175,10 @@ class TransactionItem(Base):
     product_name = Column(String(255))       # snapshot nama produk saat beli
     unit_price = Column(Integer)             # snapshot harga satuan saat beli
     quantity = Column(Integer)
-    discount_type = Column(String(20), nullable=True)    # percentage / fixed_amount / null
-    discount_value = Column(Integer, default=0)          # e.g. 10 (for 10%)
-    discount_amount = Column(Integer, default=0)         # total potongan dalam Rupiah
-    subtotal = Column(Integer)               # (unit_price * qty) - discount_amount
+    discount_type = Column(String(20), nullable=True)    # data lama, tidak dipakai lagi
+    discount_value = Column(Integer, default=0)
+    discount_amount = Column(Integer, default=0)
+    subtotal = Column(Integer)               # unit_price * qty
     cost_price = Column(Integer, nullable=True)                # snapshot Harga Beli/setor saat terjual (NULL = belum diisi)
     consignment_supplier = Column(String(255), nullable=True)  # snapshot penitip saat terjual (NULL = bukan titipan)
 
@@ -224,23 +216,6 @@ class ConsignmentPayment(Base):
     created_at = Column(DateTime, default=datetime.now)
     voided_at = Column(DateTime, nullable=True)            # terisi = setoran dibatalkan
     voided_by_name = Column(String(100), nullable=True)
-
-
-class Promotion(Base):
-    """Promotion attached to a specific product with optional category targeting."""
-    __tablename__ = "promotions"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True)
-    product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
-    target_category = Column(String(100), nullable=True)   # category to recommend TO
-    discount_type = Column(String(20), nullable=False)      # "percentage" or "fixed_amount"
-    discount_value = Column(Integer, nullable=False)         # e.g. 10 = 10% or Rp10,000
-    start_date = Column(Date, nullable=False)
-    end_date = Column(Date, nullable=False)
-    is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.now)
-    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
 
 class StoreSchedule(Base):
@@ -389,11 +364,6 @@ def _run_migrations(eng):
     try:
         from sqlalchemy import text
         with eng.connect() as conn:
-            res = conn.execute(text("SHOW COLUMNS FROM cart_items LIKE 'tenant_id'")).fetchone()
-            if not res:
-                conn.execute(text("ALTER TABLE cart_items ADD COLUMN tenant_id INT NULL, ADD INDEX idx_cart_tenant (tenant_id)"))
-                conn.commit()
-
             res_itemized = conn.execute(text("SHOW COLUMNS FROM transactions LIKE 'is_itemized'")).fetchone()
             if not res_itemized:
                 conn.execute(text("ALTER TABLE transactions ADD COLUMN is_itemized TINYINT(1) NOT NULL DEFAULT 1"))
@@ -437,6 +407,13 @@ def _run_migrations(eng):
                     "ti.consignment_supplier = IF(p.is_consignment = 1, "
                     "COALESCE(NULLIF(TRIM(p.consignment_supplier), ''), 'Tanpa Nama Supplier'), NULL) "
                     "WHERE ti.cost_price IS NULL AND ti.consignment_supplier IS NULL"
+                ))
+                conn.commit()
+
+            res_order_name = conn.execute(text("SHOW COLUMNS FROM transactions LIKE 'customer_name'")).fetchone()
+            if not res_order_name:
+                conn.execute(text(
+                    "ALTER TABLE transactions ADD COLUMN customer_name VARCHAR(100) NULL, ADD COLUMN notes VARCHAR(255) NULL"
                 ))
                 conn.commit()
     except Exception:

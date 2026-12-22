@@ -8,8 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi.testclient import TestClient
 from api_server import app
-from database import SessionLocal, Product, Transaction, TransactionItem, StockMovement, CartItem, Tenant
-from main import sync_memory_cart_to_db, load_db_cart_to_memory, get_cart_summary
+from database import SessionLocal, Product, Transaction, TransactionItem, StockMovement, Tenant
 
 client = TestClient(app)
 
@@ -19,7 +18,6 @@ class TestSecurityAndBugFixes(unittest.TestCase):
     Test suite verifying the resolution of the 3 critical audit issues:
     1. API RBAC Security Flaws (FastAPI Depends() injection)
     2. Online Order Cancellation Stock Return (restore_sale_stock)
-    3. Multi-Tenant Cart Isolation (CartItem tenant_id)
     """
 
     def setUp(self):
@@ -44,7 +42,7 @@ class TestSecurityAndBugFixes(unittest.TestCase):
         """Unauthenticated requests to void endpoint must return 401 Unauthorized."""
         res = client.post("/api/pos/transactions/INV-NONEXISTENT/void")
         self.assertEqual(res.status_code, 401)
-        self.assertIn("Autentikasi gagal", res.json()["detail"])
+        self.assertIn("belum terdaftar", res.json()["detail"])
 
     def test_void_endpoint_rejects_kasir(self):
         """Kasir role must be rejected from void endpoint with 403 Forbidden."""
@@ -172,79 +170,6 @@ class TestSecurityAndBugFixes(unittest.TestCase):
         self.db.query(TransactionItem).filter(TransactionItem.transaction_id == trx_id).delete()
         self.db.query(Transaction).filter(Transaction.id == trx_id).delete()
         self.db.query(Product).filter(Product.id == prod_id).delete()
-        self.db.commit()
-
-    # =========================================================================
-    # ISSUE 3: MULTI-TENANT CART ISOLATION VERIFICATION
-    # =========================================================================
-
-    def test_cart_multi_tenant_isolation(self):
-        """Cart items for a user must be isolated per tenant_id and not overwrite other stores."""
-        user_id = 998877
-
-        # Clean previous test artifacts
-        self.db.query(CartItem).filter(CartItem.user_id == user_id).delete()
-        self.db.commit()
-
-        # Create 2 distinct products across 2 tenants
-        p1 = Product(category="Makanan", item_name="Toko 1 Snack", price=5000, stock=50, tenant_id=1)
-        p2 = Product(category="Makanan", item_name="Toko 2 Drink", price=8000, stock=50, tenant_id=2)
-        self.db.add_all([p1, p2])
-        self.db.commit()
-        self.db.refresh(p1)
-        self.db.refresh(p2)
-
-        class DummyContext:
-            def __init__(self):
-                self.user_data = {}
-
-        # 1. User shops at Tenant 1: adds 3x p1
-        ctx1 = DummyContext()
-        ctx1.user_data["mem_cart"] = {p1.id: 3}
-        sync_memory_cart_to_db(user_id, ctx1, tenant_id=1)
-
-        # 2. User shops at Tenant 2: adds 2x p2
-        ctx2 = DummyContext()
-        ctx2.user_data["mem_cart"] = {p2.id: 2}
-        sync_memory_cart_to_db(user_id, ctx2, tenant_id=2)
-
-        # Refresh session to see commits from helper functions
-        self.db.commit()
-
-        # 3. Verify database holds separate records with distinct tenant_ids
-        t1_items = self.db.query(CartItem).filter(CartItem.user_id == user_id, CartItem.tenant_id == 1).all()
-        t2_items = self.db.query(CartItem).filter(CartItem.user_id == user_id, CartItem.tenant_id == 2).all()
-        self.assertEqual(len(t1_items), 3)
-        self.assertEqual(len(t2_items), 2)
-
-        # 4. Verify get_cart_summary correctly filters by tenant_id
-        sum1 = get_cart_summary(user_id, tenant_id=1)
-        self.assertEqual(len(sum1), 1)
-        self.assertEqual(sum1[0].item_name, "Toko 1 Snack")
-        self.assertEqual(sum1[0].qty, 3)
-
-        sum2 = get_cart_summary(user_id, tenant_id=2)
-        self.assertEqual(len(sum2), 1)
-        self.assertEqual(sum2[0].item_name, "Toko 2 Drink")
-        self.assertEqual(sum2[0].qty, 2)
-
-        # 5. User checks out / clears cart at Tenant 1
-        # Tenant 2 items must NOT be affected!
-        q_del = self.db.query(CartItem).filter(CartItem.user_id == user_id, CartItem.tenant_id == 1)
-        q_del.delete(synchronize_session=False)
-        self.db.commit()
-
-        # Tenant 1 cart is now empty
-        t1_rem = self.db.query(CartItem).filter(CartItem.user_id == user_id, CartItem.tenant_id == 1).all()
-        self.assertEqual(len(t1_rem), 0)
-
-        # Tenant 2 cart items are completely preserved!
-        t2_rem = self.db.query(CartItem).filter(CartItem.user_id == user_id, CartItem.tenant_id == 2).all()
-        self.assertEqual(len(t2_rem), 2)
-
-        # Clean up
-        self.db.query(CartItem).filter(CartItem.user_id == user_id).delete()
-        self.db.query(Product).filter(Product.id.in_([p1.id, p2.id])).delete()
         self.db.commit()
 
 

@@ -34,14 +34,6 @@ API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000")
 OWNER_TELEGRAM_ID = int(os.getenv("OWNER_TELEGRAM_ID", "0"))
 DEV_TELEGRAM_IDS = [int(x) for x in os.getenv("DEV_TELEGRAM_IDS", "").split(",") if x.strip().isdigit()]
 
-# --- WhatsApp QR on Receipt ---
-# Format: country code + number, no + sign
-WHATSAPP_NUMBER = os.getenv("WHATSAPP_NUMBER", "628123456789")
-
-# --- Promotion Settings ---
-# Maximum number of promo recommendations printed on receipt
-MAX_RECOMMENDATIONS = 2
-
 # --- Database ---
 DATABASE_URL = os.getenv(
     "DATABASE_URL",

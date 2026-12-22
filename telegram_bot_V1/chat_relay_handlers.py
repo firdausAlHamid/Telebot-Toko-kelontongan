@@ -103,7 +103,7 @@ def _resolve_store_name(db, tenant_id: int | None) -> str:
         t = db.query(Tenant).filter(Tenant.id == tenant_id).first()
         if t and t.store_name:
             return t.store_name
-    return "Toko Kelontong"
+    return "Toko Ciamis"
 
 
 async def start_customer_chat_mode(
@@ -133,8 +133,8 @@ async def start_customer_chat_mode(
     text = (
         f"💬 <b>Chat dengan Kasir — {html.escape(str(store_name))}</b>\n"
         f"<i>{html.escape(staff_info)}</i>\n\n"
-        f"Silakan ketik pertanyaan Anda (cek stok, tanya harga, konfirmasi antar, atau kirim foto bukti bayar).\n"
-        f"Pesan Anda akan langsung diteruskan ke kasir toko."
+        f"Ketik pertanyaanmu, misalnya soal stok, harga, atau pesanan. Foto juga bisa.\n"
+        f"Pesanmu langsung diteruskan ke kasir."
     )
     kb = InlineKeyboardMarkup([
         [InlineKeyboardButton("❌ Akhiri Chat", callback_data="chat_end")],
@@ -174,7 +174,7 @@ async def handle_chat_callback(update: Update, context: ContextTypes.DEFAULT_TYP
         context.user_data.pop("chat_reply_target", None)
         urls = get_miniapp_urls()
         await query.edit_message_text(
-            "✅ Sesi chat dengan kasir selesai.\nAnda dapat kembali menggunakan menu di bawah kapan saja.",
+            "✅ Chat dengan kasir selesai.",
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton("🛍️ Buka Toko", web_app=WebAppInfo(url=urls["store"]))],
                 [InlineKeyboardButton("💬 Chat Kasir Lagi", callback_data="chat_start")],
@@ -184,7 +184,7 @@ async def handle_chat_callback(update: Update, context: ContextTypes.DEFAULT_TYP
 
     if data == "chat_reply_done":
         context.user_data.pop("chat_reply_target", None)
-        await query.edit_message_text("✅ Mode balas pelanggan ditutup. Anda kembali ke menu normal.")
+        await query.edit_message_text("✅ Selesai membalas.")
         return
 
     if data.startswith("chat_reply_"):
@@ -223,7 +223,7 @@ async def handle_chat_callback(update: Update, context: ContextTypes.DEFAULT_TYP
             }
             await query.message.reply_text(
                 f"✍️ <b>Mode Balas Aktif — {html.escape(cust_label)}</b>\n"
-                f"Ketik balasan Anda (bisa kirim beberapa pesan berturut-turut). Klik tombol di bawah jika sudah selesai.",
+                f"Ketik balasanmu, boleh beberapa pesan. Tekan tombol di bawah kalau sudah selesai.",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup([[
                     InlineKeyboardButton("✅ Selesai Balas", callback_data="chat_reply_done")
@@ -451,7 +451,7 @@ async def handle_chat_relay_message(update: Update, context: ContextTypes.DEFAUL
                     photo_file_id=photo_file_id,
                 )
                 await msg.reply_text(
-                    "✅ Balasan Anda sudah diteruskan ke kasir." if sent_cnt else "⚠️ Belum ada kasir yang aktif menerima pesan.",
+                    "✅ Balasanmu sudah diteruskan ke kasir." if sent_cnt else "⚠️ Belum ada kasir yang aktif menerima pesan.",
                 )
                 return True
 

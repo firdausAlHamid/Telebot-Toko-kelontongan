@@ -14,9 +14,9 @@ from telegram.ext import (
 
 from auth import require, get_tenant_id
 from schedule_service import (
-    create_schedule, list_schedules, delete_schedule, update_schedule
+    create_schedule, list_schedules, delete_schedule
 )
-from promotion_service import format_date_indo
+from transaction_service import format_date_indo
 
 logger = logging.getLogger(__name__)
 

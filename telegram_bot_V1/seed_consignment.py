@@ -172,7 +172,6 @@ def seed_for_tenant(db, tenant_id: int) -> dict:
                     is_itemized=True,
                     total_amount=total_amt,
                     subtotal=total_amt,
-                    total_discount=0,
                     grand_total=total_amt,
                     status="completed",
                     created_at=now - timedelta(days=1, hours=sup_idx + 2),
