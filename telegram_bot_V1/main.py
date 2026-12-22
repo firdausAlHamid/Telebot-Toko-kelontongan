@@ -77,6 +77,7 @@ from menu_helpers import (
     build_main_menu, show_main_menu, build_onboarding_keyboard,
     get_miniapp_urls,
 )
+from daily_report import daily_report_loop
 from dev_handlers import get_dev_handlers
 from chat_relay_handlers import (
     cmd_chat_kasir,
@@ -90,6 +91,7 @@ import datetime
 import os
 import random
 import secrets
+import asyncio
 import time
 from functools import wraps
 import json
@@ -1406,6 +1408,7 @@ async def handler_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         if auth_is_owner(user_id):
             text += (
+                "⏰ <b>Laporan Otomatis</b>: rekap penjualan tiap hari\n"
                 "🔒 <b>Tutup Toko</b>: pelanggan tidak bisa belanja, alasan wajib diisi\n"
                 "👥 <b>Undang Kasir</b>: buat kode untuk kasir baru\n\n"
                 "/jadwal untuk libur di tanggal tertentu\n"
@@ -1461,6 +1464,16 @@ async def post_init(application):
     
     # Pre-load product cache at startup
     _refresh_cache_if_needed(None)
+
+    # Laporan harian otomatis ke owner (referensi disimpan agar task tidak dibuang)
+    application.bot_data["daily_report_task"] = asyncio.create_task(daily_report_loop(application.bot))
+
+
+async def post_stop(application):
+    """Hentikan pengecekan laporan harian saat bot dimatikan."""
+    task = application.bot_data.pop("daily_report_task", None)
+    if task:
+        task.cancel()
 
 
 async def handle_web_app_data(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1635,6 +1648,7 @@ if __name__ == "__main__":
         .read_timeout(30.0)
         .get_updates_read_timeout(40.0)
         .post_init(post_init)
+        .post_stop(post_stop)
         .concurrent_updates(True)    # ⚡ Process multiple callbacks in parallel!
         .build()
     )
@@ -1674,7 +1688,7 @@ if __name__ == "__main__":
     # Customer <-> Cashier chat relay callbacks
     app.add_handler(CallbackQueryHandler(handle_chat_callback, pattern="^chat_"))
     # Native Telegram inline quick menu & action callbacks
-    app.add_handler(CallbackQueryHandler(handle_inline_menu_callback, pattern="^(tg_quick_|tg_order_set_|tg_restock_|tg_toggle_store|tg_store_|tg_miniweb_menu|tg_gen_kasir_token|onboard_|cust_quick_)"))
+    app.add_handler(CallbackQueryHandler(handle_inline_menu_callback, pattern="^(tg_quick_|tg_order_set_|tg_restock_|tg_toggle_store|tg_store_|tg_report_|tg_miniweb_menu|tg_gen_kasir_token|onboard_|cust_quick_)"))
     # Transaction detail callback handler
     app.add_handler(CallbackQueryHandler(handle_trx_detail_callback, pattern="^trx_detail_"))
     app.add_handler(CallbackQueryHandler(button_click))
