@@ -59,6 +59,7 @@ from store_service import (
     StoreStatusError,
     create_store_request,
     is_unpaid_qris,
+    store_hours,
     apply_store_status as _apply_store_status,
     current_store_schedule as _current_store_schedule,
     notify_store_request_decision as _notify_store_request_decision,
@@ -2751,11 +2752,10 @@ async def mini_store_info(tenant_id: int | None = None):
     sched = _current_store_schedule(db, tid if tenant else None)
 
     status = "Buka"
-    operating_hours = "07:00 - 22:00"
+    operating_hours = store_hours(sched)
     reason = "Buka Setiap Hari"
     if sched:
         status = sched.status
-        operating_hours = sched.operating_hours or "08:00 - 21:00"
         reason = sched.reason or ""
 
     total_products = db.query(Product).filter(

@@ -30,6 +30,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 STOCK_FLOOR_DEFAULT = 5
+DEFAULT_HOURS = "24 Jam"
 ACTIVE_ORDER_STATUSES = ("pending", "diproses", "siap_diambil")
 
 
@@ -52,6 +53,14 @@ def current_store_schedule(db, tenant_id: int | None):
     if tenant_id is not None:
         q = q.filter(StoreSchedule.tenant_id == tenant_id)
     return q.order_by(StoreSchedule.id.desc()).first()
+
+
+def store_hours(sched) -> str:
+    """Jam buka untuk ditampilkan. Toko buka 24 jam, kecuali owner mengisi jam khusus di jadwal."""
+    hours = ((sched.operating_hours if sched else "") or "").strip()
+    if sched and sched.status == "Tutup":
+        return hours or "TUTUP"
+    return DEFAULT_HOURS if hours.lower() in ("", "buka") else hours
 
 
 def parse_qris_expiry(value) -> datetime | None:

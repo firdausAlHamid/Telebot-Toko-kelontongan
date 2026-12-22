@@ -53,6 +53,7 @@ from store_service import (
     orders_to_pick_up,
     qris_expired,
     resolve_pending_store_requests,
+    store_hours,
 )
 from transaction_service import apply_sale_stock, sync_product_details
 
@@ -209,7 +210,7 @@ async def _show_cust_quick_info(query, user_id: int):
         sname = _store_name(db, tid)
         sched = current_store_schedule(db, tid)
         status = sched.status if sched and sched.status else "Buka"
-        hours = (sched.operating_hours if sched else "07:00 - 22:00") or ""
+        hours = store_hours(sched)
         reason = (sched.reason or "") if sched else ""
     finally:
         db.close()
@@ -217,8 +218,7 @@ async def _show_cust_quick_info(query, user_id: int):
     lines = [f"🏪 <b>{html.escape(sname)}</b>", ""]
     if status == "Buka":
         lines.append("🟢 Toko sedang <b>buka</b>")
-        if hours and hours.strip().lower() != "buka":
-            lines.append(f"🕒 {html.escape(hours)}")
+        lines.append(f"🕒 {html.escape(hours)}")
     else:
         lines.append("🔴 Toko sedang <b>tutup</b>, belum bisa belanja")
         if reason:
