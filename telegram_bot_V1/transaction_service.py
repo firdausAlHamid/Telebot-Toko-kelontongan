@@ -446,16 +446,18 @@ def get_transaction_history(user_id=None, limit=10, offset=0, status="completed"
     return result, total_count
 
 
-def get_transaction_detail(transaction_id):
+def get_transaction_detail(transaction_id, tenant_ids):
     """
-    Get full transaction detail including line items.
+    Get full transaction detail including line items, hanya dari toko di `tenant_ids`.
 
     Returns:
         (transaction_dict, items_list) or (None, []) if not found
     """
     db = SessionLocal()
 
-    trx = db.query(Transaction).filter(Transaction.id == transaction_id).first()
+    trx = db.query(Transaction).filter(
+        Transaction.id == transaction_id, Transaction.tenant_id.in_(tenant_ids)
+    ).first()
     if not trx:
         db.close()
         return None, []

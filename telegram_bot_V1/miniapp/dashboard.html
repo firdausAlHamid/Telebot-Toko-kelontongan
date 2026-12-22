@@ -7947,6 +7947,15 @@
       reloadAllData();
     }
 
+    // Simulasi hanya ada untuk Toko Ciamis; toko lain langsung membuka datanya sendiri
+    function useOwnStore(tenantId) {
+      currentDataMode = 'asli';
+      activeTenantId = tenantId;
+      headers['X-Tenant-Id'] = String(tenantId);
+      document.getElementById('data-mode-bar').style.display = 'none';
+      updateDataModeUI();
+    }
+
     function updateDataModeUI() {
       const btnSimulasi = document.getElementById('btn-mode-simulasi');
       const btnAsli = document.getElementById('btn-mode-asli');
@@ -9036,6 +9045,7 @@
           showStaffAuthLockScreen();
           return;
         }
+        if (who.is_main_store === false) useOwnStore(who.tenant_id);
         realRole = who.real_role || who.role || 'kasir';
         if (staffPreviewRole !== 'owner' && staffPreviewRole !== 'kasir') {
           staffPreviewRole = realRole;

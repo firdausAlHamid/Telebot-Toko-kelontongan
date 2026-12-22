@@ -15,6 +15,7 @@ Registration Flow:
 There is no in-bot registration. The bot only VALIDATES tokens.
 """
 
+import re
 import logging
 import secrets
 from datetime import datetime, timedelta
@@ -474,7 +475,9 @@ def validate_and_activate_token(
     db.close()
 
     role_label = "Pemilik Toko (Owner)" if token.role == "owner" else "Kasir"
-    store_info = f" di toko *{store_name}*" if store_name else ""
+    # Simbol Markdown di nama toko bisa membuat pesannya gagal terkirim
+    safe_name = re.sub(r"[_*`\[\]]", " ", store_name or "").strip()
+    store_info = f" di toko *{safe_name}*" if safe_name else ""
     logger.info(f"Token activated: telegram_id={telegram_id}, role={token.role}, tenant_id={token.tenant_id}")
     return True, f"✅ Berhasil! Kamu sekarang terdaftar sebagai *{role_label}*{store_info}."
 
