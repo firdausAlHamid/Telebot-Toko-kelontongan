@@ -231,6 +231,50 @@ class TestOnlineOrders(unittest.TestCase):
             self.assertEqual(client.get(f"/api/mini/{path}?tenant_id={TID}", headers=KASIR).status_code, 403, path)
             self.assertEqual(client.get(f"/api/mini/{path}?tenant_id={TID}", headers=OWNER).status_code, 200, path)
 
+    def _sale(self, inv, method="TUNAI", days_ago=0):
+        self.db.rollback()
+        t = Transaction(invoice_no=inv, tenant_id=TID, user_id=880002, payment_method=method, subtotal=5000,
+                        grand_total=5000, status="completed", created_at=datetime.now() - timedelta(days=days_ago))
+        self.db.add(t)
+        self.db.flush()
+        self.db.add(TransactionItem(transaction_id=t.id, product_id=self.pid, product_name="Kopi <Uji>",
+                                    unit_price=5000, quantity=1, subtotal=5000))
+        self.db.flush()
+        api_server.apply_sale_stock(self.db, t)
+        self.db.commit()
+
+    def test_kasir_voids_todays_sale_and_owner_is_told(self):
+        import store_service
+
+        self._sale("TRX-UJI-BATAL")
+        self.assertEqual(self.stock(), 1)
+        url = "/api/pos/transactions/TRX-UJI-BATAL/void"
+        with patch.object(store_service, "_tg_send", AsyncMock()) as send:
+            self.assertEqual(client.post(url, headers=KASIR).status_code, 200)
+            told = {c.args[0] for c in send.await_args_list}
+            self.assertIn(880001, told)
+            self.assertNotIn(880002, told)
+            self.assertIn("Kopi &lt;Uji&gt; x1", send.await_args_list[0].args[1])
+            send.reset_mock()
+            self.assertEqual(client.post(url, headers=KASIR).status_code, 400)
+            send.assert_not_awaited()
+        self.assertEqual((self.trx("TRX-UJI-BATAL").status, self.stock()), ("voided", 2))
+        self.assertIn("kasir", self.trx("TRX-UJI-BATAL").void_reason)
+        self.assertEqual(client.post(url.replace("void", "restore"), headers=KASIR).status_code, 403)
+
+    def test_kasir_cannot_void_old_or_online_sale(self):
+        self._sale("TRX-UJI-LAMA", days_ago=1)
+        self._sale("TRX-UJI-ONLINE", method="QRIS (Ambil Mandiri)")
+        rows = client.get(f"/api/pos/transactions/recent?tenant_id={TID}", headers=KASIR).json()["transactions"]
+        self.assertEqual([r["kasir_can_void"] for r in rows], [False, False])
+        for inv in ("TRX-UJI-LAMA", "TRX-UJI-ONLINE"):
+            url = f"/api/pos/transactions/{inv}/void"
+            self.assertEqual(client.post(url, headers=KASIR).status_code, 403)
+            self.assertEqual(self.trx(inv).status, "completed")
+            with patch("store_service._tg_send", AsyncMock()) as send:
+                self.assertEqual(client.post(url, headers=OWNER).status_code, 200)
+                send.assert_not_awaited()
+        self.assertEqual(self.stock(), 2)
 
 if __name__ == "__main__":
     unittest.main()

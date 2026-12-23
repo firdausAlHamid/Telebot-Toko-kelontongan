@@ -155,6 +155,22 @@ def store_request_dict(r: StoreStatusRequest) -> dict:
     }
 
 
+async def notify_kasir_void(owner_ids: list[int], v: dict) -> None:
+    """Kabari pemilik saat kasir membatalkan transaksi."""
+    items = "\n".join(f"• {html.escape(name or '-')} x{qty}" for name, qty in v["items"][:10])
+    if len(v["items"]) > 10:
+        items += f"\n• dan {len(v['items']) - 10} barang lain"
+    total = f"{v['total']:,}".replace(",", ".")
+    text = (
+        "↩️ <b>Transaksi dibatalkan kasir</b>\n\n"
+        f"<b>{html.escape(v['who'])}</b> membatalkan transaksi jam {v['sold_at']:%H.%M} senilai <b>Rp{total}</b>.\n"
+        + (f"{items}\n" if items else "")
+        + f"\nStoknya sudah kembali.\n<code>{html.escape(v['invoice_no'])}</code>"
+    )
+    for oid in owner_ids:
+        await _tg_send(oid, text)
+
+
 async def notify_store_request_decision(r: dict, approved: bool) -> None:
     verb = "tutup" if r["requested_status"] == "Tutup" else "buka"
     if approved:

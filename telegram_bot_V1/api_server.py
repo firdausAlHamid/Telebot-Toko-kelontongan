@@ -29,6 +29,7 @@ from typing import Optional, List, Dict, Any
 from urllib.parse import unquote, parse_qsl, urlencode
 
 from fastapi import (
+    BackgroundTasks,
     FastAPI, HTTPException, Header, Request, Response,
     UploadFile, File, Form, Depends, status
 )
@@ -63,13 +64,15 @@ from store_service import (
     store_hours,
     apply_store_status as _apply_store_status,
     current_store_schedule as _current_store_schedule,
+    notify_kasir_void,
+    store_owner_ids,
     notify_store_request_decision as _notify_store_request_decision,
     parse_qris_expiry as _parse_qris_expiry,
     resolve_pending_store_requests as _resolve_pending_store_requests,
     store_request_dict as _store_request_dict,
 )
 import simulation_service
-from store_mode import data_mode
+from store_mode import SIM_TENANT_ID, data_mode
 from transaction_service import (
     apply_sale_stock,
     is_online_order,
@@ -4321,36 +4324,57 @@ async def pos_direct_checkout(
     }
 
 
+def _kasir_void_block(trx) -> str | None:
+    """Alasan kasir tidak boleh membatalkan transaksi ini, atau None kalau boleh. Pemilik tidak dibatasi."""
+    if is_online_order(trx.payment_method):
+        return "Pesanan online hanya bisa dibatalkan pemilik, karena uang pembeli harus dikembalikan."
+    if not trx.created_at or trx.created_at.date() != date.today():
+        return "Kasir hanya bisa membatalkan transaksi hari ini. Minta pemilik untuk transaksi yang lebih lama."
+    return None
+
+
 @app.post("/api/pos/transactions/{invoice_no}/void")
 async def pos_void_transaction(
     invoice_no: str,
-    current_user: AuthUser = Depends(require_roles(["owner"]))
+    background_tasks: BackgroundTasks,
+    current_user: AuthUser = Depends(require_roles(["owner", "kasir"]))
 ):
-    """Membatalkan/meretur transaksi kasir untuk mengembalikan stok (Khusus Hak Akses Owner)."""
+    """Batalkan transaksi dan kembalikan stoknya. Kasir: hanya transaksi kasir hari ini, dan pemilik dikabari."""
     db = SessionLocal()
-    trx = db.query(Transaction).filter(Transaction.invoice_no == invoice_no).first()
-    if not trx:
-        db.close()
-        raise HTTPException(status_code=404, detail="Transaksi tidak ditemukan.")
+    try:
+        trx = db.query(Transaction).filter(Transaction.invoice_no == invoice_no).with_for_update().first()
+        if not trx:
+            raise HTTPException(status_code=404, detail="Transaksi tidak ditemukan.")
+        if (trx.status or "") in VOID_STATUSES:
+            raise HTTPException(status_code=400, detail="Transaksi ini sudah pernah dibatalkan sebelumnya.")
+        by_kasir = current_user.role != "owner"
+        if by_kasir and (blocked := _kasir_void_block(trx)):
+            raise HTTPException(status_code=403, detail=blocked)
 
-    if (trx.status or "") in VOID_STATUSES:
-        db.close()
-        raise HTTPException(status_code=400, detail="Transaksi ini sudah pernah dibatalkan sebelumnya.")
+        who = current_user.full_name or str(current_user.telegram_id)
+        restore_sale_stock(
+            db, trx,
+            notes="Pembatalan Transaksi Kasir (Salah Pencet / Retur)",
+            created_by=current_user.telegram_id,
+        )
+        trx.status = "voided"
+        trx.voided_at = datetime.now()
+        trx.void_reason = f"Dibatalkan oleh {'kasir' if by_kasir else 'pemilik'} ({who})"[:255]
 
-    restore_sale_stock(
-        db, trx,
-        notes="Pembatalan Transaksi Kasir (Salah Pencet / Retur)",
-        created_by=current_user.telegram_id,
-    )
-    trx.status = "voided"
-    trx.voided_at = datetime.now()
-    trx.void_reason = f"Dibatalkan oleh pemilik ({current_user.full_name or current_user.telegram_id})"
-    db.commit()
-    db.close()
-    return {
-        "success": True,
-        "message": f"Transaksi {invoice_no} berhasil dibatalkan dan semua stok produk telah dikembalikan!"
-    }
+        # Simulasi hanya latihan, jadi pemilik tidak perlu dikabari
+        if by_kasir and current_user.real_role != "owner" and trx.tenant_id != SIM_TENANT_ID:
+            items = db.query(TransactionItem).filter(TransactionItem.transaction_id == trx.id).all()
+            background_tasks.add_task(notify_kasir_void, store_owner_ids(db, trx.tenant_id), {
+                "who": who,
+                "invoice_no": invoice_no,
+                "sold_at": trx.created_at,
+                "total": trx.grand_total or trx.total_amount or 0,
+                "items": [(it.product_name, it.quantity) for it in items],
+            })
+        db.commit()
+    finally:
+        db.close()
+    return {"success": True, "message": "Transaksi dibatalkan. Stoknya sudah kembali."}
 
 
 @app.post("/api/pos/transactions/{invoice_no}/restore")
@@ -4408,6 +4432,8 @@ async def get_recent_pos_transactions(tenant_id: int | None = None, limit: int =
             "payment_method": t.payment_method,
             "grand_total": t.grand_total or t.subtotal or 0,
             "status": t.status or "completed",
+            "void_reason": t.void_reason or "",
+            "kasir_can_void": _kasir_void_block(t) is None,
             "created_at": t.created_at.strftime("%d/%m/%Y %H:%M") if t.created_at else "-",
             "items": [{"name": it.product_name, "qty": it.quantity, "price": it.unit_price} for it in items]
         })

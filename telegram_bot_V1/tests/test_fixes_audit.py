@@ -44,10 +44,10 @@ class TestSecurityAndBugFixes(unittest.TestCase):
         self.assertEqual(res.status_code, 401)
         self.assertIn("belum terdaftar", res.json()["detail"])
 
-    def test_void_endpoint_rejects_kasir(self):
-        """Kasir role must be rejected from void endpoint with 403 Forbidden."""
+    def test_restore_endpoint_rejects_kasir(self):
+        """Memulihkan transaksi batal tetap khusus pemilik."""
         headers = {"X-Dev-Role": "kasir"}
-        res = client.post("/api/pos/transactions/INV-NONEXISTENT/void", headers=headers)
+        res = client.post("/api/pos/transactions/INV-NONEXISTENT/restore", headers=headers)
         self.assertEqual(res.status_code, 403)
         self.assertIn("Akses ditolak", res.json()["detail"])
 

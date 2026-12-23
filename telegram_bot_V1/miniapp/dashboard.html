@@ -5685,7 +5685,7 @@
         style="margin-top:20px; background:var(--surface-card); border:1px solid var(--border-card); border-radius:14px; padding:14px;">
         <div style="margin-bottom:10px;">
           <div style="font-size:13.5px; font-weight:800; color:var(--text-white);">Transaksi Terakhir</div>
-          <div style="font-size:11px; color:var(--text-sub);"><span class="owner-act">Salah catat bisa dibatalkan di sini.</span><span class="kasir-act">Salah catat? Minta pemilik membatalkannya.</span></div>
+          <div style="font-size:11px; color:var(--text-sub);"><span class="owner-act">Salah catat bisa dibatalkan di sini.</span><span class="kasir-act">Salah catat hari ini bisa dibatalkan di sini.</span></div>
         </div>
         <div id="recent-pos-transactions-list">Memuat riwayat transaksi...</div>
       </div>
@@ -9463,7 +9463,7 @@
         }
 
         container.innerHTML = trxs.map(t => {
-          const isVoid = t.status === 'void' || t.status === 'cancelled';
+          const isVoid = ['voided', 'void', 'cancelled'].includes(t.status);
           const itemsText = t.items.map(it => `${it.name} (${it.qty})`).join(', ');
           return `
             <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-card); border-radius:10px; padding:10px 12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -9478,13 +9478,14 @@
                 <div style="font-size:12px; font-weight:800; color:${isVoid ? 'var(--text-dim)' : 'var(--brand-green)'}; margin-top:2px;">
                   ${fmtRp(t.grand_total)} <span style="font-size:10px; font-weight:400; color:var(--text-dim);">• ${t.created_at}</span>
                 </div>
+                ${isVoid && t.void_reason ? `<div style="font-size:11px; color:var(--text-sub); margin-top:2px;">${escHtml(t.void_reason)}</div>` : ''}
               </div>
               <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
                 <button class="btn-order-struk" style="border-radius:6px; padding:6px 12px; font-size:11px; font-weight:700; cursor:pointer;" onclick="showReceiptModal('${t.invoice_no}')">
                   Struk
                 </button>
                 ${!isVoid ? `
-                  <button class="owner-act" style="background:rgba(239,68,68,0.15); border:1px solid var(--danger); color:var(--danger); border-radius:6px; padding:6px 12px; font-size:11px; font-weight:700; cursor:pointer;" onclick="voidPosTransaction('${t.invoice_no}', '${t.created_at}')">
+                  <button class="${t.kasir_can_void ? '' : 'owner-act'}" style="background:rgba(239,68,68,0.15); border:1px solid var(--danger); color:var(--danger); border-radius:6px; padding:6px 12px; font-size:11px; font-weight:700; cursor:pointer;" onclick="voidPosTransaction('${t.invoice_no}', '${t.created_at}')">
                     Batalkan
                   </button>
                 ` : `
@@ -9502,7 +9503,7 @@
     }
 
     async function voidPosTransaction(inv, createdAt) {
-      if (!await showConfirmModal(`Batalkan transaksi ${formatInvoiceCode(inv, createdAt)}?\n\nSemua stok produk dari transaksi ini akan dikembalikan otomatis ke sistem.`)) return;
+      if (!await showConfirmModal(`Batalkan transaksi ${formatInvoiceCode(inv, createdAt)}?\n\nStoknya akan kembali.${currentRole === 'owner' || currentDataMode === 'simulasi' ? '' : ' Pemilik akan dikabari.'}`)) return;
       try {
         const res = await fetch(`${API_BASE}/api/pos/transactions/${inv}/void`, { method: 'POST' });
         const data = await res.json();

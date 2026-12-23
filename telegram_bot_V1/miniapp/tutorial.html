@@ -98,7 +98,7 @@
               'Cocokkan kode ambil yang disebutkan pembeli.',
               'Serahkan barangnya, lalu tekan <b>Konfirmasi Diambil</b>. Stoknya sudah disisihkan sejak pesanan dibuat.'], go: [`${KASIR}?tab=pesanan`, 'Buka Pesanan'] },
           { q: 'Membalas chat pelanggan', note: 'Buka <b>Chat</b>, lalu pilih nama pelanggan. Kamu juga bisa membalas dari notifikasi di bot Telegram.', go: [`${KASIR}?tab=chat`, 'Buka Chat'] },
-          { q: 'Salah mencatat transaksi', note: 'Minta pemilik membatalkannya, karena akun kasir tidak bisa membatalkan transaksi. Stoknya kembali seperti semula.' }] },
+          { q: 'Salah mencatat transaksi', note: 'Di <b>Kasir</b>, cari transaksinya di <b>Transaksi Terakhir</b>, lalu tekan <b>Batalkan</b>. Stoknya kembali otomatis dan pemilik dikabari. Untuk transaksi kemarin atau pesanan online, minta pemilik membatalkannya.', go: [KASIR, 'Buka Kasir'] }] },
         { title: 'Mengurus stok', items: [
           { q: 'Menambah barang', note: 'Di <b>Stok</b>, tekan <b>+ Tambah Barang</b>. Barangnya bisa diketik, difoto dari catatan, atau diunggah dari Excel. Periksa dulu hasil baca foto sebelum disimpan.', go: [`${KASIR}?tab=stok`, 'Buka Stok'] },
           { q: 'Stok hampir habis', note: 'Barangnya muncul di <b>Perlu Dibeli</b>, lengkap dengan saran jumlahnya. Setelah barang datang, tekan <b>+ Stok</b> dan isi jumlahnya.' }] },
