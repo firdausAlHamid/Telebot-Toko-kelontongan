@@ -2579,6 +2579,23 @@
     /* ── Contoh catatan & spreadsheet ── */
     /* Peran bisa berganti kapan saja, jadi tombol khusus owner cukup diatur lewat kelas di body */
     body:not(.is-owner) .owner-act, body.is-owner .kasir-act { display: none !important; }
+    #ocr-step-check { background: inherit; }
+    .ocr-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ocr-btn { height: 44px; border-radius: 12px; border: 1px solid var(--border-card); background: var(--surface2); color: var(--text-white); font-family: var(--font-main); font-size: 13px; font-weight: 800; cursor: pointer; }
+    .ocr-btn.is-main { border-color: #16a34a; background: #16a34a; color: #ffffff; }
+    .ocr-loading { padding: 36px 0; text-align: center; font-size: 13px; font-weight: 700; color: var(--text-white); }
+    .ocr-spin { width: 26px; height: 26px; margin: 0 auto 12px; border: 2.5px solid var(--border-card); border-top-color: #16a34a; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    .ocr-photo { display: block; width: 100%; height: 132px; padding: 0; overflow: hidden; border: 1px solid var(--border-card); border-radius: 14px; background: var(--surface2); cursor: pointer; }
+    .ocr-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+    .ocr-photo.is-open, .ocr-photo.is-open img { height: auto; }
+    .ocr-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0 10px; }
+    .ocr-bar b { font-size: 14px; font-weight: 800; color: var(--text-white); }
+    .ocr-bar button { padding: 6px 0; border: none; background: none; color: var(--brand-green); font-family: var(--font-main); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    body.light-mode .ocr-bar button { color: #15803d; }
+    .ocr-opt { display: flex; align-items: center; gap: 8px; min-height: 36px; margin-top: 8px; font-size: 11px; font-weight: 700; color: var(--text-sub); }
+    .ocr-opt input[type="checkbox"] { width: 17px; height: 17px; flex-shrink: 0; margin: 0; accent-color: #16a34a; }
+    .modal-card .ocr-opt .bulk-in { flex: 1; margin-top: 0; height: 36px; font-size: 12.5px; }
+    .bulk-cat > span { width: 58px; flex-shrink: 0; }
     .ex-paper { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 722; border-radius: 10px; background: #fffdf5; }
     .ex-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
     .ex-pick { min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--border-card); border-radius: 10px; background: var(--surface2); color: var(--text-sub); font-family: var(--font-main); font-size: 11.5px; font-weight: 700; cursor: pointer; }
@@ -6787,78 +6804,37 @@
 
   <!-- ── MODAL OCR FOTO CATATAN KERTAS (AI VISION) ── -->
   <div class="modal-overlay" id="ocr-photo-modal">
-    <div class="modal-card has-sticky-head" style="text-align:left; max-width:440px; padding:18px;">
+    <div class="modal-card has-sticky-head" style="text-align:left; max-width:460px; padding:18px;">
       <div class="modal-sticky-head">
-        <h3 style="font-size:15px; font-weight:800; color:var(--text-white);">Tambah via Foto Catatan (AI)</h3>
-        <button class="btn-close-x" onclick="closeOcrPhotoModal()">✕</button>
+        <h3 id="ocr-title" style="font-size:16px; font-weight:800; color:var(--text-white); margin:0;">Foto Catatan</h3>
+        <button type="button" class="btn-close-x" onclick="closeOcrPhotoModal()" aria-label="Tutup">✕</button>
       </div>
 
-      <div id="ocr-example-container" style="margin-bottom:12px;">
-        <div class="tp-sub" style="font-size:12px; margin:0 0 10px;">Untuk tiap barang, tulis <b>nama, harga beli, harga jual, stok</b>. Pastikan tulisannya jelas dan kertas tidak terpotong.</div>
-        <div class="tp-label" style="margin-bottom:6px;">Contoh catatan</div>
+      <input type="file" id="ocr-file-input" accept="image/*" style="display:none;" onchange="handleOcrFileSelected(event)" />
+      <input type="file" id="ocr-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handleOcrFileSelected(event)" />
+
+      <!-- Langkah 1: pilih foto -->
+      <div id="ocr-step-pick">
+        <div class="tp-sub" style="font-size:12px; margin:0 0 12px;">Untuk tiap barang, tulis <b>nama, harga beli, harga jual, stok</b>. Pastikan tulisannya jelas dan kertas tidak terpotong.</div>
+        <div class="ocr-pick">
+          <button type="button" class="ocr-btn is-main" onclick="document.getElementById('ocr-camera-input').click()">Ambil Foto</button>
+          <button type="button" class="ocr-btn" onclick="document.getElementById('ocr-file-input').click()">Pilih Gambar</button>
+        </div>
+        <div class="tp-label" style="margin:16px 0 6px;">Contoh catatan</div>
         <img class="ex-paper" id="ocr-sample-img" alt="Contoh catatan barang tulisan tangan" />
         <div class="ex-picks" id="ocr-sample-picks"></div>
         <button type="button" class="ex-use" id="ocr-sample-use" onclick="useSample('ocr')"></button>
       </div>
 
-      <!-- Hidden File & Camera Inputs -->
-      <input type="file" id="ocr-file-input" accept="image/*" style="display:none;"
-        onchange="handleOcrFileSelected(event)" />
-      <input type="file" id="ocr-camera-input" accept="image/*" capture="environment" style="display:none;"
-        onchange="handleOcrFileSelected(event)" />
+      <div id="ocr-loading" class="ocr-loading" style="display:none;"><div class="ocr-spin"></div>Membaca catatan...</div>
 
-      <!-- Dua Tombol: Pilih Gambar & Ambil Foto -->
-      <div style="display:flex; gap:8px; margin-bottom:6px;">
-        <button type="button" class="btn-pos-submit"
-          style="flex:1; background:#2563eb; color:#fff; height:40px; font-size:12.5px; border-radius:10px;"
-          onclick="document.getElementById('ocr-file-input').click()">
-          Pilih Gambar
-        </button>
-        <button type="button" class="btn-pos-submit"
-          style="flex:1; background:#0ea5e9; color:#fff; height:40px; font-size:12.5px; border-radius:10px;"
-          onclick="document.getElementById('ocr-camera-input').click()">
-          Ambil Foto
-        </button>
-      </div>
-      <span id="ocr-filename-hint"
-        style="font-size:11px; color:var(--text-dim); display:block; text-align:center; margin-bottom:12px;">Belum ada
-        foto dipilih</span>
-
-      <!-- Loading Indicator -->
-      <div id="ocr-loading" style="display:none; text-align:center; padding:14px 0;">
-        <div
-          style="width:24px; height:24px; border:2px solid rgba(255,255,255,0.1); border-top-color:#38bdf8; border-radius:50%; animation:spin 0.8s linear infinite; margin:0 auto 8px;">
-        </div>
-        <div style="font-size:12px; font-weight:700; color:#38bdf8;">Membaca tulisan catatan...</div>
-        <div style="font-size:11px; color:var(--text-sub);">Mohon tunggu sebentar</div>
-      </div>
-
-      <!-- Result Table (Editable) -->
-      <div id="ocr-result-container" style="display:none; margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <span style="font-size:12px; font-weight:700; color:var(--text-white);" id="ocr-items-count">0 Produk
-            Terdeteksi</span>
-          <button type="button"
-            style="background:var(--surface2); border:1px solid var(--border-card); color:var(--text-white); font-size:11px; padding:4px 8px; border-radius:6px; cursor:pointer;"
-            onclick="addEmptyOcrRow()">+ Tambah Baris</button>
-        </div>
-        <div
-          style="max-height:220px; overflow-y:auto; border:1px solid var(--border-card); border-radius:8px; padding:6px; background:var(--surface2);"
-          id="ocr-items-list">
-          <!-- Populated by renderOcrItems() -->
-        </div>
-      </div>
-
-      <div style="display:flex; gap:8px;">
-        <button class="btn-pos-submit" id="btn-save-ocr-batch"
-          style="flex:1; height:40px; font-size:12.5px; border-radius:10px; display:none;" onclick="saveOcrBatch()">
-          Simpan ke Katalog
-        </button>
-        <button
-          style="flex:1; height:40px; border-radius:10px; border:1px solid var(--border-card); background:transparent; color:var(--text-white); cursor:pointer; font-size:12px;"
-          onclick="closeOcrPhotoModal()">
-          Tutup
-        </button>
+      <!-- Langkah 2: periksa hasilnya -->
+      <div id="ocr-step-check" style="display:none;">
+        <button type="button" class="ocr-photo" id="ocr-photo-box" onclick="this.classList.toggle('is-open')" aria-label="Perbesar atau perkecil foto catatan"><img id="ocr-photo-img" alt="Foto catatan yang dibaca" /></button>
+        <div class="ocr-bar"><b id="ocr-items-count"></b><button type="button" onclick="retakeOcrPhoto()">Ganti foto</button></div>
+        <div id="ocr-items-list"></div>
+        <button type="button" class="bulk-more" onclick="addEmptyOcrRow()">+ Tambah Baris</button>
+        <div class="bulk-foot"><button type="button" class="tp-pay-btn" id="btn-save-ocr-batch" onclick="saveOcrBatch()">Simpan</button></div>
       </div>
     </div>
   </div>
@@ -12929,12 +12905,33 @@
     // Hasil baca hanya berlaku untuk mode data tempat fotonya dibaca
     let ocrItemsTenantId = null;
 
+    let ocrPhotoUrl = '';
+    let ocrEdited = false;
+    let ocrSaving = false;
+
+    // step: 'pick' (pilih foto), 'load' (sedang dibaca), 'check' (periksa hasil)
+    function showOcrStep(step) {
+      document.getElementById('ocr-step-pick').style.display = step === 'pick' ? '' : 'none';
+      document.getElementById('ocr-loading').style.display = step === 'load' ? '' : 'none';
+      document.getElementById('ocr-step-check').style.display = step === 'check' ? '' : 'none';
+      document.getElementById('ocr-title').textContent = step === 'check' ? 'Periksa Hasilnya' : 'Foto Catatan';
+      document.querySelector('#ocr-photo-modal .modal-card').scrollTop = 0;
+    }
+
     function clearOcrResult() {
       currentOcrItems = [];
       ocrItemsTenantId = null;
-      document.getElementById('ocr-result-container').style.display = 'none';
-      document.getElementById('btn-save-ocr-batch').style.display = 'none';
-      document.getElementById('ocr-filename-hint').textContent = 'Belum ada foto dipilih';
+      ocrEdited = false;
+      if (ocrPhotoUrl) URL.revokeObjectURL(ocrPhotoUrl);
+      ocrPhotoUrl = '';
+      document.getElementById('ocr-photo-img').removeAttribute('src');
+      showOcrStep('pick');
+    }
+
+    async function retakeOcrPhoto() {
+      if (ocrSaving) return;
+      if (ocrEdited && !await showConfirmModal('Perubahan yang sudah kamu ketik akan hilang. Ganti foto?')) return;
+      clearOcrResult();
     }
 
     function openOcrPhotoModal() {
@@ -12983,24 +12980,13 @@
 
     async function processOcrFile(file) {
       const readForTenantId = activeTenantId;
-      const hint = document.getElementById('ocr-filename-hint');
-      const loading = document.getElementById('ocr-loading');
-      const resultBox = document.getElementById('ocr-result-container');
-      const saveBtn = document.getElementById('btn-save-ocr-batch');
-
-      if (hint) hint.textContent = `File: ${file.name} (Mengompres & memproses...)`;
-      if (loading) {
-        loading.style.display = 'block';
-        loading.scrollIntoView({ block: 'center' });
-      }
-      if (resultBox) resultBox.style.display = 'none';
-      if (saveBtn) saveBtn.style.display = 'none';
-
+      clearOcrResult();
+      showOcrStep('load');
       try {
         const uploadFile = await compressImageForOcr(file);
         const formData = new FormData();
         formData.append('file', uploadFile);
-        formData.append('tenant_id', String(activeTenantId));
+        formData.append('tenant_id', String(readForTenantId));
 
         const res = await fetch(`${API_BASE}/api/mini/stock/ocr-photo`, {
           method: 'POST',
@@ -13009,245 +12995,123 @@
         const rawText = await res.text();
         let data = {};
         try { data = JSON.parse(rawText); } catch (_) {}
-        if (res.ok && data.success) {
-          currentOcrItems = data.items || [];
-          ocrItemsTenantId = readForTenantId;
-          renderOcrItems();
-          if (hint) hint.textContent = `Berhasil membaca: ${file.name}`;
-          if (loading) loading.style.display = 'none';
-          if (resultBox) resultBox.scrollIntoView({ block: 'center' });
-        } else {
-          alert(data.detail || data.message || `Gagal membaca gambar catatan (HTTP ${res.status}).`);
-          if (hint) hint.textContent = `Gagal memproses gambar (HTTP ${res.status}).`;
+        if (!res.ok || !data.success) {
+          showOcrStep('pick');
+          alert(data.detail || data.message || `Gagal membaca foto catatan (HTTP ${res.status}).`);
+          return;
         }
+        // Mode data berganti selagi foto dibaca: hasilnya bukan untuk toko yang sekarang
+        if (readForTenantId !== activeTenantId) return showOcrStep('pick');
+        currentOcrItems = data.items || [];
+        ocrItemsTenantId = readForTenantId;
+        ocrPhotoUrl = URL.createObjectURL(uploadFile);
+        document.getElementById('ocr-photo-img').src = ocrPhotoUrl;
+        document.getElementById('ocr-photo-box').classList.remove('is-open');
+        renderOcrItems();
+        showOcrStep('check');
       } catch (err) {
-        alert(`Terjadi kesalahan koneksi saat memproses gambar: ${err?.message || 'timeout/jaringan'}`);
-        if (hint) hint.textContent = 'Koneksi error.';
-      } finally {
-        if (loading) loading.style.display = 'none';
+        showOcrStep('pick');
+        alert(`Foto gagal dikirim: ${err?.message || 'koneksi terputus'}`);
       }
     }
 
-    function evaluateOcrRowStatus(item) {
-      const targetId = item.target_product_id ? Number(item.target_product_id) : null;
-      const nameClean = (item.name || '').trim().toLowerCase();
-      if (item._numInvalid) {
-        return {
-          valid: false,
-          banner: `<div style="font-size:10.5px; color:#f87171; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); border-radius:6px; padding:4px 7px; font-weight:700;">⛔ Input angka tidak valid (tidak boleh mengandung huruf).</div>`
-        };
-      }
-      if (item.is_consignment && !(item.consignment_supplier || '').trim()) {
-        return {
-          valid: false,
-          banner: `<div style="font-size:10.5px; color:#f87171; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); border-radius:6px; padding:4px 7px; font-weight:700;">⛔ Nama Supplier wajib diisi untuk produk konsinyasi.</div>`
-        };
-      }
-      if (targetId) {
-        const matched = allCatalogProducts.find(p => p.id === targetId);
-        if (!matched) {
-          return {
-            valid: false,
-            banner: `<div style="font-size:10.5px; color:#f87171; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); border-radius:6px; padding:4px 7px; font-weight:700;">⛔ SKU target tidak ditemukan di katalog.</div>`
-          };
+    const ocrTarget = item => item.target_product_id ? allCatalogProducts.find(p => p.id === Number(item.target_product_id)) : null;
+
+    // Aturan tiap baris hasil foto: { empty } | { error } | { info } | {}
+    function checkOcrRow(item) {
+      const name = normName(item.name);
+      if (!name && !item.cost_price && !item.price && !item.stock) return { empty: true };
+      if (name.length < 2) return { error: 'Isi nama barangnya.' };
+      if (item.is_consignment && !(item.consignment_supplier || '').trim()) return { error: 'Isi nama penitipnya.' };
+      if (item.target_product_id) {
+        const found = ocrTarget(item);
+        if (!found) return { error: 'Barang ini sudah tidak ada di katalog. Pilih yang lain.' };
+        const target = normName(found.item_name);
+        const words = name.split(' ').filter(w => w.length >= 3);
+        if (words.length && !words.some(w => target.includes(w)) && !target.includes(name)) {
+          return { error: `Namanya berbeda dengan "${found.item_name}". Samakan namanya atau pilih barang lain.` };
         }
-        const mName = (matched.item_name || '').toLowerCase();
-        const words = nameClean.split(/\s+/).filter(w => w.length >= 3);
-        const overlap = words.length === 0 || words.some(w => mName.includes(w)) || mName.includes(nameClean);
-        if (nameClean && !overlap) {
-          return {
-            valid: false,
-            banner: `<div style="font-size:10.5px; color:#fbbf24; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.35); border-radius:6px; padding:4px 7px; font-weight:700;">⚠️ SKU Belum Sesuai: '${escHtml(item.name)}' tidak cocok dengan '${escHtml(matched.item_name)}' (${escHtml(matched.sku || '-')}).</div>`
-          };
-        }
-        return {
-          valid: true,
-          banner: `<div style="font-size:10.5px; color:#4ade80; background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.35); border-radius:6px; padding:4px 7px; font-weight:700;">✅ SKU Sesuai: +Stok ke ${escHtml(matched.item_name)} (<code>${escHtml(matched.sku || '-')}</code>)</div>`
-        };
+        const old = Number(found.stock) || 0;
+        const repriced = item.price && Number(item.price) !== Number(found.price);
+        return { info: `Stok ${old} jadi ${old + (Number(item.stock) || 0)}${repriced ? `, harga jual ${fmtRp(found.price)} jadi ${fmtRp(item.price)}` : ''}.` };
       }
-      const dup = nameClean ? allCatalogProducts.find(p => (p.item_name || '').trim().toLowerCase() === nameClean) : null;
-      if (dup) {
-        return {
-          valid: false,
-          banner: `<div style="font-size:10.5px; color:#fbbf24; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.35); border-radius:6px; padding:4px 7px; font-weight:700;">⚠️ Produk sudah ada (${escHtml(dup.sku || '-')}). Pilih target SKU di dropdown agar tidak duplikat.</div>`
-        };
-      }
-      return {
-        valid: true,
-        banner: `<div style="font-size:10.5px; color:#38bdf8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); border-radius:6px; padding:4px 7px; font-weight:700;">🆕 Produk Baru (SKU otomatis dibuat saat simpan)</div>`
-      };
+      if (allCatalogProducts.some(p => normName(p.item_name) === name)) return { error: 'Sudah ada di katalog. Pilih barangnya di "Masuk ke".' };
+      if (currentOcrItems.find(x => !x.target_product_id && normName(x.name) === name) !== item) return { error: 'Nama ini sudah ditulis di baris lain.' };
+      if (!item.price) return { error: 'Isi Harga Jualnya.' };
+      return {};
+    }
+
+    function ocrRowHtml(item, idx) {
+      const found = ocrTarget(item);
+      const similarIds = (item.similar_products || []).map(p => p.id);
+      const option = p => `<option value="${p.id}" ${found && found.id === p.id ? 'selected' : ''}>${escHtml(p.item_name)} (stok ${p.stock ?? 0})</option>`;
+      const similar = allCatalogProducts.filter(p => similarIds.includes(p.id));
+      const others = allCatalogProducts.filter(p => !similarIds.includes(p.id));
+      const cats = bulkCategories();
+      if (item.category && !cats.includes(item.category)) cats.push(item.category);
+      const num = (f, label, max) => `<label>${label}<input class="bulk-in" type="text" inputmode="numeric" autocomplete="off" maxlength="${max}" placeholder="0" value="${groupDigits(item[f])}" oninput="onOcrInput(${idx}, '${f}', this)" /></label>`;
+      return `<div class="bulk-row" data-ocr-idx="${idx}">
+        <div class="bulk-head">
+          <span class="bulk-no">${idx + 1}</span>
+          <input class="bulk-in" type="text" autocomplete="off" maxlength="200" placeholder="Nama barang" aria-label="Nama barang ${idx + 1}" value="${escHtml(item.name || '')}" oninput="onOcrInput(${idx}, 'name', this)" />
+          <button type="button" class="bulk-del" onclick="deleteOcrRow(${idx})" aria-label="Hapus baris ${idx + 1}">✕</button>
+        </div>
+        <div class="bulk-grid">${num('cost_price', 'Harga Beli', 11)}${num('price', 'Harga Jual', 11)}${num('stock', found ? 'Tambah' : 'Stok', 5)}</div>
+        <label class="bulk-cat"><span>Masuk ke</span>
+          <select class="bulk-in" onchange="onOcrTargetChange(${idx}, this.value)">
+            <option value="">Barang baru</option>
+            ${similar.length ? `<optgroup label="Namanya mirip">${similar.map(option).join('')}</optgroup>` : ''}
+            <optgroup label="Sudah ada di katalog">${others.map(option).join('')}</optgroup>
+          </select>
+        </label>
+        ${found ? '' : `<label class="bulk-cat"><span>Kategori</span>
+          <select class="bulk-in" onchange="onOcrInput(${idx}, 'category', this)">${cats.map(c => `<option value="${escHtml(c)}" ${c === item.category ? 'selected' : ''}>${escHtml(c)}</option>`).join('')}</select>
+        </label>`}
+        <div class="ocr-opt">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" ${item.is_consignment ? 'checked' : ''} onchange="updateOcrConsign(${idx}, this.checked)" />Barang titipan</label>
+          ${item.is_consignment ? `<input class="bulk-in" type="text" list="ocr-supplier-list" autocomplete="off" maxlength="100" placeholder="Nama penitip" aria-label="Nama penitip" value="${escHtml(item.consignment_supplier || '')}" oninput="onOcrInput(${idx}, 'consignment_supplier', this)" />` : ''}
+        </div>
+        <div class="bulk-note"></div>
+      </div>`;
     }
 
     function renderOcrItems() {
-      const container = document.getElementById('ocr-items-list');
-      const countEl = document.getElementById('ocr-items-count');
-      const resultBox = document.getElementById('ocr-result-container');
-      const saveBtn = document.getElementById('btn-save-ocr-batch');
-
-      if (countEl) countEl.textContent = `${currentOcrItems.length} Produk Terdeteksi`;
-      if (resultBox) resultBox.style.display = 'block';
-
-      if (!currentOcrItems.length) {
-        if (container) container.innerHTML = `<div style="text-align:center; color:var(--text-dim); padding:10px; font-size:11.5px;">Tidak ada produk terdeteksi. Silakan tambah baris manual.</div>`;
-        if (saveBtn) saveBtn.style.display = 'none';
-        return;
-      }
-
-      let invalidCount = 0;
-      container.innerHTML = currentOcrItems.map((item, idx) => {
-        const st = evaluateOcrRowStatus(item);
-        if (!st.valid) invalidCount++;
-        const targetId = item.target_product_id ? Number(item.target_product_id) : null;
-        const matchedProd = targetId ? allCatalogProducts.find(p => p.id === targetId) : null;
-        const dropdownOptions = [
-          `<option value="" ${!targetId ? 'selected' : ''}>🆕 Buat Produk & SKU Baru</option>`,
-          ...allCatalogProducts.slice(0, 150)
-            .map(p => `<option value="${p.id}" ${targetId === p.id ? 'selected' : ''}>➕ ${escHtml(p.sku || '-')} — ${escHtml(p.item_name)} (Stok: ${p.stock ?? 0})</option>`)
-        ].join('');
-
-        const skuValue = matchedProd ? (matchedProd.sku || '') : (item.sku || item.proposed_sku || '');
-        const borderCol = st.valid ? 'var(--border-card)' : 'rgba(239,68,68,0.65)';
-        const costVal = Number(item.cost_price || 0);
-        const priceVal = Number(item.price || 0);
-        const marginRp = priceVal - costVal;
-        const marginPct = costVal > 0 ? Math.round((marginRp / costVal) * 100) : (Number(item._marginPct || 0));
-
-        return `
-        <div style="background:var(--surface-card); border:1px solid ${borderCol}; border-radius:8px; padding:8px; margin-bottom:8px; display:flex; flex-direction:column; gap:6px;">
-          ${st.banner}
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-            <input type="text" class="custom-input" style="margin-bottom:0; font-size:12px; font-weight:700; height:32px; flex:2;" value="${escHtml(item.name || '')}" placeholder="Nama Barang" oninput="updateOcrItem(${idx}, 'name', this.value, true)" />
-            <select class="custom-input" style="margin-bottom:0; font-size:11px; height:32px; flex:1;" onchange="updateOcrItem(${idx}, 'category', this.value)">
-              <option value="Sembako" ${item.category === 'Sembako' ? 'selected' : ''}>Sembako</option>
-              <option value="Makanan" ${item.category === 'Makanan' ? 'selected' : ''}>Makanan</option>
-              <option value="Minuman" ${item.category === 'Minuman' ? 'selected' : ''}>Minuman</option>
-              <option value="Kebersihan" ${item.category === 'Kebersihan' ? 'selected' : ''}>Kebersihan</option>
-              <option value="Obat & Mandi" ${item.category === 'Obat & Mandi' ? 'selected' : ''}>Obat & Mandi</option>
-              <option value="Lainnya" ${item.category === 'Lainnya' ? 'selected' : ''}>Lainnya</option>
-            </select>
-            <button type="button" style="background:rgba(239,68,68,0.2); border:none; color:#f87171; border-radius:6px; width:26px; height:26px; cursor:pointer;" onclick="deleteOcrRow(${idx})">✕</button>
-          </div>
-          <div style="display:flex; gap:6px;">
-            <div style="flex:1.4;">
-              <span style="font-size:10px; color:var(--text-dim); display:block; margin-bottom:2px;">Target SKU / Aksi:</span>
-              <select class="custom-input" style="margin-bottom:0; font-size:11px; height:32px;" onchange="onOcrTargetChange(${idx}, this.value)">
-                ${dropdownOptions}
-              </select>
-            </div>
-            <div style="flex:1;">
-              <span style="font-size:10px; color:var(--text-dim); display:block; margin-bottom:2px;">Kode SKU:</span>
-              <input type="text" class="custom-input" style="margin-bottom:0; font-size:11px; height:32px; font-family:monospace; font-weight:700;" value="${escHtml(skuValue)}" ${targetId ? 'readonly' : ''} placeholder="Auto SKU" oninput="updateOcrItem(${idx}, 'sku', this.value, true)" />
-            </div>
-          </div>
-          <div style="display:grid; grid-template-columns:1fr 1.15fr 1fr 0.7fr; gap:6px; align-items:end;">
-            <div>
-              <span style="font-size:10px; color:var(--text-dim);">Harga Beli:</span>
-              <input type="text" inputmode="numeric" class="custom-input" style="margin-bottom:0; font-size:11.5px; height:30px;" value="${costVal}" onchange="updateOcrNumItem(${idx}, 'cost_price', this.value)" />
-            </div>
-            <div>
-              <span style="font-size:10px; color:var(--text-dim);">Untung (%):</span>
-              <div style="display:flex; align-items:center; gap:2px;">
-                <button type="button" onclick="stepOcrMarginPct(${idx}, -5)" style="height:30px; width:22px; border:1px solid var(--border-card); background:var(--surface2); color:var(--text-white); border-radius:6px; font-size:10px; cursor:pointer;">▼</button>
-                <input type="text" inputmode="numeric" class="custom-input" style="margin-bottom:0; font-size:11.5px; height:30px; text-align:center; padding:0 4px;" value="${marginPct}" onchange="updateOcrMarginPct(${idx}, this.value)" />
-                <button type="button" onclick="stepOcrMarginPct(${idx}, 5)" style="height:30px; width:22px; border:1px solid var(--border-card); background:var(--surface2); color:var(--text-white); border-radius:6px; font-size:10px; cursor:pointer;">▲</button>
-              </div>
-            </div>
-            <div>
-              <span style="font-size:10px; color:var(--text-dim);">Harga Jual:</span>
-              <input type="text" inputmode="numeric" class="custom-input" style="margin-bottom:0; font-size:11.5px; height:30px;" value="${priceVal}" onchange="updateOcrNumItem(${idx}, 'price', this.value)" />
-            </div>
-            <div>
-              <span style="font-size:10px; color:var(--text-dim);">${targetId ? '+Stok:' : 'Stok:'}</span>
-              <input type="text" inputmode="numeric" class="custom-input" style="margin-bottom:0; font-size:11.5px; height:30px;" value="${item.stock || 10}" onchange="updateOcrNumItem(${idx}, 'stock', this.value)" />
-            </div>
-          </div>
-          <div style="font-size:10.5px; color:${marginRp >= 0 ? 'var(--brand-green)' : '#f87171'}; font-weight:700;">
-            Untung: ${fmtRp(marginRp)} / pcs (${marginPct}%)
-          </div>
-          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <label style="display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:700; color:var(--text-sub); cursor:pointer;">
-              <input type="checkbox" ${item.is_consignment ? 'checked' : ''} onchange="updateOcrConsign(${idx}, this.checked)" />
-              <span>Konsinyasi</span>
-            </label>
-            ${item.is_consignment ? (() => {
-              const sups = _getRegisteredSuppliers();
-              const curSup = (item.consignment_supplier || '').trim();
-              const opts = [
-                `<option value="__NEW__" ${!curSup || !sups.includes(curSup) ? 'selected' : ''}>+ Ketik Baru</option>`,
-                ...sups.map(s => `<option value="${escHtml(s)}" ${curSup === s ? 'selected' : ''}>${escHtml(s)}</option>`)
-              ].join('');
-              return `<select class="custom-input" style="margin-bottom:0; height:28px; font-size:10.5px; width:115px;" onchange="if(this.value==='__NEW__'){updateOcrItem(${idx},'consignment_supplier','',true);}else{updateOcrItem(${idx},'consignment_supplier',this.value,true);}">${opts}</select>`
-                + `<input type="text" class="custom-input" style="margin-bottom:0; flex:1; min-width:120px; height:28px; font-size:11px;" value="${escHtml(curSup)}" placeholder="Ketik supplier baru..." onchange="updateOcrItem(${idx}, 'consignment_supplier', this.value, true)" />`;
-            })() : ''}
-          </div>
-        </div>
-      `;
-      }).join('');
-
-      if (saveBtn) {
-        saveBtn.style.display = 'block';
-        saveBtn.disabled = invalidCount > 0;
-        saveBtn.style.opacity = invalidCount > 0 ? '0.55' : '1';
-        saveBtn.textContent = invalidCount > 0
-          ? `⛔ Perbaiki ${invalidCount} Baris Belum Sesuai`
-          : '💾 Simpan Semua ke Database';
-      }
+      document.getElementById('ocr-items-list').innerHTML = currentOcrItems.length
+        ? `<datalist id="ocr-supplier-list">${_getRegisteredSuppliers().map(s => `<option value="${escHtml(s)}"></option>`).join('')}</datalist>` + currentOcrItems.map(ocrRowHtml).join('')
+        : '<div class="tp-empty">Tidak ada barang yang terbaca. Ganti fotonya, atau tambah baris lalu ketik sendiri.</div>';
+      updateOcrState();
     }
 
-    function updateOcrItem(idx, field, val, rerender = false) {
-      if (currentOcrItems[idx]) {
-        currentOcrItems[idx][field] = val;
-        if (rerender) renderOcrItems();
-      }
-    }
-
-    function updateOcrNumItem(idx, field, rawVal) {
-      const item = currentOcrItems[idx];
-      if (!item) return;
-      const s = String(rawVal ?? '').trim();
-      if (s !== '' && !/^\d+$/.test(s)) {
-        item._numInvalid = true;
-        if (typeof showToast === 'function') showToast('Input angka tidak boleh mengandung huruf/simbol!', true);
-      } else {
-        item._numInvalid = false;
-        const val = s === '' ? 0 : parseInt(s, 10);
-        item[field] = val;
-        if (field === 'cost_price' && item._marginPct !== undefined && item._marginPct > 0) {
-          item.price = Math.round(val * (1 + item._marginPct / 100));
-        } else if (field === 'price' && Number(item.cost_price || 0) > 0) {
-          item._marginPct = Math.round(((val - Number(item.cost_price)) / Number(item.cost_price)) * 100);
+    function updateOcrState() {
+      let ready = 0, errors = 0;
+      currentOcrItems.forEach((item, idx) => {
+        const st = checkOcrRow(item);
+        if (!st.empty) st.error ? errors++ : ready++;
+        const note = document.querySelector(`[data-ocr-idx="${idx}"] .bulk-note`);
+        if (!note) return;
+        profitNote(note, Number(item.cost_price) || 0, Number(item.price) || 0);
+        if (st.error) {
+          note.className = 'bulk-note is-err';
+          note.textContent = st.error;
+        } else if (st.info) {
+          note.textContent = [st.info, note.textContent].filter(Boolean).join(' ');
         }
-      }
-      renderOcrItems();
+      });
+      document.getElementById('ocr-items-count').textContent = `${currentOcrItems.length} barang`;
+      const btn = document.getElementById('btn-save-ocr-batch');
+      btn.disabled = ocrSaving || !ready || errors > 0;
+      btn.textContent = ocrSaving ? 'Menyimpan...' : errors ? `Lengkapi ${errors} baris dulu` : ready ? `Simpan ${ready} Barang` : 'Simpan';
     }
 
-    function updateOcrMarginPct(idx, rawVal) {
+    function onOcrInput(idx, field, input) {
       const item = currentOcrItems[idx];
       if (!item) return;
-      const s = String(rawVal ?? '').trim();
-      if (s !== '' && !/^\d+$/.test(s)) {
-        item._numInvalid = true;
-        if (typeof showToast === 'function') showToast('Persentase untung harus berupa angka bulat!', true);
-        renderOcrItems();
-        return;
-      }
-      item._numInvalid = false;
-      const pct = s === '' ? 0 : parseInt(s, 10);
-      item._marginPct = pct;
-      const cost = Number(item.cost_price || 0);
-      if (cost > 0) {
-        item.price = Math.round(cost * (1 + pct / 100));
-      }
-      renderOcrItems();
-    }
-
-    function stepOcrMarginPct(idx, delta) {
-      const item = currentOcrItems[idx];
-      if (!item) return;
-      const cost = Number(item.cost_price || 0);
-      const curPct = cost > 0 ? Math.round(((Number(item.price || 0) - cost) / cost) * 100) : Number(item._marginPct || 0);
-      const nextPct = Math.max(0, curPct + delta);
-      updateOcrMarginPct(idx, String(nextPct));
+      if (['cost_price', 'price', 'stock'].includes(field)) {
+        input.value = groupDigits(input.value);
+        item[field] = digitsOf(input.value);
+      } else item[field] = input.value;
+      ocrEdited = true;
+      updateOcrState();
     }
 
     function updateOcrConsign(idx, checked) {
@@ -13255,85 +13119,62 @@
       if (!item) return;
       item.is_consignment = Boolean(checked);
       if (!checked) item.consignment_supplier = '';
-      if (typeof refreshConsignSupplierDatalist === 'function') refreshConsignSupplierDatalist();
+      ocrEdited = true;
       renderOcrItems();
     }
 
     function onOcrTargetChange(idx, val) {
       const item = currentOcrItems[idx];
       if (!item) return;
-      if (!val) {
-        item.target_product_id = null;
-        item.create_new = true;
-      } else {
-        const pid = Number(val);
-        item.target_product_id = pid;
-        item.create_new = false;
-        const matched = allCatalogProducts.find(p => p.id === pid);
-        if (matched && !item.price) item.price = matched.price || 0;
-        if (matched && !item.cost_price) item.cost_price = matched.cost_price || 0;
-      }
+      item.target_product_id = val ? Number(val) : null;
+      const found = ocrTarget(item);
+      if (found && !item.price) item.price = found.price || 0;
+      if (found && !item.cost_price) item.cost_price = found.cost_price || 0;
+      ocrEdited = true;
       renderOcrItems();
     }
 
     function deleteOcrRow(idx) {
       currentOcrItems.splice(idx, 1);
+      ocrEdited = true;
       renderOcrItems();
     }
 
     function addEmptyOcrRow() {
-      currentOcrItems.push({
-        name: '',
-        category: 'Sembako',
-        cost_price: 0,
-        price: 0,
-        stock: 10,
-        is_consignment: false,
-        consignment_supplier: '',
-        create_new: true
-      });
+      currentOcrItems.push({ name: '', category: bulkCategories()[0], cost_price: 0, price: 0, stock: 0, is_consignment: false, consignment_supplier: '' });
+      ocrEdited = true;
       renderOcrItems();
+      document.querySelector(`[data-ocr-idx="${currentOcrItems.length - 1}"] input`).focus();
     }
 
     async function saveOcrBatch() {
-      const validItems = currentOcrItems.filter(it => it.name && it.name.trim().length > 0);
-      if (!validItems.length) return alert('Tidak ada produk yang valid untuk disimpan.');
-      for (const it of validItems) {
-        const st = evaluateOcrRowStatus(it);
-        if (!st.valid) return alert('Masih ada baris yang belum valid. Periksa peringatan SKU / angka / supplier.');
-      }
-
-      const saveBtn = document.getElementById('btn-save-ocr-batch');
-      const origText = saveBtn ? saveBtn.textContent : '';
-      if (saveBtn) {
-        saveBtn.disabled = true;
-        saveBtn.textContent = 'Menyimpan...';
-      }
-
-      try {
-        const res = await fetch(`${API_BASE}/api/mini/stock/save-batch`, {
-          method: 'POST',
-          headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tenant_id: activeTenantId, items: validItems })
-        });
-        const data = await res.json();
-        if (res.ok && data.success) {
-          alert(data.message);
-          closeOcrPhotoModal();
-          clearOcrResult();
-          await loadPosCatalog();
-          await loadDashboardData();
-        } else {
-          alert(data.detail || data.message || 'Gagal menyimpan produk.');
-        }
-      } catch (err) {
-        alert('Terjadi kesalahan koneksi.');
-      } finally {
-        if (saveBtn) {
-          saveBtn.disabled = false;
-          saveBtn.textContent = origText;
-        }
-      }
+      if (ocrSaving) return;
+      const rows = currentOcrItems.map(item => ({ item, st: checkOcrRow(item) })).filter(x => !x.st.empty);
+      if (!rows.length || rows.some(x => x.st.error)) return;
+      const items = rows.map(({ item }) => {
+        const found = ocrTarget(item);
+        return {
+          name: item.name.trim().replace(/\s+/g, ' '),
+          category: found ? (found.category || 'Lainnya') : (item.category || 'Lainnya'),
+          cost_price: Number(item.cost_price) || 0,
+          price: Number(item.price) || 0,
+          stock: Number(item.stock) || 0,
+          target_product_id: found ? found.id : null,
+          create_new: !found,
+          is_consignment: Boolean(item.is_consignment),
+          consignment_supplier: (item.consignment_supplier || '').trim()
+        };
+      });
+      ocrSaving = true;
+      updateOcrState();
+      const data = await postStockJson('/api/mini/stock/save-batch', items);
+      ocrSaving = false;
+      if (!data) return updateOcrState();
+      closeOcrPhotoModal();
+      clearOcrResult();
+      alert('✅ ' + [data.added && `${data.added} barang ditambahkan`, data.updated && `${data.updated} barang diperbarui`].filter(Boolean).join(', ') + '.');
+      await loadPosCatalog();
+      await loadDashboardData();
     }
 
     // ════════════════════════════════════════════════════════════════
