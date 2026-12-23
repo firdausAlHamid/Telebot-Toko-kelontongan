@@ -5741,7 +5741,7 @@
       </div>
 
       <div class="report-sub-intro" id="report-sub-desc">
-        Unduh laporan Excel dan cek ringkasan omzet serta perkiraan laba toko.
+        Omzet dan perkiraan laba toko, beserta file Excel-nya.
       </div>
 
       <!-- SUB-TAB 1: KEUANGAN & EKSPOR -->
@@ -5769,10 +5769,15 @@
         </div>
         <div class="report-export-card">
           <div class="ledger-section-title" style="margin-bottom:8px;">
-            <span>Unduh Laporan</span>
-            <span style="font-size:10.5px; font-weight:700; color:var(--brand-green);">Excel (.xlsx)</span>
+            <span>Unduh Excel</span>
           </div>
           <div class="report-export-controls">
+            <select id="report-export-kind" class="report-export-select" style="flex:1 1 100%;" aria-label="Pilih file"
+              onchange="updateReportKind()">
+              <option value="penjualan" selected>Laporan Penjualan</option>
+              <option value="belanja">Daftar Belanja</option>
+              <option value="stok">Daftar Stok</option>
+            </select>
             <select id="report-export-period" class="report-export-select" aria-label="Pilih periode laporan">
               <option value="today">Hari Ini</option>
               <option value="yesterday">Kemarin</option>
@@ -5781,7 +5786,7 @@
               <option value="month">Bulan Ini</option>
               <option value="all">Semua Periode</option>
             </select>
-            <button type="button" id="btn-export-report-xlsx" class="btn-report-dl primary"
+            <button type="button" id="btn-export-report-xlsx" class="btn-report-dl primary" style="flex:1 0 auto;"
               onclick="downloadStoreReport()">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
                 stroke-linecap="round" stroke-linejoin="round">
@@ -5792,6 +5797,7 @@
               <span>Unduh</span>
             </button>
           </div>
+          <div id="report-export-hint" style="font-size:11.5px; line-height:1.5; color:var(--text-sub); margin-top:8px;">Omzet, laba, barang yang laku, semua transaksi, dan titipan di periode ini.</div>
           <div id="report-export-status" style="font-size:11px; color:var(--text-sub); margin-top:6px; display:none;">
           </div>
         </div>
@@ -8414,7 +8420,7 @@
     });
 
     const REPORT_SUB_DESCRIPTIONS = {
-      keuangan: 'Unduh laporan Excel dan cek ringkasan omzet serta perkiraan laba toko.',
+      keuangan: 'Omzet dan perkiraan laba toko, beserta file Excel-nya.',
       titipan: 'Barang milik orang lain yang dijual di toko. Setelah laku, uangnya disetor ke penitip sebesar Harga Beli.',
       sku: 'Penjualan 30 hari terakhir dan sisa stok tiap barang. Ketuk barang untuk melihat detail atau mengubah datanya.',
       siklus: 'Bandingkan penjualan antar momen dan lihat jam ramai toko.'
@@ -10832,9 +10838,23 @@
 
     let lastReportBlobUrl = null;
 
-    function buildDirectReportUrl(period) {
+    const REPORT_KIND_HINTS = {
+      penjualan: 'Omzet, laba, barang yang laku, semua transaksi, dan titipan di periode ini.',
+      belanja: 'Barang yang perlu dibeli, saran jumlahnya, dan perkiraan biayanya.',
+      stok: 'Semua barang beserta harga dan stoknya saat ini.'
+    };
+
+    function updateReportKind() {
+      const kind = document.getElementById('report-export-kind').value;
+      document.getElementById('report-export-period').style.display = kind === 'penjualan' ? '' : 'none';
+      document.getElementById('report-export-hint').textContent = REPORT_KIND_HINTS[kind];
+      setReportExportStatus('');
+    }
+
+    function buildDirectReportUrl(period, kind) {
       const directParams = new URLSearchParams({
         format: 'xlsx',
+        kind,
         period,
         tenant_id: String(activeTenantId),
         'ngrok-skip-browser-warning': 'true',
@@ -10850,17 +10870,18 @@
     async function downloadStoreReport() {
       const periodSelect = document.getElementById('report-export-period');
       const period = periodSelect ? periodSelect.value : '30d';
+      const kind = document.getElementById('report-export-kind').value;
       const btn = document.getElementById('btn-export-report-xlsx');
       const origHtml = btn ? btn.innerHTML : '';
 
       if (btn) {
         btn.disabled = true;
-        btn.textContent = '⏳ Memproses...';
+        btn.textContent = 'Memproses...';
       }
-      setReportExportStatus('Menyiapkan laporan Excel (.xlsx)...', 'var(--text-sub)');
+      setReportExportStatus('Menyiapkan file Excel...', 'var(--text-sub)');
 
       try {
-        const directUrl = buildDirectReportUrl(period);
+        const directUrl = buildDirectReportUrl(period, kind);
         const inTelegram = Boolean(tg && (tg.initData || (tg.platform && tg.platform !== 'unknown')));
 
         // Di dalam Telegram Mini App (Desktop / Mobile / Web), WebView sering memblokir
@@ -10869,12 +10890,12 @@
         if (inTelegram) {
           try {
             const tgRes = await fetch(
-              `${API_BASE}/api/mini/report/send-telegram?period=${encodeURIComponent(period)}&tenant_id=${encodeURIComponent(String(activeTenantId))}`,
+              `${API_BASE}/api/mini/report/send-telegram?kind=${kind}&period=${encodeURIComponent(period)}&tenant_id=${encodeURIComponent(String(activeTenantId))}`,
               { method: 'POST', headers }
             );
             if (tgRes.ok) {
               const tgJson = await tgRes.json();
-              const fname = tgJson?.filename || `laporan_toko_${period}.xlsx`;
+              const fname = tgJson?.filename || `${kind}_toko.xlsx`;
               const statusEl = document.getElementById('report-export-status');
               if (statusEl) {
                 statusEl.style.display = 'block';
@@ -10909,8 +10930,8 @@
           }
         }
 
-        const apiUrl = `${API_BASE}/api/mini/report/export?format=xlsx&period=${encodeURIComponent(period)}&tenant_id=${encodeURIComponent(String(activeTenantId))}`;
-        const defaultName = `laporan_toko_${period}.xlsx`;
+        const apiUrl = `${API_BASE}/api/mini/report/export?format=xlsx&kind=${kind}&period=${encodeURIComponent(period)}&tenant_id=${encodeURIComponent(String(activeTenantId))}`;
+        const defaultName = `${kind}_toko.xlsx`;
 
         const res = await fetch(apiUrl, { method: 'GET', headers });
         if (!res.ok) {

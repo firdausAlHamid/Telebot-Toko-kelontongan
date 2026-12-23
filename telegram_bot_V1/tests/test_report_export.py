@@ -179,43 +179,103 @@ class TestReportExport(unittest.TestCase):
         )
 
         wb = openpyxl.load_workbook(io.BytesIO(res.content))
-        self.assertEqual(
-            wb.sheetnames,
-            [
-                "Ringkasan Keuangan",
-                "Matriks SKU & Stok",
-                "Riwayat Transaksi",
-                "Analisis Jam Sibuk",
-            ],
-        )
+        self.assertEqual(wb.sheetnames, ["Ringkasan", "Barang Terjual", "Transaksi", "Titipan"])
+        self.assertIn("Toko Laporan Test", wb["Ringkasan"]["A1"].value)
+        self.assertEqual(self._row(wb["Ringkasan"], "Total")[1:3], (2, 61000))
 
-        ws_fin = wb["Ringkasan Keuangan"]
-        self.assertIn("Toko Laporan Test", str(ws_fin["A1"].value))
-        today_row = None
-        for row in ws_fin.iter_rows(min_row=7, values_only=True):
-            if row and row[0] == "Hari Ini":
-                today_row = row
-                break
-        self.assertIsNotNone(today_row)
-        self.assertEqual(today_row[1], 2)
-        self.assertEqual(today_row[2], 61000)
+        sold = self._row(wb["Barang Terjual"], prod.item_name)
+        self.assertEqual(sold[2:4], (2, 36000))
+        self.assertEqual(self._row(wb["Barang Terjual"], "Penjualan tanpa rincian barang")[3], 25000)
 
-        ws_sku = wb["Matriks SKU & Stok"]
-        sku_rows = list(ws_sku.iter_rows(min_row=2, values_only=True))
-        self.assertTrue(any(r[1] == prod.item_name and r[5] == 2 for r in sku_rows))
+        trx_map = {r[0]: r for r in wb["Transaksi"].iter_rows(min_row=2, values_only=True) if r and r[0]}
+        self.assertEqual(trx_map[trx_reg.invoice_no][3:6], (f"{prod.item_name} x2", "Selesai", 36000))
+        self.assertEqual(trx_map[trx_quick.invoice_no][3], "Tanpa rincian barang")
+        self.assertEqual(trx_map[trx_quick.invoice_no][5], 25000)
 
-        ws_trx = wb["Riwayat Transaksi"]
-        trx_map = {r[0]: r for r in ws_trx.iter_rows(min_row=2, values_only=True) if r and r[0]}
-        self.assertIn(trx_reg.invoice_no, trx_map)
-        self.assertIn(trx_quick.invoice_no, trx_map)
-        self.assertEqual(trx_map[trx_reg.invoice_no][2], "Reguler")
-        self.assertEqual(trx_map[trx_quick.invoice_no][2], "Penjualan Cepat")
-        self.assertEqual(trx_map[trx_quick.invoice_no][5], "- (Penjualan Cepat)")
-        self.assertEqual(trx_map[trx_quick.invoice_no][6], 25000)
+    @staticmethod
+    def _row(ws, name):
+        return next(r for r in ws.iter_rows(values_only=True) if r[0] == name)
 
-        ws_peak = wb["Analisis Jam Sibuk"]
-        peak_rows = [r for r in ws_peak.iter_rows(min_row=5, values_only=True) if r and r[0]]
-        self.assertEqual(len(peak_rows), 24)
+    def _book(self, period="30d", kind="penjualan"):
+        from reports import build_report_file
+
+        return openpyxl.load_workbook(build_report_file(self.tid, period, kind)[0])
+
+    def test_every_sheet_follows_the_period_and_totals_agree(self):
+        prod, trx_reg, _, _ = self._seed_sample_data()
+        prod.cost_price = 15000
+        midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        kemarin = Transaction(invoice_no=f"INV-KMR-{self.tid}", tenant_id=self.tid, user_id=1, grand_total=18000,
+                              payment_method="QRIS (Ambil Mandiri)", status="completed", created_at=midnight - timedelta(hours=1))
+        batal = Transaction(invoice_no=f"INV-BTL-{self.tid}", tenant_id=self.tid, user_id=1, grand_total=99000,
+                            payment_method="TUNAI", status="voided", void_reason="=Dibatalkan oleh kasir (Rina)",
+                            created_at=midnight - timedelta(hours=2))
+        pas = Transaction(invoice_no=f"INV-PAS-{self.tid}", tenant_id=self.tid, user_id=1, grand_total=7000,
+                          payment_method="TUNAI", status="completed", created_at=midnight)
+        self.db.add_all([kemarin, batal, pas])
+        self.db.flush()
+        self.db.add(TransactionItem(transaction_id=kemarin.id, product_id=prod.id, product_name=prod.item_name,
+                                    unit_price=18000, quantity=1, subtotal=18000))
+        self.db.commit()
+
+        wb = self._book("yesterday")
+        self.assertEqual(self._row(wb["Ringkasan"], "Total"), ("Total", 1, 18000, 3000))
+        self.assertEqual(self._row(wb["Ringkasan"], "Online")[1:3], (1, 18000))
+        self.assertEqual(self._row(wb["Ringkasan"], "Dibatalkan (tidak dihitung)")[1:3], (1, 99000))
+        self.assertEqual(self._row(wb["Barang Terjual"], prod.item_name)[2:5], (1, 18000, 3000))
+        void_row = self._row(wb["Transaksi"], batal.invoice_no)
+        self.assertEqual((void_row[4], void_row[6], void_row[7]), ("Dibatalkan", None, "=Dibatalkan oleh kasir (Rina)"))
+        cell = next(c for r in wb["Transaksi"].iter_rows() for c in r if c.value == "=Dibatalkan oleh kasir (Rina)")
+        self.assertEqual(cell.data_type, "s")   # tulisan, bukan rumus
+
+        for period in ("today", "yesterday", "7d", "30d", "month", "all"):
+            wb = self._book(period)
+            total = self._row(wb["Ringkasan"], "Total")[2:4]
+            self.assertEqual(self._row(wb["Barang Terjual"], "Total")[3:5], total, period)
+            last = [r for r in wb["Transaksi"].iter_rows(values_only=True) if str(r[0]).startswith("Total selesai")][0]
+            self.assertEqual(last[5:7], total, period)
+            rows = [r for r in wb["Barang Terjual"].iter_rows(min_row=2, values_only=True) if r[0] and r[0] != "Total"]
+            self.assertEqual((sum(r[3] for r in rows), sum(r[4] for r in rows)), total, period)
+
+    def test_consignment_sheet_and_shopping_list(self):
+        prod, *_ = self._seed_sample_data()
+        titip = Product(tenant_id=self.tid, category="Makanan", item_name="Risoles Uji", price=3000, cost_price=2000,
+                        stock=0, is_consignment=True, consignment_supplier="Bu Sari")
+        kosong = Product(tenant_id=self.tid, category="Minuman", item_name="Teh Uji", price=4000, stock=1)
+        habis = Product(tenant_id=self.tid, category="Minuman", item_name="Kopi Uji Belanja", price=5000, cost_price=3500, stock=2)
+        self.db.add_all([titip, kosong, habis])
+        self.db.flush()
+        for days, qty in ((0, 3), (40, 5)):
+            t = Transaction(tenant_id=self.tid, user_id=1, grand_total=3000 * qty, payment_method="TUNAI",
+                            status="completed", created_at=datetime.now() - timedelta(days=days))
+            self.db.add(t)
+            self.db.flush()
+            self.db.add(TransactionItem(transaction_id=t.id, product_id=titip.id, product_name="Risoles Uji",
+                                        unit_price=3000, quantity=qty, subtotal=3000 * qty))
+        self.db.commit()
+
+        row = self._row(self._book("7d")["Titipan"], "Bu Sari")
+        self.assertEqual(row[1:6], (3, 9000, 6000, 0, 16000))   # sisa utang menghitung semuanya
+
+        ws = self._book(kind="belanja")["Daftar Belanja"]
+        rows = {r[1]: r for r in ws.iter_rows(values_only=True) if r[1]}
+        self.assertNotIn(prod.item_name, rows)                  # stoknya masih 25
+        self.assertEqual(rows["Kopi Uji Belanja"][3:7], (2, 8, 3500, 28000))
+        self.assertIsNone(rows["Teh Uji"][6])
+        self.assertIn("Bu Sari", rows["Risoles Uji"][7])
+        self.assertEqual(rows["Total"][6], 28000)               # titipan bukan uang belanja
+
+        stok = self._book(kind="stok").active
+        self.assertEqual(stok.max_row, 5)
+
+    def test_empty_store_files_open(self):
+        for kind in ("penjualan", "belanja", "stok"):
+            self.assertTrue(self._book(kind=kind).sheetnames)
+        self.assertEqual(self._book(kind="stok").active.max_row, 1)   # tidak berisi barang contoh
+        bad = client.get(f"/api/mini/report/export?kind=salah&tenant_id={self.tid}", headers={"X-Dev-Role": "owner"})
+        self.assertEqual(bad.status_code, 400)
+        kasir = client.get(f"/api/mini/report/export?kind=belanja&tenant_id={self.tid}", headers={"X-Dev-Role": "kasir"})
+        self.assertEqual(kasir.status_code, 403)
 
     def test_export_csv_utf8_bom_and_period_filter(self):
         _, trx_reg, trx_quick, trx_old = self._seed_sample_data()
@@ -265,7 +325,7 @@ class TestReportExport(unittest.TestCase):
             with patch("api_server.BOT_TOKEN", "dummy-token"), patch(
                 "api_server.httpx.AsyncClient", return_value=mock_cm
             ):
-                res = client.post(f"/api/mini/report/send-telegram?period=30d&tenant_id={self.tid}")
+                res = client.post(f"/api/mini/report/send-telegram?kind=penjualan&period=30d&tenant_id={self.tid}")
         finally:
             app.dependency_overrides.pop(get_current_user, None)
 
@@ -280,7 +340,7 @@ class TestReportExport(unittest.TestCase):
         doc_tuple = call_kwargs["files"]["document"]
         self.assertTrue(doc_tuple[0].endswith(".xlsx"))
         wb = openpyxl.load_workbook(io.BytesIO(doc_tuple[1]))
-        self.assertIn("Ringkasan Keuangan", wb.sheetnames)
+        self.assertIn("Ringkasan", wb.sheetnames)
 
 
 class TestBotExcelMenu(unittest.TestCase):
@@ -307,15 +367,19 @@ class TestBotExcelMenu(unittest.TestCase):
         return query, bot
 
     def test_period_choices(self):
-        from api_server import _resolve_report_period
         from inline_menu_handlers import EXCEL_PERIODS
+        from reports import resolve_period
 
         query, _ = self._press("tg_report_xl")
+        rows = query.edit_message_text.call_args.kwargs["reply_markup"].inline_keyboard
+        self.assertEqual([b.callback_data for r in rows for b in r][:3],
+                         [f"tg_report_xl_{k}" for k in ("penjualan", "belanja", "stok")])
+        query, _ = self._press("tg_report_xl_penjualan")
         rows = query.edit_message_text.call_args.kwargs["reply_markup"].inline_keyboard
         shown = [b.callback_data for r in rows for b in r if b.callback_data.startswith("tg_report_xl_")]
         self.assertEqual(shown, [f"tg_report_xl_{k}" for k, _ in EXCEL_PERIODS])
         for key, label in EXCEL_PERIODS:
-            self.assertEqual(_resolve_report_period(key, datetime.now())[1], label)
+            self.assertEqual(resolve_period(key, datetime.now())[1], label)
 
     def test_owner_receives_workbook(self):
         for key in ("today", "yesterday", "7d", "30d", "month", "all"):
@@ -325,8 +389,12 @@ class TestBotExcelMenu(unittest.TestCase):
             self.assertTrue(sent["filename"].endswith(".xlsx") and f"_{key}_" in sent["filename"])
             self.assertGreaterEqual(len(openpyxl.load_workbook(sent["document"]).sheetnames), 3)
 
+        for kind in ("belanja", "stok"):
+            _, bot = self._press(f"tg_report_xl_{kind}")
+            self.assertIn(kind, bot.send_document.await_args.kwargs["filename"])
+
     def test_cashier_and_bad_period_get_nothing(self):
-        for data, owner in (("tg_report_xl", False), ("tg_report_xl_30d", False), ("tg_report_xl_salah", True)):
+        for data, owner in (("tg_report_xl", False), ("tg_report_xl_30d", False), ("tg_report_xl_belanja", False), ("tg_report_xl_salah", True)):
             query, bot = self._press(data, owner=owner)
             bot.send_document.assert_not_awaited()
             query.answer.assert_awaited()

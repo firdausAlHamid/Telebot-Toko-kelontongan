@@ -292,7 +292,7 @@ def orders_to_pick_up(db, tid: int):
 def critical_products(db, tid: int) -> list:
     """Barang Habis/Kritis: stok <= max(stok minimal, 5) atau cukup kurang dari 3 hari.
 
-    Sama dengan _stock_health di api_server. Barang yang stoknya belum diisi tidak dihitung.
+    Sama dengan stock_health di reports.py. Barang yang stoknya belum diisi tidak dihitung.
     """
     sold = dict(
         db.query(TransactionItem.product_id, func.sum(TransactionItem.quantity))
