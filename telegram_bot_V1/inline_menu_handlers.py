@@ -7,6 +7,7 @@ restock, unread customer chats, and customer order/store info) alongside focused
 
 from __future__ import annotations
 
+import asyncio
 import html
 import logging
 import time
@@ -402,13 +403,61 @@ async def _show_report_settings(query, tid: int, new_message: bool = False):
         await _edit(query, text, rows)
 
 
-async def _handle_report_callback(query, user_id: int, data: str) -> None:
+EXCEL_PERIODS = (
+    ("today", "Hari Ini"), ("yesterday", "Kemarin"),
+    ("7d", "7 Hari Terakhir"), ("30d", "30 Hari Terakhir"),
+    ("month", "Bulan Ini"), ("all", "Semua Periode"),
+)
+_excel_in_progress: set[int] = set()
+
+
+async def _show_excel_periods(query):
+    btns = [InlineKeyboardButton(label, callback_data=f"tg_report_xl_{key}") for key, label in EXCEL_PERIODS]
+    await _edit(
+        query,
+        "📥 <b>Unduh Laporan Excel</b>\n\nMau periode yang mana? Filenya dikirim ke chat ini.",
+        [btns[i:i + 2] for i in range(0, len(btns), 2)] + [_back_row()],
+    )
+
+
+async def _send_excel_report(query, bot, user_id: int, tid: int, period: str) -> None:
+    if period not in dict(EXCEL_PERIODS):
+        await query.answer()
+        return
+    if user_id in _excel_in_progress:
+        await query.answer("Laporan sebelumnya masih dibuat, tunggu sebentar.")
+        return
+    _excel_in_progress.add(user_id)
+    try:
+        await query.answer("Laporan sedang dibuat...")
+
+        def build():
+            from api_server import build_report_file  # berat, dimuat hanya saat dibutuhkan
+            return build_report_file(tid, period)
+
+        buf, filename, caption, _ = await asyncio.to_thread(build)
+        await bot.send_document(chat_id=user_id, document=buf, filename=filename, caption=caption)
+    except Exception:
+        logger.exception("Laporan Excel toko %s gagal dikirim", tid)
+        await query.message.reply_text("Laporan gagal dikirim. Coba lagi sebentar lagi.")
+    finally:
+        _excel_in_progress.discard(user_id)
+
+
+async def _handle_report_callback(query, bot, user_id: int, data: str) -> None:
     if not is_owner(user_id):
-        await query.answer("Hanya pemilik yang bisa mengatur laporan otomatis.", show_alert=True)
+        await query.answer("Hanya pemilik yang bisa membuka laporan.", show_alert=True)
         return
     tid = resolve_tid(user_id)
     action = data[len("tg_report_"):]
     toast = None
+    if action == "xl":
+        await query.answer()
+        await _show_excel_periods(query)
+        return
+    if action.startswith("xl_"):
+        await _send_excel_report(query, bot, user_id, tid, action[3:])
+        return
     if action == "time":
         await query.answer()
         now_hour = daily_report.get_settings(tid)["hour"]
@@ -604,7 +653,7 @@ async def handle_inline_menu_callback(update: Update, context: ContextTypes.DEFA
         return
 
     if data.startswith("tg_report_"):
-        await _handle_report_callback(query, user_id, data)
+        await _handle_report_callback(query, context.bot, user_id, data)
         return
 
     if data == "cust_quick_info":

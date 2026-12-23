@@ -129,7 +129,7 @@
               'Pilih nama penitip untuk melihat barang yang laku.',
               'Setelah uangnya diserahkan, tekan <b>Catat Setoran</b>.'], go: [`${KASIR}?tab=ringkasan&sub=titipan`, 'Buka Titipan'] }] },
         { title: 'Memantau penjualan', items: [
-          { q: 'Melihat omzet dan untung', note: 'Buka <b>Laporan</b>, lalu <b>Keuangan</b>. Pilih periodenya kalau ingin mengunduh laporan Excel.', go: [`${KASIR}?tab=ringkasan`, 'Buka Laporan'] },
+          { q: 'Melihat omzet dan untung', note: 'Buka <b>Laporan</b>, lalu <b>Keuangan</b>. Untuk file Excel, pilih periodenya lalu tekan <b>Unduh</b>, atau tekan <b>Unduh Excel</b> di menu utama bot.', go: [`${KASIR}?tab=ringkasan`, 'Buka Laporan'] },
           { q: 'Menentukan barang yang perlu dibeli', note: 'Buka <b>Stok</b>, lalu lihat <b>Perlu Dibeli</b>. Saran jumlahnya supaya stok cukup untuk 14 hari.', go: [`${KASIR}?tab=stok`, 'Buka Stok'] },
           { q: 'Melihat barang yang laku', note: '<b>Stok &amp; Laris</b> menunjukkan penjualan tiap barang. <b>Momen</b> membandingkan penjualan antar waktu, misalnya Ramadan dan hari biasa.', go: [`${KASIR}?tab=ringkasan&sub=sku`, 'Buka Stok & Laris'] },
           { q: 'Laporan harian lewat Telegram', note: 'Di menu utama bot, tekan <b>Laporan Otomatis</b>, lalu <b>Aktifkan</b>. Jam kirim dan isinya bisa kamu pilih.' }] },

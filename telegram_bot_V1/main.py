@@ -287,6 +287,7 @@ async def handler_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         if auth_is_owner(user_id):
             text += (
+                "📥 <b>Unduh Excel</b>: file laporan dikirim ke chat ini\n"
                 "⏰ <b>Laporan Otomatis</b>: rekap penjualan tiap hari\n"
                 "🔒 <b>Tutup Toko</b>: pelanggan tidak bisa belanja, alasan wajib diisi\n"
                 "👥 <b>Undang Kasir</b>: buat tautan untuk kasir baru\n\n"
@@ -420,16 +421,17 @@ async def cmd_excel_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
-@_staff_only()
+@_staff_only(owner_only=True)
 async def cmd_report_miniapp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Command handler for /laporan — pops up Report Mini App."""
     urls = get_miniapp_urls()
     await update.message.reply_text(
-        "📊 *Laporan Penjualan Toko*\n\nKetuk tombol di bawah untuk membuka laporan:",
+        "📊 *Laporan Penjualan Toko*\n\nBuka laporannya, atau terima file Excel di chat ini.",
         parse_mode="Markdown",
-        reply_markup=InlineKeyboardMarkup([[
-            InlineKeyboardButton("📊 Buka Laporan Penjualan", web_app=WebAppInfo(url=urls["laporan"]))
-        ]])
+        reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton("📈 Buka Laporan", web_app=WebAppInfo(url=urls["laporan"]))],
+            [InlineKeyboardButton("📥 Unduh Excel", callback_data="tg_report_xl")],
+        ])
     )
 
 

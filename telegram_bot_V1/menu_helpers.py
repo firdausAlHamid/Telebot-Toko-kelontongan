@@ -101,7 +101,10 @@ def build_main_menu_keyboard(user_id: int, snap: dict | None = None):
             InlineKeyboardButton("📈 Laporan", web_app=WebAppInfo(url=urls["laporan"])),
             InlineKeyboardButton("👥 Undang Kasir", callback_data="tg_gen_kasir_token"),
         ])
-        kb.append([InlineKeyboardButton("⏰ Laporan Otomatis", callback_data="tg_report_open")])
+        kb.append([
+            InlineKeyboardButton("📥 Unduh Excel", callback_data="tg_report_xl"),
+            InlineKeyboardButton("⏰ Laporan Otomatis", callback_data="tg_report_open"),
+        ])
     return InlineKeyboardMarkup(kb)
 
 
