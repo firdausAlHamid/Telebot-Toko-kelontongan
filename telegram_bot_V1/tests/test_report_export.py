@@ -283,5 +283,67 @@ class TestReportExport(unittest.TestCase):
         self.assertIn("Ringkasan Keuangan", wb.sheetnames)
 
 
+class TestBotExcelMenu(unittest.TestCase):
+    """Tombol Unduh Excel di menu bot."""
+
+    def _press(self, data, owner=True, bot=None):
+        import asyncio
+        from types import SimpleNamespace
+
+        import inline_menu_handlers as im
+
+        bot = bot or MagicMock(send_document=AsyncMock())
+        query = MagicMock(data=data, answer=AsyncMock(), edit_message_text=AsyncMock())
+        query.message.reply_text = AsyncMock()
+        update = SimpleNamespace(callback_query=query, effective_user=SimpleNamespace(id=990011))
+        context = SimpleNamespace(bot=bot, user_data={})
+        db = SessionLocal()
+        tid = db.query(Tenant.id).order_by(Tenant.id).first()
+        db.close()
+        with patch.object(im, "is_kasir", return_value=True), \
+                patch.object(im, "is_owner", return_value=owner), \
+                patch.object(im, "resolve_tid", return_value=tid[0] if tid else 1):
+            asyncio.run(im.handle_inline_menu_callback(update, context))
+        return query, bot
+
+    def test_period_choices(self):
+        from api_server import _resolve_report_period
+        from inline_menu_handlers import EXCEL_PERIODS
+
+        query, _ = self._press("tg_report_xl")
+        rows = query.edit_message_text.call_args.kwargs["reply_markup"].inline_keyboard
+        shown = [b.callback_data for r in rows for b in r if b.callback_data.startswith("tg_report_xl_")]
+        self.assertEqual(shown, [f"tg_report_xl_{k}" for k, _ in EXCEL_PERIODS])
+        for key, label in EXCEL_PERIODS:
+            self.assertEqual(_resolve_report_period(key, datetime.now())[1], label)
+
+    def test_owner_receives_workbook(self):
+        for key in ("today", "yesterday", "7d", "30d", "month", "all"):
+            _, bot = self._press(f"tg_report_xl_{key}")
+            sent = bot.send_document.await_args.kwargs
+            self.assertEqual(sent["chat_id"], 990011)
+            self.assertTrue(sent["filename"].endswith(".xlsx") and f"_{key}_" in sent["filename"])
+            self.assertGreaterEqual(len(openpyxl.load_workbook(sent["document"]).sheetnames), 3)
+
+    def test_cashier_and_bad_period_get_nothing(self):
+        for data, owner in (("tg_report_xl", False), ("tg_report_xl_30d", False), ("tg_report_xl_salah", True)):
+            query, bot = self._press(data, owner=owner)
+            bot.send_document.assert_not_awaited()
+            query.answer.assert_awaited()
+
+    def test_second_tap_waits_and_failure_can_be_retried(self):
+        import inline_menu_handlers as im
+
+        im._excel_in_progress.add(990011)
+        try:
+            _, bot = self._press("tg_report_xl_today")
+            bot.send_document.assert_not_awaited()
+        finally:
+            im._excel_in_progress.discard(990011)
+        broken = MagicMock(send_document=AsyncMock(side_effect=RuntimeError("putus")))
+        query, _ = self._press("tg_report_xl_today", bot=broken)
+        query.message.reply_text.assert_awaited()
+        self.assertNotIn(990011, im._excel_in_progress)
+
 if __name__ == "__main__":
     unittest.main()

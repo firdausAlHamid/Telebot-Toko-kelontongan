@@ -1548,6 +1548,30 @@ async def mini_report_export(
     )
 
 
+def build_report_file(tid: int, period: str) -> tuple[io.BytesIO, str, str, int | None]:
+    """Laporan Excel siap kirim: (isi, nama file, caption, id pemilik). Dipakai Mini App dan menu bot."""
+    now = datetime.now()
+    db = SessionLocal()
+    try:
+        payload = _prepare_report_payload(db, tid, period, now)
+    finally:
+        db.close()
+    buf = _build_report_xlsx(
+        store_name=payload["store_name"],
+        period_label=payload["period_label"],
+        generated_at=now,
+        ledger_rows=payload["ledger_rows"],
+        sku_items=payload["sku_items"],
+        trx_rows=payload["trx_rows"],
+        peak_data=payload["peak_data"],
+        margin_pct=payload["margin_pct"],
+    )
+    slug = _safe_filename_slug(payload["store_name"])
+    filename = f"laporan_{slug}_{payload['period_key']}_{now:%Y%m%d}.xlsx"
+    caption = f"📊 Laporan Toko ({payload['period_label']})\n🏪 {payload['store_name']}"
+    return buf, filename, caption, payload["owner_id"]
+
+
 async def _send_xlsx_to_chat(target_chat_id: int, buf: io.BytesIO, filename: str, caption: str) -> None:
     """Kirim file .xlsx ke chat lewat bot, karena unduhan sering diblokir di dalam Telegram."""
     try:
@@ -1583,38 +1607,16 @@ async def mini_report_send_telegram(
     if not BOT_TOKEN:
         raise HTTPException(status_code=503, detail="BOT_TOKEN belum dikonfigurasi.")
 
-    now = datetime.now()
     tid = _resolve_target_tenant_id(request, tenant_id, current_user)
-
-    db = SessionLocal()
-    try:
-        payload = _prepare_report_payload(db, tid, period, now)
-    finally:
-        db.close()
+    buf, filename, caption, owner_id = build_report_file(tid, period)
 
     target_chat_id = (
         current_user.telegram_id
         if current_user.telegram_id and current_user.telegram_id > 0
-        else (payload["owner_id"] or OWNER_TELEGRAM_ID)
+        else (owner_id or OWNER_TELEGRAM_ID)
     )
     if not target_chat_id or target_chat_id <= 0:
         raise HTTPException(status_code=400, detail="Telegram ID penerima tidak ditemukan.")
-
-    buf = _build_report_xlsx(
-        store_name=payload["store_name"],
-        period_label=payload["period_label"],
-        generated_at=now,
-        ledger_rows=payload["ledger_rows"],
-        sku_items=payload["sku_items"],
-        trx_rows=payload["trx_rows"],
-        peak_data=payload["peak_data"],
-        margin_pct=payload["margin_pct"],
-    )
-
-    slug = _safe_filename_slug(payload["store_name"])
-    date_tag = now.strftime("%Y%m%d")
-    filename = f"laporan_{slug}_{payload['period_key']}_{date_tag}.xlsx"
-    caption = f"📊 Laporan Toko ({payload['period_label']})\n🏪 {payload['store_name']}"
 
     await _send_xlsx_to_chat(target_chat_id, buf, filename, caption)
 
