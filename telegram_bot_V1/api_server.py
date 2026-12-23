@@ -14,14 +14,12 @@ Run with:
 """
 
 import asyncio
-import csv
 import hashlib
 import hmac
 import html
 import io
 import json
 import logging
-import math
 import re
 import secrets
 from datetime import datetime, timedelta, date
@@ -33,6 +31,7 @@ from fastapi import (
     FastAPI, HTTPException, Header, Request, Response,
     UploadFile, File, Form, Depends, status
 )
+from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -44,7 +43,7 @@ from database import (
     Product, TransactionItem, StockMovement, StoreSchedule,
     QrisTransaction, SeasonalPeriod, Category,
     CustomerChatSession, ChatRelayMessage, StoreStatusRequest,
-    ConsignmentPayment, NO_SUPPLIER_NAME,
+    ConsignmentPayment,
 )
 from sqlalchemy import func, desc
 from receipt_generator import generate_receipt_image
@@ -72,6 +71,16 @@ from store_service import (
     store_request_dict as _store_request_dict,
 )
 import simulation_service
+from reports import (
+    FALLBACK_MARGIN_PCT, STOCK_XLSX_NAME, build_report_file, restock_items,
+    aggregate_sales as _aggregate,
+    build_stock_xlsx as _build_stock_xlsx,
+    consignment_ledger as _consignment_ledger,
+    sales_rows as _sales_rows,
+    stock_health as _stock_health,
+    supplier_key as _supplier_key,
+    transaction_profits as _transaction_profits,
+)
 from store_mode import SIM_TENANT_ID, data_mode
 from transaction_service import (
     apply_sale_stock,
@@ -689,36 +698,9 @@ async def mini_dashboard(request: Request):
 
     # Stock overview (total products, low stock count) - tenant-scoped
     # Kritis / Habis: stok <= max(min_stock, 5), stok == 0, atau runway penjualan kritis (< 3 hari)
-    products_list = db.query(Product).filter(Product.tenant_id == tenant_id).all()
-    total_products = len(products_list)
+    total_products = db.query(Product.id).filter(Product.tenant_id == tenant_id).count()
 
-    now = datetime.now()
-    agg = _aggregate(_sales_rows(db, tenant_id, now - timedelta(days=30)))
-    low_stock_items = []
-    for p in products_list:
-        if p.is_draft:
-            continue
-        a = agg.get(p.id, {"qty": 0, "revenue": 0, "trx": set()})
-        sh = _stock_health(p.stock, a["qty"], p.min_stock)
-        cur_stock = int(p.stock or 0)
-        threshold = max(int(p.min_stock or 0), 5)
-        if cur_stock <= threshold or sh.get("label") in ["Kritis", "Habis"]:
-            per_day = a["qty"] / 30
-            low_stock_items.append({
-                "id": p.id,
-                # Cukup untuk 14 hari; barang yang belum laku cukup diisi sampai 2x batas minimalnya
-                "suggested_qty": max(1, max(math.ceil(per_day * 14), threshold * 2) - cur_stock),
-                "days_cover": round(cur_stock / per_day, 1) if per_day > 0 else None,
-                "item_name": p.item_name or "-",
-                "sku": p.sku or "",
-                "category": p.category or "Lainnya",
-                "price": int(p.price or 0),
-                "stock": cur_stock,
-                "min_stock": int(p.min_stock or 0),
-                "status_label": "Habis" if cur_stock <= 0 else "Kritis",
-            })
-
-    low_stock_items.sort(key=lambda x: (x["stock"], x["item_name"].lower()))
+    low_stock_items = restock_items(db, tenant_id)
     low_stock = len(low_stock_items)
 
     db.close()
@@ -796,43 +778,6 @@ _HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 _BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 
 
-def _sales_rows(db, tenant_id, start, end=None):
-    """Return raw sales rows: (product_id, qty, subtotal, trx_id, created_at, payment_method)."""
-    q = (
-        db.query(
-            TransactionItem.product_id,
-            TransactionItem.quantity,
-            TransactionItem.subtotal,
-            TransactionItem.unit_price,
-            Transaction.id,
-            Transaction.created_at,
-            Transaction.payment_method,
-        )
-        .join(Transaction, Transaction.id == TransactionItem.transaction_id)
-        .filter(Transaction.status == "completed", Transaction.created_at >= start)
-        .filter(Transaction.is_itemized.isnot(False))
-    )
-    if end is not None:
-        q = q.filter(Transaction.created_at < end)
-    if tenant_id:
-        q = q.filter(Transaction.tenant_id == tenant_id)
-    return q.all()
-
-
-def _aggregate(rows):
-    """Aggregate per product: qty, revenue, trx set, active days set."""
-    agg = {}
-    for pid, qty, sub, unit, trx_id, created, _pm in rows:
-        a = agg.setdefault(pid, {"qty": 0, "revenue": 0, "trx": set(), "days": set()})
-        q = qty or 0
-        a["qty"] += q
-        a["revenue"] += sub if sub is not None else (unit or 0) * q
-        a["trx"].add(trx_id)
-        if created:
-            a["days"].add(created.date())
-    return agg
-
-
 def _scores(products, agg, period_days):
     """Composite performance score 0-100 per product + rank (1 = best)."""
     max_qty = max([agg.get(p.id, {}).get("qty", 0) for p in products] + [1])
@@ -866,7 +811,6 @@ def _perf_class(score):
     return "Tidak Terjual", "#64748b"
 
 
-STOCK_FLOOR_DEFAULT = 5  # batas kritis minimal bila Stok Minimal kosong / di bawah 5
 
 
 def _product_health(p, qty_30):
@@ -874,38 +818,6 @@ def _product_health(p, qty_30):
         return {"score": 5.0, "label": "Perlu Dilengkapi", "color": "#f59e0b", "days_cover": None,
                 "avg_daily": round(qty_30 / 30.0, 2)}
     return _stock_health(p.stock, qty_30, p.min_stock)
-
-
-def _stock_health(stock, qty_30, min_stock=None):
-    """Days-of-cover → gauge score 0-10 + label.
-
-    Stok yang sudah <= max(Stok Minimal, 5) selalu "Kritis" (atau "Habis" bila 0),
-    walau penjualannya pelan. Aturan ini sama dengan daftar Stok Kritis di dashboard
-    dan menu Stok Rendah di bot, jadi barang bersisa 2 tidak lagi tampil "Berlebih".
-    """
-    stock = int(stock or 0)
-    floor = max(int(min_stock or 0), STOCK_FLOOR_DEFAULT)
-    avg_daily = qty_30 / 30.0
-    if stock <= 0:
-        return {"score": 0.0, "label": "Habis", "color": "#ef4444", "days_cover": 0, "avg_daily": round(avg_daily, 2)}
-    if avg_daily <= 0:
-        if stock <= floor:
-            return {"score": 1.0, "label": "Kritis", "color": "#ef4444", "days_cover": None, "avg_daily": 0}
-        return {"score": 5.0, "label": "Tidak Bergerak", "color": "#94a3b8", "days_cover": None, "avg_daily": 0}
-    days = stock / avg_daily
-    score = round(min(days / 3.0, 10.0), 2)  # 30 hari stok = skor 10
-    if stock <= floor:
-        score = min(score, 1.0)
-    if days < 3 or stock <= floor:
-        label, color = "Kritis", "#ef4444"
-    elif days < 7:
-        label, color = "Menipis", "#f59e0b"
-    elif days <= 30:
-        label, color = "Aman", "#22c55e"
-    else:
-        label, color = "Berlebih", "#38bdf8"
-    return {"score": score, "label": label, "color": color,
-            "days_cover": round(days, 1), "avg_daily": round(avg_daily, 2)}
 
 
 def _analytics_tenant(request: Request):
@@ -947,47 +859,6 @@ def _compute_product_analytics(db, tenant_id: int, now: datetime | None = None):
     return len(products), out
 
 
-FALLBACK_MARGIN_PCT = 18  # dipakai hanya untuk barang yang belum punya Harga Beli
-
-
-def _transaction_profits(db, txns) -> dict[int, int]:
-    """Laba per transaksi = omzet bersih - modal barang.
-
-    Modal = Harga Beli produk x jumlah. Barang tanpa Harga Beli (0) dan Penjualan Cepat
-    (tanpa rincian barang) memakai perkiraan margin FALLBACK_MARGIN_PCT.
-    """
-    if not txns:
-        return {}
-    ids = [t.id for t in txns]
-    items = db.query(TransactionItem).filter(TransactionItem.transaction_id.in_(ids)).all()
-    pids = {it.product_id for it in items}
-    cost_map = {
-        pid: int(c or 0)
-        for pid, c in db.query(Product.id, Product.cost_price).filter(Product.id.in_(pids)).all()
-    } if pids else {}
-    by_trx: dict[int, list] = {}
-    for it in items:
-        by_trx.setdefault(it.transaction_id, []).append(it)
-
-    keep = 1 - FALLBACK_MARGIN_PCT / 100.0
-    out = {}
-    for t in txns:
-        net = t.grand_total if t.grand_total is not None else (t.total_amount or 0)
-        its = by_trx.get(t.id, [])
-        if not its:
-            cost = net * keep
-        else:
-            cost = 0.0
-            for it in its:
-                c = int(it.cost_price or 0) or cost_map.get(it.product_id, 0)
-                qty = int(it.quantity or 0)
-                if c > 0:
-                    cost += c * qty
-                else:
-                    sub = it.subtotal if it.subtotal is not None else int(it.unit_price or 0) * qty
-                    cost += sub * keep
-        out[t.id] = int(round(net - cost))
-    return out
 
 
 def _compute_period_financial_row(
@@ -1114,31 +985,6 @@ def _compute_peak_hours(db, tenant_id: int, days: int = 30, now: datetime | None
     }
 
 
-def _resolve_report_period(period: str, now: datetime):
-    """Peta parameter period laporan menjadi (label, start_dt, end_dt)."""
-    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    mapping = {
-        "today": ("Hari Ini", today_start, now),
-        "yesterday": ("Kemarin", today_start - timedelta(days=1), today_start),
-        "7d": ("7 Hari Terakhir", now - timedelta(days=7), now),
-        "30d": ("30 Hari Terakhir", now - timedelta(days=30), now),
-        "month": ("Bulan Ini", today_start.replace(day=1), now),
-        "all": ("Semua Periode", None, now),
-    }
-    key = (period or "30d").strip().lower()
-    if key not in mapping:
-        raise HTTPException(
-            status_code=400,
-            detail="Periode laporan tidak valid. Gunakan: today, yesterday, 7d, 30d, month, atau all.",
-        )
-    return key, *mapping[key]
-
-
-def _safe_filename_slug(name: str) -> str:
-    slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", (name or "toko").strip()).strip("_").lower()
-    return slug or "toko"
-
-
 @app.get("/api/mini/product-analytics")
 async def mini_product_analytics_list(request: Request):
     """Ranking semua produk (30 hari terakhir) dengan skor performa & status stok."""
@@ -1173,244 +1019,6 @@ async def mini_peak_hours(request: Request, days: int = 30):
         db.close()
 
 
-def _build_report_xlsx(
-    store_name: str,
-    period_label: str,
-    generated_at: datetime,
-    ledger_rows: list[dict],
-    sku_items: list[dict],
-    trx_rows: list[dict],
-    peak_data: dict,
-    margin_pct: int,
-) -> io.BytesIO:
-    """Bangun workbook Excel (.xlsx) multi-sheet untuk laporan lengkap toko."""
-    import openpyxl
-    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-
-    wb = openpyxl.Workbook()
-    header_fill = PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
-    accent_fill = PatternFill(start_color="DCFCE7", end_color="DCFCE7", fill_type="solid")
-    header_font = Font(bold=True, color="FFFFFF", size=10)
-    title_font = Font(bold=True, size=13, color="0F172A")
-    bold_font = Font(bold=True, size=10)
-    thin_border = Border(
-        left=Side(style="thin", color="CBD5E1"),
-        right=Side(style="thin", color="CBD5E1"),
-        top=Side(style="thin", color="CBD5E1"),
-        bottom=Side(style="thin", color="CBD5E1"),
-    )
-
-    def _style_header(ws, row_idx: int, num_cols: int):
-        for col in range(1, num_cols + 1):
-            cell = ws.cell(row=row_idx, column=col)
-            cell.fill = header_fill
-            cell.font = header_font
-            cell.alignment = Alignment(horizontal="center", vertical="center")
-            cell.border = thin_border
-
-    def _auto_fit(ws, max_width: int = 45):
-        for col in ws.columns:
-            col_letter = col[0].column_letter
-            longest = 10
-            for cell in col:
-                val = "" if cell.value is None else str(cell.value)
-                longest = max(longest, len(val))
-            ws.column_dimensions[col_letter].width = min(longest + 4, max_width)
-
-    # Sheet 1: Ringkasan Keuangan
-    ws_fin = wb.active
-    ws_fin.title = "Ringkasan Keuangan"
-    ws_fin["A1"] = f"Laporan Keuangan & Audit — {store_name}"
-    ws_fin["A1"].font = title_font
-    ws_fin["A2"] = f"Periode Ekspor: {period_label}"
-    ws_fin["A3"] = f"Dicetak Pada: {generated_at.strftime('%d-%m-%Y %H:%M:%S')} WIB"
-    ws_fin["A4"] = f"Laba = Omzet - Harga Beli barang (barang tanpa Harga Beli: perkiraan {margin_pct}%)"
-
-    fin_headers = [
-        "Periode", "Jumlah Trx", "Omzet (Rp)", "Rata-rata/Trx (Rp)", "Laba (Rp)"
-    ]
-    start_row = 6
-    for idx, h in enumerate(fin_headers, 1):
-        ws_fin.cell(row=start_row, column=idx, value=h)
-    _style_header(ws_fin, start_row, len(fin_headers))
-
-    for r_idx, row in enumerate(ledger_rows, start_row + 1):
-        vals = [
-            row["label"], row["trx_count"],
-            row["net_revenue"], row["avg_basket"], row["est_profit"],
-        ]
-        for c_idx, val in enumerate(vals, 1):
-            cell = ws_fin.cell(row=r_idx, column=c_idx, value=val)
-            cell.border = thin_border
-            if c_idx >= 2:
-                cell.number_format = "#,##0"
-                cell.alignment = Alignment(horizontal="right")
-    _auto_fit(ws_fin)
-
-    # Sheet 2: Matriks SKU & Stok
-    ws_sku = wb.create_sheet("Matriks SKU & Stok")
-    sku_headers = [
-        "Peringkat", "Nama Produk", "Kategori", "Harga Jual (Rp)", "Stok Saat Ini",
-        "Laku 30 Hari", "Laju/Hari", "Runway (Hari)", "Omzet 30 Hari (Rp)",
-        "Status Stok", "Kelas Performa", "Skor"
-    ]
-    for idx, h in enumerate(sku_headers, 1):
-        ws_sku.cell(row=1, column=idx, value=h)
-    _style_header(ws_sku, 1, len(sku_headers))
-
-    for r_idx, item in enumerate(sku_items, 2):
-        runway = item["days_cover"] if item["days_cover"] is not None else "Stagnan"
-        vals = [
-            item["rank"], item["name"], item["category"], item["price"],
-            item["stock"], item["qty_30d"], item["avg_daily"], runway,
-            item["revenue_30d"], item["stock_label"], item["class"], item["score"]
-        ]
-        for c_idx, val in enumerate(vals, 1):
-            cell = ws_sku.cell(row=r_idx, column=c_idx, value=val)
-            cell.border = thin_border
-            if c_idx in (4, 5, 6, 9):
-                cell.number_format = "#,##0"
-                cell.alignment = Alignment(horizontal="right")
-            elif c_idx == 7:
-                cell.number_format = "0.00"
-                cell.alignment = Alignment(horizontal="right")
-            elif c_idx == 12:
-                cell.number_format = "0.0"
-                cell.alignment = Alignment(horizontal="right")
-    _auto_fit(ws_sku)
-
-    # Sheet 3: Riwayat Transaksi
-    ws_trx = wb.create_sheet("Riwayat Transaksi")
-    trx_headers = [
-        "No. Invoice", "Tanggal & Waktu", "Tipe Transaksi", "Asal Penjualan",
-        "Status", "Rincian Barang", "Total (Rp)", "Laba (Rp)"
-    ]
-    for idx, h in enumerate(trx_headers, 1):
-        ws_trx.cell(row=1, column=idx, value=h)
-    _style_header(ws_trx, 1, len(trx_headers))
-
-    total_grand = 0
-    total_profit = 0
-    completed_cnt = 0
-
-    for r_idx, t in enumerate(trx_rows, 2):
-        vals = [
-            t["invoice_no"], t["created_at"], t["type"], t["source"],
-            t["status"], t["items_summary"],
-            t["grand_total"], t["est_profit"]
-        ]
-        for c_idx, val in enumerate(vals, 1):
-            cell = ws_trx.cell(row=r_idx, column=c_idx, value=val)
-            cell.border = thin_border
-            if c_idx >= 7:
-                cell.number_format = "#,##0"
-                cell.alignment = Alignment(horizontal="right")
-        if t["status"] == "completed":
-            completed_cnt += 1
-            total_grand += t["grand_total"]
-            total_profit += t["est_profit"]
-
-    sum_row = len(trx_rows) + 2
-    sum_vals = [
-        f"TOTAL SELESAI ({completed_cnt} trx)", "", "", "", "", "",
-        total_grand, total_profit
-    ]
-    for c_idx, val in enumerate(sum_vals, 1):
-        cell = ws_trx.cell(row=sum_row, column=c_idx, value=val)
-        cell.font = bold_font
-        cell.fill = accent_fill
-        cell.border = thin_border
-        if c_idx >= 7:
-            cell.number_format = "#,##0"
-            cell.alignment = Alignment(horizontal="right")
-    _auto_fit(ws_trx, max_width=55)
-
-    # Sheet 4: Analisis Jam Sibuk
-    ws_peak = wb.create_sheet("Analisis Jam Sibuk")
-    ws_peak["A1"] = "Analisis Jam Sibuk (30 Hari Terakhir)"
-    ws_peak["A1"].font = title_font
-    ws_peak["A2"] = peak_data.get("insight", "")
-    peak_headers = ["Jam", "Jumlah Transaksi", "Omzet (Rp)"]
-    for idx, h in enumerate(peak_headers, 1):
-        ws_peak.cell(row=4, column=idx, value=h)
-    _style_header(ws_peak, 4, len(peak_headers))
-    for r_idx, hrow in enumerate(peak_data.get("hours", []), 5):
-        ws_peak.cell(row=r_idx, column=1, value=hrow["label"]).border = thin_border
-        c2 = ws_peak.cell(row=r_idx, column=2, value=hrow["count"])
-        c2.border = thin_border
-        c2.number_format = "#,##0"
-        c2.alignment = Alignment(horizontal="right")
-        c3 = ws_peak.cell(row=r_idx, column=3, value=hrow["revenue"])
-        c3.border = thin_border
-        c3.number_format = "#,##0"
-        c3.alignment = Alignment(horizontal="right")
-    _auto_fit(ws_peak)
-
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
-    return buf
-
-
-def _build_report_csv(
-    store_name: str,
-    period_label: str,
-    generated_at: datetime,
-    ledger_rows: list[dict],
-    sku_items: list[dict],
-    trx_rows: list[dict],
-    margin_pct: int,
-) -> io.BytesIO:
-    """Bangun file CSV (UTF-8 BOM) berisi ringkasan keuangan, transaksi, dan matriks SKU."""
-    text_buf = io.StringIO()
-    writer = csv.writer(text_buf)
-
-    writer.writerow(["Laporan Keuangan & Audit Toko", store_name])
-    writer.writerow(["Periode Ekspor", period_label])
-    writer.writerow(["Dicetak Pada", generated_at.strftime("%d-%m-%Y %H:%M:%S") + " WIB"])
-    writer.writerow([])
-
-    writer.writerow(["RINGKASAN KEUANGAN"])
-    writer.writerow([
-        "Periode", "Jumlah Trx", "Omzet (Rp)", "Rata-rata/Trx (Rp)", "Laba (Rp)"
-    ])
-    for row in ledger_rows:
-        writer.writerow([
-            row["label"], row["trx_count"],
-            row["net_revenue"], row["avg_basket"], row["est_profit"]
-        ])
-    writer.writerow([])
-
-    writer.writerow([f"RIWAYAT TRANSAKSI ({period_label})"])
-    writer.writerow([
-        "No. Invoice", "Tanggal & Waktu", "Tipe Transaksi", "Asal Penjualan",
-        "Status", "Rincian Barang", "Total (Rp)", "Laba (Rp)"
-    ])
-    for t in trx_rows:
-        writer.writerow([
-            t["invoice_no"], t["created_at"], t["type"], t["source"],
-            t["status"], t["items_summary"],
-            t["grand_total"], t["est_profit"]
-        ])
-    writer.writerow([])
-
-    writer.writerow(["MATRIKS SKU & STOK (30 HARI)"])
-    writer.writerow([
-        "Peringkat", "Nama Produk", "Kategori", "Harga Jual (Rp)", "Stok",
-        "Laku 30 Hari", "Laju/Hari", "Runway (Hari)", "Omzet 30 Hari (Rp)",
-        "Status Stok", "Kelas Performa"
-    ])
-    for item in sku_items:
-        runway = item["days_cover"] if item["days_cover"] is not None else "Stagnan"
-        writer.writerow([
-            item["rank"], item["name"], item["category"], item["price"],
-            item["stock"], item["qty_30d"], item["avg_daily"], runway,
-            item["revenue_30d"], item["stock_label"], item["class"]
-        ])
-
-    return io.BytesIO(text_buf.getvalue().encode("utf-8-sig"))
-
-
 def _resolve_target_tenant_id(request: Request, tenant_id: int | None, current_user: AuthUser) -> int:
     if tenant_id is not None:
         return tenant_id
@@ -1420,159 +1028,34 @@ def _resolve_target_tenant_id(request: Request, tenant_id: int | None, current_u
     return current_user.tenant_id or 1
 
 
-def _prepare_report_payload(db, tid: int, period: str, now: datetime) -> dict[str, Any]:
-    """Kumpulkan seluruh data laporan toko untuk periode tertentu."""
-    period_key, period_label, start_dt, end_dt = _resolve_report_period(period, now)
-
-    tenant = db.query(Tenant).filter(Tenant.id == tid).first()
-    store_name = tenant.store_name if tenant and tenant.store_name else f"Toko #{tid}"
-    owner_id = tenant.owner_id if tenant else None
-
-    fin_data = _compute_financial_ledger(db, tid, now=now, include_month=True)
-    ledger_rows = fin_data["ledger"]
-    margin_pct = fin_data["margin_pct"]
-    if period_key == "all":
-        ledger_rows.append(
-            _compute_period_financial_row(db, tid, "all", "Semua Periode", None, now)
-        )
-
-    _, sku_items = _compute_product_analytics(db, tid, now=now)
-    peak_data = _compute_peak_hours(db, tid, days=30, now=now)
-
-    trx_q = db.query(Transaction).filter(Transaction.tenant_id == tid)
-    if start_dt is not None:
-        trx_q = trx_q.filter(Transaction.created_at >= start_dt)
-    if end_dt is not None:
-        trx_q = trx_q.filter(Transaction.created_at <= end_dt)
-    txns = trx_q.order_by(Transaction.created_at.desc(), Transaction.id.desc()).all()
-
-    trx_ids = [t.id for t in txns]
-    items_by_trx: dict[int, list[str]] = {}
-    if trx_ids:
-        trx_items = db.query(TransactionItem).filter(
-            TransactionItem.transaction_id.in_(trx_ids)
-        ).all()
-        for it in trx_items:
-            items_by_trx.setdefault(it.transaction_id, []).append(
-                f"{it.product_name} x{it.quantity}"
-            )
-
-    trx_profits = _transaction_profits(db, [t for t in txns if t.status == "completed"])
-    trx_rows = []
-    for t in txns:
-        net = t.grand_total if t.grand_total is not None else (t.total_amount or 0)
-        is_quick = (t.is_itemized is False)
-        summary_items = (
-            "- (Penjualan Cepat)"
-            if is_quick
-            else (", ".join(items_by_trx.get(t.id, [])) or "-")
-        )
-        trx_rows.append({
-            "invoice_no": t.invoice_no or f"INV-{t.id:06d}",
-            "created_at": t.created_at.strftime("%Y-%m-%d %H:%M:%S") if t.created_at else "-",
-            "type": "Penjualan Cepat" if is_quick else "Reguler",
-            "source": sale_source(t.payment_method),
-            "status": t.status or "-",
-            "items_summary": summary_items,
-            "grand_total": net,
-            "est_profit": trx_profits.get(t.id, 0) if t.status == "completed" else 0,
-        })
-
-    return {
-        "period_key": period_key,
-        "period_label": period_label,
-        "store_name": store_name,
-        "owner_id": owner_id,
-        "ledger_rows": ledger_rows,
-        "sku_items": sku_items,
-        "trx_rows": trx_rows,
-        "peak_data": peak_data,
-        "margin_pct": margin_pct,
-    }
+def _report_file(tid: int, period: str, kind: str, fmt: str = "xlsx"):
+    try:
+        return build_report_file(tid, period, kind, fmt)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.get("/api/mini/report/export")
-async def mini_report_export(
+def mini_report_export(
     request: Request,
     format: str = "xlsx",
     period: str = "30d",
+    kind: str = "penjualan",
     tenant_id: int | None = None,
     current_user: AuthUser = Depends(require_roles(["owner"])),
 ):
-    """Unduh laporan lengkap toko (Keuangan, Transaksi, Matriks SKU, Jam Sibuk) dalam format Excel (.xlsx) atau CSV (.csv)."""
+    """Unduh salah satu file Excel toko: penjualan, belanja, atau stok. Penjualan juga bisa CSV."""
     fmt = (format or "xlsx").strip().lower()
-    if fmt not in ("xlsx", "csv"):
-        raise HTTPException(status_code=400, detail="Format ekspor harus 'xlsx' atau 'csv'.")
-
-    now = datetime.now()
-    tid = _resolve_target_tenant_id(request, tenant_id, current_user)
-
-    db = SessionLocal()
-    try:
-        payload = _prepare_report_payload(db, tid, period, now)
-    finally:
-        db.close()
-
-    slug = _safe_filename_slug(payload["store_name"])
-    date_tag = now.strftime("%Y%m%d")
-    filename = f"laporan_{slug}_{payload['period_key']}_{date_tag}.{fmt}"
-
-    if fmt == "xlsx":
-        buf = _build_report_xlsx(
-            store_name=payload["store_name"],
-            period_label=payload["period_label"],
-            generated_at=now,
-            ledger_rows=payload["ledger_rows"],
-            sku_items=payload["sku_items"],
-            trx_rows=payload["trx_rows"],
-            peak_data=payload["peak_data"],
-            margin_pct=payload["margin_pct"],
-        )
-        media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    else:
-        buf = _build_report_csv(
-            store_name=payload["store_name"],
-            period_label=payload["period_label"],
-            generated_at=now,
-            ledger_rows=payload["ledger_rows"],
-            sku_items=payload["sku_items"],
-            trx_rows=payload["trx_rows"],
-            margin_pct=payload["margin_pct"],
-        )
-        media_type = "text/csv; charset=utf-8"
-
+    buf, filename, _ = _report_file(_resolve_target_tenant_id(request, tenant_id, current_user), period, kind, fmt)
     return StreamingResponse(
         buf,
-        media_type=media_type,
+        media_type="text/csv; charset=utf-8" if fmt == "csv"
+        else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
             "Cache-Control": "no-cache",
         },
     )
-
-
-def build_report_file(tid: int, period: str) -> tuple[io.BytesIO, str, str, int | None]:
-    """Laporan Excel siap kirim: (isi, nama file, caption, id pemilik). Dipakai Mini App dan menu bot."""
-    now = datetime.now()
-    db = SessionLocal()
-    try:
-        payload = _prepare_report_payload(db, tid, period, now)
-    finally:
-        db.close()
-    buf = _build_report_xlsx(
-        store_name=payload["store_name"],
-        period_label=payload["period_label"],
-        generated_at=now,
-        ledger_rows=payload["ledger_rows"],
-        sku_items=payload["sku_items"],
-        trx_rows=payload["trx_rows"],
-        peak_data=payload["peak_data"],
-        margin_pct=payload["margin_pct"],
-    )
-    slug = _safe_filename_slug(payload["store_name"])
-    filename = f"laporan_{slug}_{payload['period_key']}_{now:%Y%m%d}.xlsx"
-    caption = f"📊 Laporan Toko ({payload['period_label']})\n🏪 {payload['store_name']}"
-    return buf, filename, caption, payload["owner_id"]
 
 
 async def _send_xlsx_to_chat(target_chat_id: int, buf: io.BytesIO, filename: str, caption: str) -> None:
@@ -1603,6 +1086,7 @@ async def _send_xlsx_to_chat(target_chat_id: int, buf: io.BytesIO, filename: str
 async def mini_report_send_telegram(
     request: Request,
     period: str = "30d",
+    kind: str = "penjualan",
     tenant_id: int | None = None,
     current_user: AuthUser = Depends(require_roles(["owner"])),
 ):
@@ -1611,13 +1095,15 @@ async def mini_report_send_telegram(
         raise HTTPException(status_code=503, detail="BOT_TOKEN belum dikonfigurasi.")
 
     tid = _resolve_target_tenant_id(request, tenant_id, current_user)
-    buf, filename, caption, owner_id = build_report_file(tid, period)
-
-    target_chat_id = (
-        current_user.telegram_id
-        if current_user.telegram_id and current_user.telegram_id > 0
-        else (owner_id or OWNER_TELEGRAM_ID)
-    )
+    buf, filename, caption = await run_in_threadpool(_report_file, tid, period, kind)
+    target_chat_id = current_user.telegram_id
+    if not target_chat_id or target_chat_id <= 0:
+        db = SessionLocal()
+        try:
+            tenant = db.query(Tenant).filter(Tenant.id == tid).first()
+            target_chat_id = (tenant.owner_id if tenant else None) or OWNER_TELEGRAM_ID
+        finally:
+            db.close()
     if not target_chat_id or target_chat_id <= 0:
         raise HTTPException(status_code=400, detail="Telegram ID penerima tidak ditemukan.")
 
@@ -5904,104 +5390,6 @@ async def mini_stock_save_batch(
     }
 
 
-def _supplier_key(name: str | None) -> str:
-    return " ".join((name or NO_SUPPLIER_NAME).split()).lower()
-
-
-def _consignment_ledger(db, tid: int) -> dict[str, dict]:
-    """Hitung penjualan, kewajiban setor, dan setoran tiap penitip.
-
-    Harga setor memakai harga yang dikunci saat barang terjual, sehingga mengubah
-    Harga Beli atau penitip produk tidak mengubah utang yang sudah terjadi.
-    """
-    ledger: dict[str, dict] = {}
-
-    def bucket(name):
-        clean = " ".join((name or NO_SUPPLIER_NAME).split())
-        return ledger.setdefault(clean.lower(), {
-            "supplier_name": clean, "products": {}, "sales": [], "payments": [],
-        })
-
-    def product_row(b, pid, prod, fallback_name="-"):
-        return b["products"].setdefault(pid, {
-            "id": pid,
-            "sku": (prod.sku if prod else None) or "-",
-            "item_name": prod.item_name if prod else fallback_name,
-            "category": (prod.category if prod else None) or "-",
-            "cost_price": int(prod.cost_price or 0) if prod else 0,
-            "price": int(prod.price or 0) if prod else 0,
-            "stock": 0,
-            "qty_sold": 0,
-            "revenue": 0,
-            "supplier_due": 0,
-            "profit": 0,
-            "missing_cost_qty": 0,
-        })
-
-    for p in db.query(Product).filter(
-        (Product.tenant_id == tid) | (Product.tenant_id == None),
-        Product.is_consignment == True,
-    ).order_by(Product.item_name).all():
-        product_row(bucket(p.consignment_supplier), p.id, p)["stock"] = int(p.stock or 0)
-
-    rows = (
-        db.query(TransactionItem, Transaction, Product)
-        .join(Transaction, TransactionItem.transaction_id == Transaction.id)
-        .outerjoin(Product, TransactionItem.product_id == Product.id)
-        .filter(
-            Transaction.tenant_id == tid,
-            Transaction.status == "completed",
-            TransactionItem.consignment_supplier != None,
-        )
-        .order_by(desc(Transaction.created_at))
-        .all()
-    )
-    for ti, trx, prod in rows:
-        b = bucket(ti.consignment_supplier)
-        r = product_row(b, ti.product_id, prod, ti.product_name or "-")
-        qty = int(ti.quantity or 0)
-        cost = int(ti.cost_price or 0) or (int(prod.cost_price or 0) if prod else 0)
-        r["qty_sold"] += qty
-        rev = int(ti.subtotal) if ti.subtotal is not None else int(ti.unit_price or 0) * qty
-        r["revenue"] += rev
-        if cost > 0:
-            r["supplier_due"] += cost * qty
-            r["profit"] += rev - cost * qty
-        else:
-            r["missing_cost_qty"] += qty   # untung & setoran belum bisa dihitung
-        b["sales"].append((ti, trx, prod))
-
-    for pay in (
-        db.query(ConsignmentPayment)
-        .filter(ConsignmentPayment.tenant_id == tid)
-        .order_by(desc(ConsignmentPayment.created_at), desc(ConsignmentPayment.id))
-        .all()
-    ):
-        bucket(pay.supplier_name)["payments"].append(pay)
-
-    for b in ledger.values():
-        prods = list(b["products"].values())
-        for r in prods:
-            r["unit_profit"] = r["price"] - r["cost_price"]
-        active = [p for p in b["payments"] if p.voided_at is None]
-        due = sum(r["supplier_due"] for r in prods)
-        paid = sum(int(p.amount or 0) for p in active)
-        revenue = sum(r["revenue"] for r in prods)
-        b["summary"] = {
-            "product_count": len(prods),
-            "total_stock": sum(r["stock"] for r in prods),
-            "total_qty_sold": sum(r["qty_sold"] for r in prods),
-            "total_revenue": revenue,
-            "total_supplier_due": due,
-            "total_profit": sum(r["profit"] for r in prods),
-            "total_paid": paid,
-            "unpaid": due - paid,   # minus = lebih bayar (misal penjualan dibatalkan setelah disetor)
-            "missing_cost_qty": sum(r["missing_cost_qty"] for r in prods),
-            "last_paid_at": active[0].created_at.strftime("%d/%m/%Y") if active and active[0].created_at else None,
-        }
-    return ledger
-
-
 @app.get("/api/mini/consignment-report")
 async def mini_consignment_report(
     tenant_id: int | None = None,
@@ -6235,54 +5623,6 @@ async def mini_stock_logs(
     return {"logs": logs, "total": len(logs)}
 
 
-STOCK_XLSX_NAME = "stok_toko_ciamis.xlsx"
-
-
-def _build_stock_xlsx(tid: int) -> io.BytesIO:
-    """Seluruh stok produk dalam format yang bisa diunggah lagi, atau contoh isi bila toko masih kosong."""
-    db = SessionLocal()
-    products = db.query(Product).filter(
-        (Product.tenant_id == tid) | (Product.tenant_id == None)
-    ).order_by(Product.category, Product.item_name).all()
-    
-    data = []
-    if products:
-        for p in products:
-            cost_p = int(p.cost_price or 0)
-            sell_p = int(p.price or 0)
-            profit_rp = max(0, sell_p - cost_p) if cost_p > 0 else 0
-            profit_pct = round((profit_rp / cost_p) * 100, 1) if cost_p > 0 else 0
-            data.append({
-                "SKU": p.sku or "",
-                "Nama Produk": p.item_name,
-                "Kategori": p.category or "Umum",
-                "Harga Beli": cost_p,
-                "Untung (Rp)": profit_rp,
-                "Untung (%)": profit_pct,
-                "Harga Jual": sell_p,
-                "Stok": None if p.is_draft else (p.stock or 0),  # kosong = belum diisi
-                "Konsinyasi": "Ya" if p.is_consignment else "Tidak",
-                "Supplier": p.consignment_supplier or "",
-            })
-    else:
-        data = [
-            {"SKU": "", "Nama Produk": "Beras Rojolele 5kg", "Kategori": "Sembako", "Harga Beli": 68000, "Untung (Rp)": 7000, "Untung (%)": 10.3, "Harga Jual": 75000, "Stok": 20, "Konsinyasi": "Tidak", "Supplier": ""},
-            {"SKU": "", "Nama Produk": "Risoles Bu Sari", "Kategori": "Makanan", "Harga Beli": 2000, "Untung (Rp)": 1000, "Untung (%)": 50.0, "Harga Jual": 3000, "Stok": 25, "Konsinyasi": "Ya", "Supplier": "Bu Sari"},
-        ]
-    db.close()
-    
-    import openpyxl
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "Daftar Stok"
-    headers_list = list(data[0].keys())
-    ws.append(headers_list)
-    for row_dict in data:
-        ws.append([row_dict[h] for h in headers_list])
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
-    return buf
 
 
 @app.post("/api/mini/stock/export-telegram")

@@ -43,6 +43,7 @@ from menu_helpers import (
     resolve_tid,
     show_main_menu,
 )
+from reports import build_report_file
 from store_service import (
     StoreStatusError,
     apply_store_status,
@@ -411,35 +412,55 @@ EXCEL_PERIODS = (
 _excel_in_progress: set[int] = set()
 
 
+async def _show_excel_kinds(query):
+    await _edit(
+        query,
+        "📥 <b>Unduh Excel</b>\n\n"
+        "• <b>Laporan Penjualan</b>: omzet, laba, barang laku, dan titipan\n"
+        "• <b>Daftar Belanja</b>: barang yang perlu dibeli dan perkiraan biayanya\n"
+        "• <b>Daftar Stok</b>: semua barang beserta harga dan stoknya\n\n"
+        "Filenya dikirim ke chat ini.",
+        [
+            [InlineKeyboardButton("📊 Laporan Penjualan", callback_data="tg_report_xl_penjualan")],
+            [
+                InlineKeyboardButton("🛒 Daftar Belanja", callback_data="tg_report_xl_belanja"),
+                InlineKeyboardButton("📦 Daftar Stok", callback_data="tg_report_xl_stok"),
+            ],
+            _back_row(),
+        ],
+    )
+
+
 async def _show_excel_periods(query):
     btns = [InlineKeyboardButton(label, callback_data=f"tg_report_xl_{key}") for key, label in EXCEL_PERIODS]
     await _edit(
         query,
-        "📥 <b>Unduh Laporan Excel</b>\n\nMau periode yang mana? Filenya dikirim ke chat ini.",
-        [btns[i:i + 2] for i in range(0, len(btns), 2)] + [_back_row()],
+        "📊 <b>Laporan Penjualan</b>\n\nMau periode yang mana?",
+        [btns[i:i + 2] for i in range(0, len(btns), 2)]
+        + [[InlineKeyboardButton("⬅️ Kembali", callback_data="tg_report_xl")]],
     )
 
 
-async def _send_excel_report(query, bot, user_id: int, tid: int, period: str) -> None:
-    if period not in dict(EXCEL_PERIODS):
+async def _send_excel_report(query, bot, user_id: int, tid: int, choice: str) -> None:
+    """`choice`: periode laporan penjualan, atau "belanja" / "stok"."""
+    if choice in dict(EXCEL_PERIODS):
+        args = (tid, choice)
+    elif choice in ("belanja", "stok"):
+        args = (tid, "30d", choice)
+    else:
         await query.answer()
         return
     if user_id in _excel_in_progress:
-        await query.answer("Laporan sebelumnya masih dibuat, tunggu sebentar.")
+        await query.answer("File sebelumnya masih dibuat, tunggu sebentar.")
         return
     _excel_in_progress.add(user_id)
     try:
-        await query.answer("Laporan sedang dibuat...")
-
-        def build():
-            from api_server import build_report_file  # berat, dimuat hanya saat dibutuhkan
-            return build_report_file(tid, period)
-
-        buf, filename, caption, _ = await asyncio.to_thread(build)
+        await query.answer("File sedang dibuat...")
+        buf, filename, caption = await asyncio.to_thread(build_report_file, *args)
         await bot.send_document(chat_id=user_id, document=buf, filename=filename, caption=caption)
     except Exception:
-        logger.exception("Laporan Excel toko %s gagal dikirim", tid)
-        await query.message.reply_text("Laporan gagal dikirim. Coba lagi sebentar lagi.")
+        logger.exception("File Excel toko %s gagal dikirim", tid)
+        await query.message.reply_text("File gagal dikirim. Coba lagi sebentar lagi.")
     finally:
         _excel_in_progress.discard(user_id)
 
@@ -452,6 +473,10 @@ async def _handle_report_callback(query, bot, user_id: int, data: str) -> None:
     action = data[len("tg_report_"):]
     toast = None
     if action == "xl":
+        await query.answer()
+        await _show_excel_kinds(query)
+        return
+    if action == "xl_penjualan":
         await query.answer()
         await _show_excel_periods(query)
         return

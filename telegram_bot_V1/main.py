@@ -287,7 +287,7 @@ async def handler_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         if auth_is_owner(user_id):
             text += (
-                "📥 <b>Unduh Excel</b>: file laporan dikirim ke chat ini\n"
+                "📥 <b>Unduh Excel</b>: laporan penjualan, daftar belanja, atau stok\n"
                 "⏰ <b>Laporan Otomatis</b>: rekap penjualan tiap hari\n"
                 "🔒 <b>Tutup Toko</b>: pelanggan tidak bisa belanja, alasan wajib diisi\n"
                 "👥 <b>Undang Kasir</b>: buat tautan untuk kasir baru\n\n"
